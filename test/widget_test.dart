@@ -48,14 +48,69 @@ void main() {
     expect(find.text('Email atau kata sandi salah.'), findsOneWidget);
     expect(find.text('Tiket terbaru'), findsNothing);
 
-    await tester.enterText(fields.last, 'HelpdeskDemo123!');
+    await tester.enterText(fields.last, '123456!');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('Tiket terbaru'), findsOneWidget);
+    expect(find.byTooltip('Notifikasi'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '2'), findsOneWidget);
+    final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(navigation.indicatorShape, isA<CircleBorder>());
+
+    await tester.tap(find.text('Lihat semua'));
+    await tester.pump();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.text('Tiket saya'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Penggantian keyboard'), findsOneWidget);
+    expect(find.text('Printer administrasi offline'), findsNothing);
+
+    await tester.tap(find.text('Buat tiket'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Lampu ruang tunggu');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(OutlinedButton, 'Simpan'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Lampu ruang tunggu'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '3'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pump();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Notifikasi'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
+    final markAll = find.text('Tandai semua dibaca');
+    expect(
+      tester.getTopLeft(markAll).dy,
+      greaterThan(tester.getBottomLeft(find.text('Tiket selesai')).dy),
+    );
+    await tester.tap(find.text('Tiket berhasil dibuat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tiket saya'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(markAll);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
   });
 
-  testWidgets('Pengguna dapat keluar dari profil setelah masuk', (
+  testWidgets('Pengguna dapat mengedit profil dan keluar setelah masuk', (
     tester,
   ) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -64,13 +119,42 @@ void main() {
     await tester.pumpWidget(const MyApp());
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.first, 'demo@example.com');
-    await tester.enterText(fields.last, 'HelpdeskDemo123!');
+    await tester.enterText(fields.last, '123456!');
     final submit = find.text('Masuk');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('Tiket terbaru'), findsOneWidget);
     await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notifikasi'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nama lengkap'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Sari Putri');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sari Putri'), findsNWidgets(2));
+
+    await tester.tap(find.text('Email profil'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'email-salah');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan alamat email yang valid.'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Beranda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sari Putri'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('Keluar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();

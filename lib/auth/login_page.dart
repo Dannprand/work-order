@@ -50,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
     body: Stack(
       fit: StackFit.expand,
       children: [
-        const _LoginBackground(),
+        const DecoratedBox(decoration: helpdeskBackground),
         SafeArea(
           child: Column(
             children: [
@@ -58,7 +58,7 @@ class _LoginPageState extends State<LoginPage> {
                 alignment: Alignment.topLeft,
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(24, 16, 24, 4),
-                  child: _AppLogo(),
+                  child: AppLogo(),
                 ),
               ),
               Expanded(
@@ -202,22 +202,6 @@ InputDecoration _fieldDecoration(String label, IconData icon) {
   );
 }
 
-class _LoginBackground extends StatelessWidget {
-  const _LoginBackground();
-
-  @override
-  Widget build(BuildContext context) => const DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xffd6e9fc), Color(0xfff5faff), Color(0xffcfe6ff)],
-        stops: [0, 0.52, 1],
-      ),
-    ),
-  );
-}
-
 class _HelpdeskIllustration extends StatelessWidget {
   const _HelpdeskIllustration();
 
@@ -236,26 +220,6 @@ class _HelpdeskIllustration extends StatelessWidget {
       fit: BoxFit.contain,
       repeat: true,
       animate: !MediaQuery.disableAnimationsOf(context),
-    ),
-  );
-}
-
-class _AppLogo extends StatelessWidget {
-  const _AppLogo();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 38,
-    height: 38,
-    padding: const EdgeInsets.all(5),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xffe0e7f1)),
-    ),
-    child: Image.asset(
-      'assets/images/helpdesk-icon.png',
-      excludeFromSemantics: true,
     ),
   );
 }
