@@ -343,7 +343,7 @@ class _HomePageState extends State<HomePage> {
 
   List<Widget> _dashboard(Map<_Status, int> counts) => [
     _Overview(total: _tickets.length, completed: counts[_Status.done]!),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     Row(
       children: [
         for (final status in [_Status.open, _Status.active]) ...[
@@ -358,7 +358,7 @@ class _HomePageState extends State<HomePage> {
         ],
       ],
     ),
-    const SizedBox(height: 12),
+    const SizedBox(height: 14),
     Row(
       children: [
         const Expanded(
@@ -371,13 +371,26 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
-        TextButton(
+        TextButton.icon(
           onPressed: () => _navigate(1, setFilter: true),
-          child: const Text('Lihat semua', style: TextStyle(fontSize: 11)),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 14),
+          iconAlignment: IconAlignment.end,
+          label: const Text('Lihat semua', style: TextStyle(fontSize: 11)),
         ),
       ],
     ),
-    ..._tickets.take(3).map((ticket) => _TicketRow(ticket: ticket)),
+    DecoratedBox(
+      decoration: _surface,
+      child: Column(
+        children: [
+          for (final (index, ticket) in _tickets.take(3).indexed) ...[
+            if (index > 0)
+              const Divider(height: 1, indent: 55, endIndent: 12, color: _line),
+            _TicketRow(ticket: ticket, grouped: true),
+          ],
+        ],
+      ),
+    ),
   ];
 
   List<Widget> _ticketList(Map<_Status, int> counts) {
@@ -548,37 +561,45 @@ class _Overview extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = total == 0 ? 0.0 : completed / total;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xffd4edff), Color(0xffb9d9ff)],
-        ),
-        borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: const Color(0xffb7d9fb)),
-      ),
+      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+      decoration: _surface.copyWith(borderRadius: BorderRadius.circular(22)),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Tiket aktif',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: _ink,
-                  ),
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.confirmation_number_outlined,
+                      size: 15,
+                      color: blue,
+                    ),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Tiket aktif',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 7),
                 Text(
                   '${total - completed}',
                   style: const TextStyle(
-                    fontSize: 28,
-                    height: 1.15,
+                    fontSize: 32,
+                    height: 1.05,
                     fontWeight: FontWeight.w800,
                     color: _ink,
                   ),
                 ),
+                const SizedBox(height: 4),
                 Text(
                   'dari $total tiket',
                   style: const TextStyle(fontSize: 11, color: _muted),
@@ -586,41 +607,45 @@ class _Overview extends StatelessWidget {
               ],
             ),
           ),
-          Column(
-            children: [
-              SizedBox.square(
-                dimension: 56,
-                child: Stack(
-                  alignment: Alignment.center,
-                  fit: StackFit.expand,
-                  children: [
-                    CircularProgressIndicator(
-                      value: progress,
-                      strokeWidth: 5,
-                      strokeCap: StrokeCap.round,
-                      backgroundColor: const Color(0xffeaf5ff),
-                      color: blue,
-                      semanticsLabel: 'Tiket selesai',
-                    ),
-                    Center(
-                      child: Text(
-                        '${(progress * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: _ink,
+          const SizedBox(width: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Column(
+              children: [
+                SizedBox.square(
+                  dimension: 48,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    fit: StackFit.expand,
+                    children: [
+                      CircularProgressIndicator(
+                        value: progress,
+                        strokeWidth: 5,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: const Color(0xffdce9fb),
+                        color: blue,
+                        semanticsLabel: 'Tiket selesai',
+                      ),
+                      Center(
+                        child: Text(
+                          '${(progress * 100).round()}%',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'Selesai',
-                style: TextStyle(fontSize: 10, color: _muted),
-              ),
-            ],
+                const SizedBox(height: 5),
+                const Text(
+                  'Selesai',
+                  style: TextStyle(fontSize: 10, color: _muted),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -650,29 +675,35 @@ class _StatusTile extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(11),
-        child: Row(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _StatusIcon(status: status),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    status.label,
-                    style: const TextStyle(fontSize: 11, color: _muted),
-                  ),
-                  Text(
-                    '$count',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: _ink,
-                    ),
-                  ),
-                ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _StatusIcon(status: status),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 17,
+                  color: _muted,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$count',
+              style: const TextStyle(
+                fontSize: 22,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+                color: _ink,
               ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              status.label,
+              style: const TextStyle(fontSize: 11, color: _muted),
             ),
           ],
         ),
@@ -765,15 +796,16 @@ class _StatusIcon extends StatelessWidget {
 }
 
 class _TicketRow extends StatelessWidget {
-  const _TicketRow({required this.ticket});
+  const _TicketRow({required this.ticket, this.grouped = false});
 
   final _Ticket ticket;
+  final bool grouped;
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 7),
-    padding: const EdgeInsets.all(10),
-    decoration: _surface,
+    margin: grouped ? EdgeInsets.zero : const EdgeInsets.only(bottom: 7),
+    padding: grouped ? const EdgeInsets.all(12) : const EdgeInsets.all(10),
+    decoration: grouped ? null : _surface,
     child: Row(
       children: [
         _StatusIcon(status: ticket.status),
