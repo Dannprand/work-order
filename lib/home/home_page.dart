@@ -97,12 +97,14 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: 28),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Tiket terbaru',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            const Expanded(
+              child: Text(
+                'Tiket terbaru',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
             ),
+            const SizedBox(width: 8),
             TextButton(
               onPressed: () => setState(() => tab = 1),
               child: const Text('Lihat semua'),
@@ -142,7 +144,7 @@ class _HomePageState extends State<HomePage> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.person_outline),
-            title: const Text('Email akun demo'),
+            title: const Text('Email akun'),
             subtitle: Text(widget.email),
           ),
         ),

@@ -32,12 +32,14 @@ Widget brandBanner(String title, String subtitle) => Container(
         children: [
           Image.asset(whiteMark, width: 38),
           const SizedBox(width: 10),
-          const Text(
-            'Ciputra Hospital',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
+          const Flexible(
+            child: Text(
+              'Ciputra Hospital',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+              ),
             ),
           ),
         ],

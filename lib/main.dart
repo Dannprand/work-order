@@ -1,10 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'auth/login_page.dart';
 import 'home/home_page.dart';
 import 'shared/branding.dart';
 
-void main() => runApp(const MyApp());
+void main() {
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString(
+      'assets/fonts/OFL-KumbhSans.txt',
+    );
+    yield LicenseEntryWithLineBreaks(['Kumbh Sans'], license);
+  });
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -14,6 +24,7 @@ class MyApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     title: 'Ciputra Hospital Helpdesk',
     theme: ThemeData(
+      fontFamily: 'Kumbh Sans',
       colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue),
       scaffoldBackgroundColor: mist,
       inputDecorationTheme: InputDecorationTheme(
