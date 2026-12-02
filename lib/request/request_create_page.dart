@@ -175,6 +175,16 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
                     DropdownButtonFormField<String>(
                       initialValue: _department,
                       isExpanded: true,
+                      style: const TextStyle(
+                        fontFamily: 'Kumbh Sans',
+                        fontSize: 14,
+                        color: ink,
+                      ),
+                      dropdownColor: const Color(0xfffbfdff),
+                      borderRadius: BorderRadius.circular(14),
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                      iconEnabledColor: muted,
+                      elevation: 2,
                       decoration: _requestInputDecoration(
                         'Departemen tujuan *',
                       ),

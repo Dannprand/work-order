@@ -293,10 +293,6 @@ class _Overview extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
-                  'Selesai',
-                  style: TextStyle(fontSize: 10, color: muted),
-                ),
               ],
             ),
           ),

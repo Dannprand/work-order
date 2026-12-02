@@ -171,12 +171,11 @@ class HelpdeskPageFrame extends StatelessWidget {
                     padding: const EdgeInsets.only(right: pageInset, bottom: 6),
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
+                      child: FilledButton.icon(
                         onPressed: onCreateTicket,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: ink,
-                          side: const BorderSide(color: Color(0xffdeebf8)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xff2f70b6),
+                          foregroundColor: Colors.white,
                           minimumSize: const Size(0, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           textStyle: Theme.of(context).textTheme.labelMedium,
