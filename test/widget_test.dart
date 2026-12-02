@@ -57,13 +57,19 @@ void main() {
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(navigation.indicatorShape, isA<CircleBorder>());
+    expect(navigation.destinations, hasLength(4));
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Tiket'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Lihat semua'));
-    await tester.pump();
-    expect(find.byType(BackdropFilter), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.byType(BackdropFilter), findsNothing);
-    expect(find.text('Tiket saya'), findsOneWidget);
+    expect(find.text('Tiket Saya'), findsOneWidget);
+    expect(find.text('TIKET SAYA'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
     await tester.pumpAndSettle();
@@ -72,20 +78,25 @@ void main() {
 
     await tester.tap(find.text('Buat tiket'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Lampu ruang tunggu');
+    final requestFields = find.byType(TextFormField);
+    await tester.enterText(requestFields.first, 'Lampu ruang tunggu');
+    await tester.enterText(requestFields.last, 'Dina Putri');
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(OutlinedButton, 'Simpan'),
+        matching: find.widgetWithText(OutlinedButton, 'Kirim tiket'),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Lampu ruang tunggu'), findsOneWidget);
+    expect(find.text('Petugas: Dina Putri'), findsOneWidget);
+    expect(
+      find.text('Departemen: Teknologi Informasi'),
+      findsAtLeastNWidgets(1),
+    );
     expect(find.widgetWithText(Badge, '3'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Notifikasi'));
-    await tester.pump();
-    expect(find.byType(BackdropFilter), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('Notifikasi'), findsOneWidget);
     expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
@@ -98,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Tiket saya'), findsOneWidget);
+    expect(find.text('Tiket Saya'), findsOneWidget);
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Notifikasi'));
@@ -108,6 +119,18 @@ void main() {
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Tugas'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tugas untuk Saya'), findsOneWidget);
+    expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
+    expect(find.text('Diminta oleh Nadia Putri'), findsOneWidget);
+    expect(find.text('Lampu ruang tunggu'), findsNothing);
   });
 
   testWidgets('Pengguna dapat mengedit profil dan keluar setelah masuk', (
@@ -125,7 +148,12 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('Tiket terbaru'), findsOneWidget);
-    await tester.tap(find.text('Profil'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profil'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
@@ -149,13 +177,24 @@ void main() {
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Beranda'),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Profil'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profil'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Sari Putri'), findsNWidgets(2));
-    await tester.ensureVisible(find.text('Keluar'));
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
     await tester.pumpAndSettle();
+    expect(find.text('Keluar'), findsOneWidget);
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Email'), findsOneWidget);

@@ -4,7 +4,12 @@ import 'package:flutter/services.dart';
 
 import 'auth/login_page.dart';
 import 'home/home_page.dart';
+import 'profile/profile_page.dart';
 import 'shared/branding.dart';
+import 'shared/helpdesk_controller.dart';
+import 'ticket/ticket_model.dart';
+import 'ticket/ticket_page.dart';
+import 'work/work_page.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -46,17 +51,79 @@ class HelpdeskSession extends StatefulWidget {
 
 class _HelpdeskSessionState extends State<HelpdeskSession> {
   String? _email;
+  HelpdeskController? _controller;
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  int _currentTab = 0;
+  TicketStatus? _ticketFilter;
+
+  void _signIn(String email) {
+    setState(() {
+      _email = email;
+      _controller = HelpdeskController(email: email);
+      _currentTab = 0;
+      _ticketFilter = null;
+    });
+  }
+
+  void _signOut() {
+    setState(() {
+      _controller?.dispose();
+      _controller = null;
+      _email = null;
+      _currentTab = 0;
+      _ticketFilter = null;
+    });
+  }
+
+  Widget _pageFor(int destination, {TicketStatus? filter}) {
+    final controller = _controller!;
+    void navigate(int tab, {TicketStatus? filter}) {
+      if (tab == _currentTab &&
+          (tab != 1 || filter == null || filter == _ticketFilter)) {
+        return;
+      }
+
+      _currentTab = tab;
+      _ticketFilter = tab == 1 ? filter : null;
+      _navigatorKey.currentState?.pushReplacement<void, void>(
+        MaterialPageRoute(builder: (_) => _pageFor(tab, filter: _ticketFilter)),
+      );
+    }
+
+    return switch (destination) {
+      0 => HomePage(controller: controller, onNavigate: navigate),
+      1 => TicketPage(
+        controller: controller,
+        onNavigate: navigate,
+        initialFilter: filter,
+      ),
+      2 => WorkPage(controller: controller, onNavigate: navigate),
+      _ => ProfilePage(
+        controller: controller,
+        onNavigate: navigate,
+        onSignOut: _signOut,
+      ),
+    };
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final email = _email;
     if (email == null) {
-      return LoginPage(onSignIn: (email) => setState(() => _email = email));
+      return LoginPage(onSignIn: _signIn);
     }
 
-    return HomePage(
-      email: email,
-      onSignOut: () => setState(() => _email = null),
+    return Navigator(
+      key: _navigatorKey,
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (_) => _pageFor(_currentTab, filter: _ticketFilter),
+      ),
     );
   }
 }

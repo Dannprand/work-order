@@ -1,53 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../shared/branding.dart';
+import '../shared/helpdesk_controller.dart';
+import '../shared/helpdesk_page_frame.dart';
+import '../ticket/ticket_model.dart';
+import 'profile_attribute.dart';
 
 const _border = Color(0xffdce9f6);
 const _muted = Color(0xff4c6380);
 
-enum ProfileAttribute {
-  name('Nama lengkap', Icons.person_outline),
-  email('Email profil', Icons.mail_outline, TextInputType.emailAddress),
-  phone('Nomor telepon', Icons.phone_outlined, TextInputType.phone),
-  unit('Unit kerja', Icons.apartment_rounded),
-  role('Jabatan', Icons.badge_outlined);
-
-  const ProfileAttribute(
-    this.label,
-    this.icon, [
-    this.keyboard = TextInputType.text,
-  ]);
-
-  final String label;
-  final IconData icon;
-  final TextInputType keyboard;
-
-  String? validate(String? input) {
-    final value = input?.trim() ?? '';
-    return switch (this) {
-      name when value.isEmpty => 'Masukkan nama lengkap.',
-      email when !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value) =>
-        'Masukkan alamat email yang valid.',
-      phone
-          when value.isNotEmpty &&
-              !RegExp(r'^\+?[\d ()-]*\d[\d ()-]*$').hasMatch(value) =>
-        'Masukkan nomor telepon yang valid.',
-      _ => null,
-    };
-  }
-}
-
 class ProfilePage extends StatelessWidget {
   const ProfilePage({
     super.key,
-    required this.attributes,
-    required this.onUpdate,
+    required this.controller,
+    required this.onNavigate,
     required this.onSignOut,
   });
 
-  final Map<ProfileAttribute, String> attributes;
-  final void Function(ProfileAttribute, String) onUpdate;
+  final HelpdeskController controller;
+  final void Function(int, {TicketStatus? filter}) onNavigate;
   final VoidCallback onSignOut;
+
+  Map<ProfileAttribute, String> get attributes => controller.profile;
+
+  void _update(ProfileAttribute attribute, String value) =>
+      controller.updateProfile(attribute, value);
 
   Future<void> _edit(BuildContext context, ProfileAttribute attribute) async {
     final formKey = GlobalKey<FormState>();
@@ -95,7 +72,7 @@ class ProfilePage extends StatelessWidget {
         );
       },
     );
-    if (context.mounted && value != null) onUpdate(attribute, value);
+    if (context.mounted && value != null) _update(attribute, value);
   }
 
   Widget _section(
@@ -166,35 +143,44 @@ class ProfilePage extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _Identity(name: attributes[ProfileAttribute.name]!),
-      const SizedBox(height: 20),
-      _section(context, 'Informasi pribadi', [
-        ProfileAttribute.name,
-        ProfileAttribute.email,
-        ProfileAttribute.phone,
-      ]),
-      const SizedBox(height: 16),
-      _section(context, 'Pekerjaan', [
-        ProfileAttribute.unit,
-        ProfileAttribute.role,
-      ]),
-      const SizedBox(height: 20),
-      OutlinedButton.icon(
-        onPressed: onSignOut,
-        icon: const Icon(Icons.logout_rounded, size: 18),
-        label: const Text('Keluar'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          backgroundColor: const Color.fromARGB(255, 196, 40, 40),
-          foregroundColor: const Color.fromARGB(255, 255, 255, 255),
-          side: const BorderSide(color: _border),
-          textStyle: Theme.of(context).textTheme.labelMedium,
-        ),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: controller,
+    builder: (context, child) => HelpdeskPageFrame(
+      title: 'Profil',
+      selectedTab: 3,
+      controller: controller,
+      onNavigate: onNavigate,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 16),
+        children: [
+          _Identity(name: attributes[ProfileAttribute.name]!),
+          const SizedBox(height: 20),
+          _section(context, 'Informasi pribadi', [
+            ProfileAttribute.name,
+            ProfileAttribute.email,
+            ProfileAttribute.phone,
+          ]),
+          const SizedBox(height: 16),
+          _section(context, 'Pekerjaan', [
+            ProfileAttribute.unit,
+            ProfileAttribute.role,
+          ]),
+          const SizedBox(height: 20),
+          OutlinedButton.icon(
+            onPressed: onSignOut,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Keluar'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              backgroundColor: const Color.fromARGB(255, 196, 40, 40),
+              foregroundColor: const Color.fromARGB(255, 255, 255, 255),
+              side: const BorderSide(color: _border),
+              textStyle: Theme.of(context).textTheme.labelMedium,
+            ),
+          ),
+        ],
       ),
-    ],
+    ),
   );
 }
 

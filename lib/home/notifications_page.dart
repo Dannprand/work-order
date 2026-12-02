@@ -2,13 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../shared/branding.dart';
-
-typedef HelpdeskNotification = ({
-  int id,
-  String title,
-  String description,
-  bool read,
-});
+import '../shared/notification_model.dart';
 
 const _border = Color(0xffd6e6f7);
 const _muted = Color(0xff4c6380);

@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+
+import '../shared/helpdesk_page_frame.dart';
+import 'ticket_model.dart';
+
+const ticketLine = Color(0xffdeebf8);
+const ticketSurface = BoxDecoration(
+  color: Colors.white,
+  borderRadius: BorderRadius.all(Radius.circular(18)),
+  border: Border.fromBorderSide(BorderSide(color: ticketLine)),
+);
+
+class TicketStatusIcon extends StatelessWidget {
+  const TicketStatusIcon({super.key, required this.status});
+
+  final TicketStatus status;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 32,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: status.tint,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(status.icon, size: 17, color: status.color),
+    ),
+  );
+}
+
+class TicketRow extends StatelessWidget {
+  const TicketRow({
+    super.key,
+    required this.ticket,
+    this.grouped = false,
+    this.showDetails = false,
+    this.assignedView = false,
+  });
+
+  final HelpdeskTicket ticket;
+  final bool grouped;
+  final bool showDetails;
+  final bool assignedView;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: grouped ? EdgeInsets.zero : const EdgeInsets.only(bottom: 7),
+    padding: grouped ? const EdgeInsets.all(12) : const EdgeInsets.all(10),
+    decoration: grouped
+        ? null
+        : ticketSurface.copyWith(
+            border: Border.fromBorderSide(
+              BorderSide(
+                color: showDetails
+                    ? assignedView
+                          ? const Color(0xff9bc5f5)
+                          : const Color(0xff5793d1)
+                    : ticketLine,
+              ),
+            ),
+          ),
+    child: Row(
+      children: [
+        TicketStatusIcon(status: ticket.status),
+        const SizedBox(width: 9),
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                ticket.title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                ),
+              ),
+              Text(
+                'WO-${ticket.id.toString().padLeft(4, '0')}',
+                style: const TextStyle(fontSize: 10, color: muted),
+              ),
+              if (showDetails) ...[
+                const SizedBox(height: 5),
+                Text(
+                  assignedView
+                      ? 'Diminta oleh ${ticket.requestedBy}'
+                      : 'Petugas: ${ticket.assignee}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: assignedView
+                        ? const Color(0xff174f95)
+                        : const Color(0xff135dca),
+                  ),
+                ),
+                Text(
+                  'Departemen: ${ticket.department}',
+                  style: const TextStyle(fontSize: 10, color: muted),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: ticket.status.tint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                ticket.status.label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  color: ticket.status.color,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
