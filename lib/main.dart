@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import 'home/home_page.dart';
 import 'profile/profile_page.dart';
 import 'shared/branding.dart';
 import 'shared/helpdesk_controller.dart';
+import 'shared/processing_loading.dart';
 import 'request/request_model.dart';
 import 'request/request_page.dart';
 
@@ -54,6 +57,19 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   int _currentTab = 0;
   TicketStatus? _ticketFilter;
+  bool _isProcessing = false;
+
+  Future<void> _runWithLoading(ProcessingOperation operation) async {
+    if (_isProcessing) return;
+
+    setState(() => _isProcessing = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await operation();
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
 
   void _signIn(String email) {
     setState(() {
@@ -119,14 +135,24 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   @override
   Widget build(BuildContext context) {
     final email = _email;
-    if (email == null) {
-      return LoginPage(onSignIn: _signIn);
-    }
+    final Widget page = email == null
+        ? LoginPage(onSignIn: _signIn)
+        : Navigator(
+            key: _navigatorKey,
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => _pageFor(_currentTab, filter: _ticketFilter),
+            ),
+          );
 
-    return Navigator(
-      key: _navigatorKey,
-      onGenerateRoute: (_) => MaterialPageRoute<void>(
-        builder: (_) => _pageFor(_currentTab, filter: _ticketFilter),
+    return ProcessingActions(
+      runWithLoading: _runWithLoading,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          page,
+          if (_isProcessing)
+            const Positioned.fill(child: ProcessingLoadingScreen()),
+        ],
       ),
     );
   }

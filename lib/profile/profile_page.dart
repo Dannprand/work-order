@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
+import '../shared/processing_loading.dart';
 import '../request/request_model.dart';
 import 'profile_attribute.dart';
 
@@ -72,7 +73,9 @@ class ProfilePage extends StatelessWidget {
         );
       },
     );
-    if (context.mounted && value != null) _update(attribute, value);
+    if (context.mounted && value != null) {
+      await ProcessingActions.run(context, () => _update(attribute, value));
+    }
   }
 
   Widget _section(
@@ -167,7 +170,7 @@ class ProfilePage extends StatelessWidget {
           ]),
           const SizedBox(height: 20),
           OutlinedButton.icon(
-            onPressed: onSignOut,
+            onPressed: () => ProcessingActions.run(context, onSignOut),
             icon: const Icon(Icons.logout_rounded, size: 18),
             label: const Text('Keluar'),
             style: OutlinedButton.styleFrom(

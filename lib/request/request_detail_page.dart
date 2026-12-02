@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../shared/branding.dart';
 import '../shared/helpdesk_page_frame.dart';
+import 'request_attachment_image.dart';
+import 'request_chat_page.dart';
 import 'request_model.dart';
+import 'request_page_shell.dart';
 
 class RequestDetailPage extends StatefulWidget {
   const RequestDetailPage({
@@ -22,10 +24,12 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   int _selectedAttachmentIndex = 0;
 
   Future<void> _openAttachmentViewer() async {
+    final attachments = widget.ticket.attachments;
+    if (attachments.isEmpty) return;
     final selectedIndex = await Navigator.of(context).push<int>(
       MaterialPageRoute(
         builder: (_) => _AttachmentViewer(
-          attachments: _sampleAttachments,
+          attachments: attachments,
           initialIndex: _selectedAttachmentIndex,
         ),
       ),
@@ -36,15 +40,17 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   }
 
   void _changeAttachment(int offset) {
+    final attachmentCount = widget.ticket.attachments.length;
+    if (attachmentCount == 0) return;
     setState(() {
       _selectedAttachmentIndex =
-          (_selectedAttachmentIndex + offset + _sampleAttachments.length) %
-          _sampleAttachments.length;
+          (_selectedAttachmentIndex + offset + attachmentCount) %
+          attachmentCount;
     });
   }
 
   @override
-  Widget build(BuildContext context) => _RequestPageShell(
+  Widget build(BuildContext context) => RequestPageShell(
     title: 'Detail',
     body: ListView(
       padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 20),
@@ -153,7 +159,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               ),
             ),
             Text(
-              '${_sampleAttachments.length} gambar',
+              '${widget.ticket.attachments.length} gambar',
               style: const TextStyle(
                 color: muted,
                 fontSize: 11,
@@ -163,13 +169,22 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
           ],
         ),
         const SizedBox(height: 10),
-        _SenderImage(
-          attachments: _sampleAttachments,
-          selectedIndex: _selectedAttachmentIndex,
-          onPrevious: () => _changeAttachment(-1),
-          onNext: () => _changeAttachment(1),
-          onTap: _openAttachmentViewer,
-        ),
+        if (widget.ticket.attachments.isEmpty)
+          Container(
+            decoration: requestDetailSurface,
+            padding: const EdgeInsets.all(16),
+            child: const Text(
+              'Belum ada gambar terlampir.',
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
+          )
+        else
+          _SenderImage(
+            attachments: widget.ticket.attachments,
+            selectedIndex: _selectedAttachmentIndex,
+            onSwipe: _changeAttachment,
+            onTap: _openAttachmentViewer,
+          ),
         const SizedBox(height: 18),
         Align(
           alignment: Alignment.centerRight,
@@ -248,365 +263,6 @@ class _DescriptionCard extends StatelessWidget {
             height: 1.55,
           ),
         ),
-      ],
-    ),
-  );
-}
-
-class RequestChatPage extends StatefulWidget {
-  const RequestChatPage({
-    super.key,
-    required this.ticket,
-    required this.isAssignedTask,
-  });
-
-  final HelpdeskTicket ticket;
-  final bool isAssignedTask;
-
-  @override
-  State<RequestChatPage> createState() => _RequestChatPageState();
-}
-
-class _RequestChatPageState extends State<RequestChatPage> {
-  final _messageController = TextEditingController();
-  final _scrollController = ScrollController();
-  late final String _currentUser;
-  late final String _otherUser;
-  late final List<_MockChatMessage> _messages;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentUser = widget.isAssignedTask
-        ? widget.ticket.assignee
-        : widget.ticket.requestedBy;
-    _otherUser = widget.isAssignedTask
-        ? widget.ticket.requestedBy
-        : widget.ticket.assignee;
-    _messages = [
-      _MockChatMessage(
-        sender: _otherUser,
-        message: 'Halo, saya sudah mengirimkan foto perangkat yang bermasalah.',
-        time: '09:14',
-        isMine: false,
-      ),
-      _MockChatMessage(
-        sender: _currentUser,
-        message: 'Terima kasih, saya akan memeriksa printer dan memberi kabar.',
-        time: '09:18',
-        isMine: true,
-      ),
-      _MockChatMessage(
-        sender: _otherUser,
-        message: 'Baik, kabari saya jika sudah ada pembaruan.',
-        time: '09:20',
-        isMine: false,
-      ),
-    ];
-  }
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _sendMessage() {
-    final message = _messageController.text.trim();
-    if (message.isEmpty) return;
-
-    final now = DateTime.now();
-    setState(() {
-      _messages.add(
-        _MockChatMessage(
-          sender: _currentUser,
-          message: message,
-          time:
-              '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
-          isMine: true,
-        ),
-      );
-      _messageController.clear();
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => _RequestPageShell(
-    title: 'Chat',
-    body: Column(
-      children: [
-        Container(
-          margin: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 10),
-          padding: const EdgeInsets.all(13),
-          decoration: requestDetailSurface,
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xffeaf3ff),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.support_agent_rounded,
-                  color: Color(0xff2f70b6),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _otherUser,
-                      style: const TextStyle(
-                        color: ink,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'WO-${widget.ticket.id.toString().padLeft(4, '0')} · ${widget.ticket.title}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: muted, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(pageInset, 12, pageInset, 16),
-            children: [
-              Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xffeaf3ff),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    child: Text(
-                      'Contoh percakapan · Hari ini',
-                      style: TextStyle(
-                        color: Color(0xff315f91),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              for (final message in _messages)
-                _ChatMessageBubble(message: message),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(pageInset, 10, pageInset, 12),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: Color(0xffdeebf8))),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _messageController,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _sendMessage(),
-                  decoration: InputDecoration(
-                    hintText: 'Tulis pesan...',
-                    filled: true,
-                    fillColor: const Color(0xfff4f8fc),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 15,
-                      vertical: 11,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 9),
-              IconButton.filled(
-                tooltip: 'Kirim pesan',
-                onPressed: _sendMessage,
-                style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xff2f70b6),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(44, 44),
-                  fixedSize: const Size(44, 44),
-                ),
-                icon: const Icon(Icons.send_rounded, size: 19),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _MockChatMessage {
-  const _MockChatMessage({
-    required this.sender,
-    required this.message,
-    required this.time,
-    required this.isMine,
-  });
-
-  final String sender;
-  final String message;
-  final String time;
-  final bool isMine;
-}
-
-class _ChatMessageBubble extends StatelessWidget {
-  const _ChatMessageBubble({required this.message});
-
-  final _MockChatMessage message;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: message.isMine ? Alignment.centerRight : Alignment.centerLeft,
-    child: Container(
-      constraints: const BoxConstraints(maxWidth: 280),
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: message.isMine
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              message.isMine ? 'Anda' : message.sender,
-              style: const TextStyle(
-                color: muted,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-            decoration: BoxDecoration(
-              color: message.isMine ? const Color(0xff2f70b6) : Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(15),
-                topRight: const Radius.circular(15),
-                bottomLeft: Radius.circular(message.isMine ? 15 : 4),
-                bottomRight: Radius.circular(message.isMine ? 4 : 15),
-              ),
-              border: message.isMine
-                  ? null
-                  : Border.all(color: const Color(0xffdeebf8)),
-            ),
-            child: Text(
-              message.message,
-              style: TextStyle(
-                color: message.isMine ? Colors.white : ink,
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              message.time,
-              style: const TextStyle(color: muted, fontSize: 9),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _RequestPageShell extends StatelessWidget {
-  const _RequestPageShell({required this.title, required this.body});
-
-  final String title;
-  final Widget body;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: DecoratedBox(
-      decoration: helpdeskBackground,
-      child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              children: [
-                _DetailHeader(title: title),
-                Expanded(child: body),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _DetailHeader extends StatelessWidget {
-  const _DetailHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(pageInset, 20, pageInset, 14),
-    child: Row(
-      children: [
-        IconButton.filled(
-          tooltip: 'Kembali',
-          onPressed: () => Navigator.maybePop(context),
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: blue,
-          ),
-          icon: const Icon(Icons.chevron_left_rounded, size: 24),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 19,
-              height: 1.16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(width: 48),
       ],
     ),
   );
@@ -709,48 +365,23 @@ class _StatusChip extends StatelessWidget {
   );
 }
 
-typedef _TicketAttachment = ({
-  String title,
-  String description,
-  String assetPath,
-});
-
-const _sampleAttachments = <_TicketAttachment>[
-  (
-    title: 'Printer Epson',
-    description: 'Printer Epson tidak dapat mencetak dokumen. Mohon periksa koneksi dan kondisi tinta.',
-    assetPath: 'assets/images/epson.jpg',
-  ),
-  (
-    title: 'Printer HP',
-    description: 'Hasil cetak printer HP terlihat buram. Mohon periksa toner dan unit pencetak.',
-    assetPath: 'assets/images/hp.jpg',
-  ),
-  (
-    title: 'Printer thermal',
-    description: 'Cetakan printer thermal terputus-putus. Mohon periksa kertas dan kepala printer.',
-    assetPath: 'assets/images/thermal.jpg',
-  ),
-];
-
 class _SenderImage extends StatelessWidget {
   const _SenderImage({
     required this.attachments,
     required this.selectedIndex,
-    required this.onPrevious,
-    required this.onNext,
+    required this.onSwipe,
     required this.onTap,
   });
 
-  final List<_TicketAttachment> attachments;
+  final List<TicketAttachment> attachments;
   final int selectedIndex;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
+  final ValueChanged<int> onSwipe;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final attachment = attachments[selectedIndex];
+    var horizontalDragDistance = 0.0;
     return Container(
       decoration: requestDetailSurface,
       padding: const EdgeInsets.all(8),
@@ -761,49 +392,30 @@ class _SenderImage extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: AspectRatio(
               aspectRatio: 4 / 3,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Material(
-                    color: const Color(0xfff3f7fb),
-                    child: InkWell(
-                      key: const ValueKey('attachment-image'),
-                      onTap: onTap,
-                      child: Semantics(
-                        button: true,
-                        label: 'Perbesar gambar ${attachment.title}',
-                        child: Image.asset(
-                          attachment.assetPath,
-                          fit: BoxFit.contain,
-                        ),
+              child: GestureDetector(
+                onHorizontalDragStart: (_) => horizontalDragDistance = 0,
+                onHorizontalDragUpdate: (details) {
+                  horizontalDragDistance += details.delta.dx;
+                },
+                onHorizontalDragEnd: (_) {
+                  if (horizontalDragDistance.abs() < 40) return;
+                  onSwipe(horizontalDragDistance < 0 ? 1 : -1);
+                },
+                child: Material(
+                  color: const Color(0xfff3f7fb),
+                  child: InkWell(
+                    key: const ValueKey('attachment-image'),
+                    onTap: onTap,
+                    child: Semantics(
+                      button: true,
+                      label: 'Perbesar lampiran ${selectedIndex + 1}',
+                      child: RequestAttachmentImage(
+                        attachment: attachment,
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 8,
-                    top: 0,
-                    bottom: 0,
-                    child: Center(
-                      child: _GalleryArrow(
-                        tooltip: 'Gambar sebelumnya',
-                        icon: Icons.chevron_left_rounded,
-                        onPressed: onPrevious,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 8,
-                    top: 0,
-                    bottom: 0,
-                    child: Center(
-                      child: _GalleryArrow(
-                        tooltip: 'Gambar berikutnya',
-                        icon: Icons.chevron_right_rounded,
-                        onPressed: onNext,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -817,20 +429,11 @@ class _SenderImage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        attachment.title,
-                        style: const TextStyle(
-                          color: ink,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
                         attachment.description,
                         style: const TextStyle(
-                          color: muted,
-                          fontSize: 11,
-                          height: 1.4,
+                          color: Color(0xff42536a),
+                          fontSize: 12,
+                          height: 1.45,
                         ),
                       ),
                     ],
@@ -854,39 +457,13 @@ class _SenderImage extends StatelessWidget {
   }
 }
 
-class _GalleryArrow extends StatelessWidget {
-  const _GalleryArrow({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => IconButton.filled(
-    tooltip: tooltip,
-    onPressed: onPressed,
-    style: IconButton.styleFrom(
-      backgroundColor: Colors.white,
-      foregroundColor: ink,
-      shape: const CircleBorder(),
-      minimumSize: const Size(42, 42),
-      fixedSize: const Size(42, 42),
-    ),
-    icon: Icon(icon, size: 25),
-  );
-}
-
 class _AttachmentViewer extends StatefulWidget {
   const _AttachmentViewer({
     required this.attachments,
     required this.initialIndex,
   });
 
-  final List<_TicketAttachment> attachments;
+  final List<TicketAttachment> attachments;
   final int initialIndex;
 
   @override
@@ -895,13 +472,70 @@ class _AttachmentViewer extends StatefulWidget {
 
 class _AttachmentViewerState extends State<_AttachmentViewer> {
   late int _selectedIndex = widget.initialIndex;
+  late final PageController _pageController = PageController(
+    initialPage: widget.initialIndex,
+  );
+  int? _activePointer;
+  Offset? _pointerStart;
+  Offset? _pointerEnd;
+  bool _multiplePointers = false;
 
-  void _changeAttachment(int offset) {
-    setState(() {
-      _selectedIndex =
+  void _handlePointerDown(PointerDownEvent event) {
+    if (_activePointer != null) {
+      _multiplePointers = true;
+      return;
+    }
+
+    _activePointer = event.pointer;
+    _pointerStart = event.position;
+    _pointerEnd = event.position;
+    _multiplePointers = false;
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (event.pointer == _activePointer) {
+      _pointerEnd = event.position;
+    }
+  }
+
+  void _handlePointerUp(PointerEvent event) {
+    if (event.pointer != _activePointer) return;
+
+    final delta = (_pointerEnd ?? event.position) - _pointerStart!;
+    if (!_multiplePointers &&
+        delta.dx.abs() >= 60 &&
+        delta.dx.abs() > delta.dy.abs()) {
+      final offset = delta.dx < 0 ? 1 : -1;
+      final nextIndex =
           (_selectedIndex + offset + widget.attachments.length) %
           widget.attachments.length;
-    });
+      _pageController.animateToPage(
+        nextIndex,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+
+    _resetPointer();
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (event.pointer == _activePointer) {
+      _resetPointer();
+    }
+  }
+
+  void _resetPointer() {
+    _activePointer = null;
+    _pointerStart = null;
+    _pointerEnd = null;
+    _multiplePointers = false;
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -925,7 +559,7 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
                   ),
                   Expanded(
                     child: Text(
-                      '${_selectedIndex + 1} dari ${widget.attachments.length} gambar',
+                      '${_selectedIndex + 1} / ${widget.attachments.length} gambar',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
@@ -939,61 +573,41 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
               ),
             ),
             Expanded(
-              child: Stack(
-                children: [
-                  Center(
-                    child: InteractiveViewer(
-                      key: ValueKey(_selectedIndex),
-                      minScale: 1,
-                      maxScale: 4,
-                      child: Image.asset(
-                        attachment.assetPath,
-                        width: size.width,
-                        height: size.height * 0.65,
-                        fit: BoxFit.contain,
+              child: Listener(
+                onPointerDown: _handlePointerDown,
+                onPointerMove: _handlePointerMove,
+                onPointerUp: _handlePointerUp,
+                onPointerCancel: _handlePointerCancel,
+                child: PageView.builder(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: widget.attachments.length,
+                  onPageChanged: (index) {
+                    setState(() => _selectedIndex = index);
+                  },
+                  itemBuilder: (context, index) {
+                    final image = widget.attachments[index];
+                    return Center(
+                      child: InteractiveViewer(
+                        key: ValueKey(index),
+                        minScale: 1,
+                        maxScale: 4,
+                        child: RequestAttachmentImage(
+                          attachment: image,
+                          width: size.width,
+                          height: size.height * 0.65,
+                          fit: BoxFit.contain,
+                        ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 12,
-                    top: 0,
-                    bottom: 0,
-                    child: Center(
-                      child: _GalleryArrow(
-                        tooltip: 'Gambar sebelumnya',
-                        icon: Icons.chevron_left_rounded,
-                        onPressed: () => _changeAttachment(-1),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 12,
-                    top: 0,
-                    bottom: 0,
-                    child: Center(
-                      child: _GalleryArrow(
-                        tooltip: 'Gambar berikutnya',
-                        icon: Icons.chevron_right_rounded,
-                        onPressed: () => _changeAttachment(1),
-                      ),
-                    ),
-                  ),
-                ],
+                    );
+                  },
+                ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 30),
               child: Column(
                 children: [
-                  Text(
-                    attachment.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
                   Text(
                     attachment.description,
                     textAlign: TextAlign.center,
@@ -1012,9 +626,3 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
     );
   }
 }
-
-const requestDetailSurface = BoxDecoration(
-  color: Colors.white,
-  borderRadius: BorderRadius.all(Radius.circular(18)),
-  border: Border.fromBorderSide(BorderSide(color: Color(0xffdeebf8))),
-);

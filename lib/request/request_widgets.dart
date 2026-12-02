@@ -10,6 +10,29 @@ const ticketSurface = BoxDecoration(
   border: Border.fromBorderSide(BorderSide(color: ticketLine)),
 );
 
+String formatTicketDate(DateTime date) {
+  const months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+  final localDate = date.toLocal();
+  final day = localDate.day.toString().padLeft(2, '0');
+  final month = months[localDate.month - 1];
+  final hour = localDate.hour.toString().padLeft(2, '0');
+  final minute = localDate.minute.toString().padLeft(2, '0');
+  return '$day $month ${localDate.year}, $hour:$minute';
+}
+
 class RequestStatusIcon extends StatelessWidget {
   const RequestStatusIcon({super.key, required this.status});
 
@@ -46,67 +69,81 @@ class RequestRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Row(
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        RequestStatusIcon(status: ticket.status),
-        const SizedBox(width: 9),
-        Expanded(
-          flex: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                ticket.title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: ink,
-                ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ticket.title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'WO-${ticket.id.toString().padLeft(4, '0')}',
+                    style: const TextStyle(fontSize: 11, color: muted),
+                  ),
+                ],
               ),
-              Text(
-                'WO-${ticket.id.toString().padLeft(4, '0')}',
-                style: const TextStyle(fontSize: 10, color: muted),
+            ),
+            const SizedBox(width: 8),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: ticket.status.tint,
+                borderRadius: BorderRadius.circular(20),
               ),
-              if (showDetails) ...[
-                const SizedBox(height: 5),
-                Text(
-                  assignedView
-                      ? 'Diminta oleh ${ticket.requestedBy}'
-                      : 'Petugas: ${ticket.assignee}',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                child: Text(
+                  ticket.status.label,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: assignedView
-                        ? const Color(0xff174f95)
-                        : const Color(0xff135dca),
+                    color: ticket.status.color,
                   ),
                 ),
-                Text(
-                  'Departemen: ${ticket.department}',
-                  style: const TextStyle(fontSize: 10, color: muted),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: ticket.status.tint,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Text(
-                ticket.status.label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: ticket.status.color,
-                ),
               ),
+            ),
+          ],
+        ),
+        if (showDetails) ...[
+          const SizedBox(height: 7),
+          Text(
+            assignedView
+                ? 'Diminta oleh ${ticket.requestedBy}'
+                : 'Petugas: ${ticket.assignee}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: assignedView
+                  ? const Color(0xff174f95)
+                  : const Color(0xff135dca),
+            ),
+          ),
+          Text(
+            'Departemen: ${ticket.department}',
+            style: const TextStyle(fontSize: 12, color: muted),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            formatTicketDate(ticket.createdAt),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: muted,
             ),
           ),
         ),
@@ -117,18 +154,14 @@ class RequestRow extends StatelessWidget {
       return Padding(padding: const EdgeInsets.all(12), child: content);
     }
 
-    final borderColor = showDetails
-        ? assignedView
-              ? const Color(0xff9bc5f5)
-              : const Color(0xff5793d1)
-        : ticketLine;
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
       child: Material(
+        key: ValueKey('request-card-${ticket.id}'),
         color: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: borderColor),
+          side: const BorderSide(color: Color(0xffe4e7ec)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

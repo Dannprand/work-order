@@ -58,6 +58,8 @@ class HelpdeskController extends ChangeNotifier {
       department: request.department,
       assignee: request.assignee,
       requestedBy: profile[ProfileAttribute.name]!,
+      createdAt: DateTime.now(),
+      attachments: request.attachments,
     );
     requests.insert(0, ticket);
     notifications.value = [

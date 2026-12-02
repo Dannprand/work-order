@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
 import '../shared/branding.dart';
+import '../shared/processing_loading.dart';
 
 const _loginInk = Color(0xff101c31);
 
@@ -32,7 +33,7 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     final email = _email.text.trim().toLowerCase();
@@ -42,7 +43,7 @@ class _LoginPageState extends State<LoginPage> {
     }
 
     FocusScope.of(context).unfocus();
-    widget.onSignIn(email);
+    await ProcessingActions.run(context, () => widget.onSignIn(email));
   }
 
   @override

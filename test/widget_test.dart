@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helpdesk/home/home_page.dart';
 import 'package:helpdesk/main.dart';
+import 'package:helpdesk/request/request_model.dart';
+import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:lottie/lottie.dart';
+
+Future<void> _pumpProcessing(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('Form login memvalidasi input dan membuka beranda', (
@@ -51,8 +60,29 @@ void main() {
     await tester.enterText(fields.last, '123456!');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
-    await tester.pumpAndSettle();
-    expect(find.text('Tiket terbaru'), findsOneWidget);
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('processing-loading-screen')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('processing-loading-screen')),
+        matching: find.byType(RotationTransition),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('loading-logo')), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('loading-logo')),
+        matching: find.byType(RotationTransition),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await _pumpProcessing(tester);
+    expect(find.text('Tugas terbaru'), findsOneWidget);
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
@@ -66,32 +96,99 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Lihat semua'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Tiket'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Tiket Saya'), findsOneWidget);
     expect(find.text('TIKET SAYA'), findsOneWidget);
+    final stickyHeader = tester.widget<SliverPersistentHeader>(
+      find.byType(SliverPersistentHeader),
+    );
+    expect(stickyHeader.pinned, isTrue);
+    expect(find.text('02 Desember 2026, 09:15'), findsOneWidget);
+    final requestCard = find.byKey(const ValueKey('request-card-3'));
+    expect(
+      find.descendant(of: requestCard, matching: find.byType(Icon)),
+      findsNothing,
+    );
+    final requestCardShape =
+        tester.widget<Material>(requestCard).shape! as RoundedRectangleBorder;
+    expect(requestCardShape.side.color, const Color(0xffe4e7ec));
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
+    final requestSearch = find.byKey(const ValueKey('request-search-field'));
+    await tester.enterText(requestSearch, 'Budi Santoso');
     await tester.pumpAndSettle();
+    expect(find.text('Printer administrasi offline'), findsOneWidget);
+    expect(find.text('Pemeriksaan AC ruang tunggu'), findsNothing);
+    await tester.enterText(requestSearch, '');
+
+    await tester.tap(find.byTooltip('Filter status dan kategori'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kategori komplain'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
+    await tester.tap(find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(
+      (tester
+                  .widget<Container>(
+                    find.byKey(const ValueKey('request-filter-button')),
+                  )
+                  .decoration!
+              as BoxDecoration)
+          .color,
+      const Color(0xff2f70b6),
+    );
     expect(find.text('Penggantian keyboard'), findsOneWidget);
     expect(find.text('Printer administrasi offline'), findsNothing);
 
+    await tester.tap(find.byTooltip('Filter status dan kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').first);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Printer'));
+    await tester.tap(find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(
+      (tester
+                  .widget<Container>(
+                    find.byKey(const ValueKey('request-filter-button')),
+                  )
+                  .decoration!
+              as BoxDecoration)
+          .color,
+      const Color(0xff2f70b6),
+    );
+    expect(find.text('Printer administrasi offline'), findsOneWidget);
+    expect(find.text('Pemeriksaan AC ruang tunggu'), findsNothing);
+
+    await tester.tap(find.byTooltip('Filter status dan kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').first);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').last);
+    await tester.tap(find.text('Terapkan'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Buat tiket'));
     await tester.pumpAndSettle();
+    expect(find.text('Buat tiket'), findsOneWidget);
     final requestFields = find.byType(TextFormField);
+    await tester.ensureVisible(requestFields.first);
     await tester.enterText(requestFields.first, 'Lampu ruang tunggu');
+    await tester.ensureVisible(requestFields.at(1));
     await tester.enterText(
       requestFields.at(1),
       'Lampu berkedip dan perlu diperiksa sebelum jam operasional.',
     );
+    await tester.ensureVisible(requestFields.last);
     await tester.enterText(requestFields.last, 'Dina Putri');
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(OutlinedButton, 'Kirim tiket'),
-      ),
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Kirim tiket'),
     );
-    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Kirim tiket'));
+    await _pumpProcessing(tester);
     expect(find.text('Lampu ruang tunggu'), findsOneWidget);
     expect(find.text('Petugas: Dina Putri'), findsOneWidget);
     expect(
@@ -110,28 +207,13 @@ void main() {
       findsOneWidget,
     );
     await tester.scrollUntilVisible(
-      find.byTooltip('Gambar berikutnya'),
+      find.text('Belum ada gambar terlampir.'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
-    expect(find.text('3 gambar'), findsOneWidget);
-    expect(find.text('Printer Epson'), findsOneWidget);
-    await tester.tap(find.byTooltip('Gambar berikutnya'));
-    await tester.pumpAndSettle();
-    expect(find.text('Printer HP'), findsOneWidget);
-    await tester.tap(find.byTooltip('Gambar berikutnya'));
-    await tester.pumpAndSettle();
-    expect(find.text('Printer thermal'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('attachment-image')));
-    await tester.pumpAndSettle();
-    expect(find.byType(InteractiveViewer), findsOneWidget);
-    expect(find.text('3 dari 3 gambar'), findsOneWidget);
-    await tester.tap(find.byTooltip('Gambar sebelumnya'));
-    await tester.pumpAndSettle();
-    expect(find.text('Printer HP'), findsOneWidget);
-    await tester.tap(find.byTooltip('Tutup lampiran'));
-    await tester.pumpAndSettle();
+    expect(find.text('0 gambar'), findsOneWidget);
+    expect(find.text('Belum ada gambar terlampir.'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byTooltip('Buka chat tiket'),
       300,
@@ -141,14 +223,31 @@ void main() {
     await tester.tap(find.byTooltip('Buka chat tiket'));
     await tester.pumpAndSettle();
     expect(find.text('Chat'), findsOneWidget);
-    expect(find.text('Contoh percakapan · Hari ini'), findsOneWidget);
     expect(
-      find.text('Halo, saya sudah mengirimkan foto perangkat yang bermasalah.'),
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-contact-card')),
+        matching: find.text('Dina Putri'),
+      ),
       findsOneWidget,
+    );
+    expect(find.text('WO-0004'), findsOneWidget);
+    expect(find.text('Hari ini'), findsOneWidget);
+    expect(
+      find.text(
+        'Halo, saya sudah mengirimkan foto untuk tiket ini. Mohon kabari jika ada pembaruan.',
+      ),
+      findsOneWidget,
+    );
+    final requestBubble = tester.widget<Container>(
+      find.byKey(const ValueKey('outgoing-chat-bubble')).first,
+    );
+    expect(
+      (requestBubble.decoration! as BoxDecoration).color,
+      const Color(0xff2f70b6),
     );
     await tester.enterText(find.byType(TextField), 'Saya akan cek sekarang.');
     await tester.tap(find.byTooltip('Kirim pesan'));
-    await tester.pumpAndSettle();
+    await _pumpProcessing(tester);
     expect(find.text('Saya akan cek sekarang.'), findsOneWidget);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
@@ -165,7 +264,7 @@ void main() {
       greaterThan(tester.getBottomLeft(find.text('Tiket selesai')).dy),
     );
     await tester.tap(find.text('Tiket berhasil dibuat'));
-    await tester.pumpAndSettle();
+    await _pumpProcessing(tester);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Tiket Saya'), findsOneWidget);
@@ -174,7 +273,7 @@ void main() {
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
     await tester.tap(markAll);
-    await tester.pumpAndSettle();
+    await _pumpProcessing(tester);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
@@ -188,22 +287,225 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tugas Saya'), findsOneWidget);
     expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
+    expect(find.text('02 Desember 2026, 08:05'), findsOneWidget);
     expect(find.text('Diminta oleh Nadia Putri'), findsOneWidget);
+    final taskCard = find.byKey(const ValueKey('request-card-104'));
+    expect(
+      find.descendant(of: taskCard, matching: find.byType(Icon)),
+      findsNothing,
+    );
+    final taskCardShape =
+        tester.widget<Material>(taskCard).shape! as RoundedRectangleBorder;
+    expect(taskCardShape.side.color, const Color(0xffe4e7ec));
     expect(find.text('Lampu ruang tunggu'), findsNothing);
+    await tester.tap(find.byTooltip('Filter status dan kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Aplikasi'));
+    await tester.tap(find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(
+      (tester
+                  .widget<Container>(
+                    find.byKey(const ValueKey('request-filter-button')),
+                  )
+                  .decoration!
+              as BoxDecoration)
+          .color,
+      const Color(0xff103469),
+    );
+    await tester.tap(find.byTooltip('Filter status dan kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').first);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').last);
+    await tester.tap(find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    final taskSearch = find.byKey(const ValueKey('request-search-field'));
+    await tester.enterText(taskSearch, 'Nadia Putri');
+    await tester.pumpAndSettle();
+    expect(find.text('Siapkan akses aplikasi untuk staf baru'), findsOneWidget);
+    expect(find.text('Periksa koneksi komputer ruang rapat'), findsNothing);
+    await tester.enterText(taskSearch, '');
     await tester.tap(find.text('Siapkan akses aplikasi untuk staf baru'));
     await tester.pumpAndSettle();
     expect(find.text('Detail'), findsOneWidget);
     expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
     expect(find.text('Pengirim'), findsOneWidget);
+    const epsonDescription =
+        'Tidak dapat mencetak dokumen. Mohon periksa koneksi dan kondisi tinta.';
+    const hpDescription =
+        'Hasil cetak terlihat buram. Mohon periksa toner dan unit cetak.';
+    const thermalDescription =
+        'Cetakan terputus-putus. Mohon periksa kertas dan kepala printer.';
     await tester.scrollUntilVisible(
-      find.text('Printer Epson'),
+      find.text(epsonDescription),
       300,
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
     expect(find.text('3 gambar'), findsOneWidget);
-    expect(find.text('Printer Epson'), findsOneWidget);
+    expect(find.text(epsonDescription), findsOneWidget);
+    expect(find.text('Printer Epson'), findsNothing);
+    await tester.drag(
+      find.byKey(const ValueKey('attachment-image')),
+      const Offset(-200, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(hpDescription), findsOneWidget);
+    await tester.drag(
+      find.byKey(const ValueKey('attachment-image')),
+      const Offset(-200, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(thermalDescription), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('attachment-image')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.text('3 / 3 gambar'), findsOneWidget);
+    expect(find.text('Printer thermal'), findsNothing);
+    await tester.drag(find.byType(PageView), const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text(hpDescription), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup lampiran'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Buka chat tiket'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Buka chat tiket'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-contact-card')),
+        matching: find.text('Nadia Putri'),
+      ),
+      findsOneWidget,
+    );
+    final taskBubble = tester.widget<Container>(
+      find.byKey(const ValueKey('outgoing-chat-bubble')).first,
+    );
+    expect(
+      (taskBubble.decoration! as BoxDecoration).color,
+      const Color(0xff103469),
+    );
   });
+
+  testWidgets(
+    'Beranda merangkum enam tugas terbaru dan menampilkan Lihat semua jika ada lebih',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 1200);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final controller = HelpdeskController(email: 'demo@example.com');
+      addTearDown(controller.dispose);
+      var selectedDestination = -1;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomePage(
+            controller: controller,
+            onNavigate: (destination, {filter}) {
+              selectedDestination = destination;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lihat semua'), findsNothing);
+      expect(find.text('Printer'), findsOneWidget);
+      expect(find.text('Network'), findsOneWidget);
+      expect(find.text('Aplikasi'), findsOneWidget);
+      expect(find.text('Atur ulang printer ruang keuangan'), findsNothing);
+      expect(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('latest-assignment-list')))
+            .dy,
+        greaterThan(tester.getBottomLeft(find.text('Tugas terbaru')).dy),
+      );
+      expect(find.text('WO-0102'), findsOneWidget);
+      expect(find.text('Pengadu: Maya Lestari'), findsOneWidget);
+      expect(find.text('Departemen: Keuangan'), findsOneWidget);
+      expect(find.text('30 November 2026, 10:40'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('latest-assignment-list')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+      );
+      final overview = find.byKey(const ValueKey('assigned-task-overview'));
+      expect(
+        find.descendant(
+          of: overview,
+          matching: find.text('Tugas masuk hari ini'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: overview, matching: find.text('3')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: overview, matching: find.text('2 belum selesai')),
+        findsOneWidget,
+      );
+
+      for (var index = 1; index <= 4; index++) {
+        controller.assignedTickets.insert(0, (
+          id: 104 + index,
+          title: 'Tugas uji $index',
+          description: 'Deskripsi tugas uji $index',
+          status: index.isEven ? TicketStatus.active : TicketStatus.open,
+          department: 'Teknologi Informasi',
+          assignee: 'Staf Helpdesk',
+          requestedBy: 'Pengirim uji $index',
+          createdAt: DateTime(2026, 12, 2, 8, index),
+          attachments: const [],
+        ));
+      }
+      controller.notifyListeners();
+      await tester.pumpAndSettle();
+
+      for (final id in [103, 104, 105, 106, 107, 108]) {
+        expect(
+          find.text('WO-${id.toString().padLeft(4, '0')}'),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('WO-0102'), findsNothing);
+      expect(find.text('Tugas uji 1'), findsNothing);
+      expect(find.text('Lihat semua'), findsOneWidget);
+      expect(
+        find.descendant(of: overview, matching: find.text('7')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: overview, matching: find.text('6 belum selesai')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home-status-open')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home-status-active')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Lihat semua'));
+      expect(selectedDestination, 2);
+    },
+  );
 
   testWidgets('Pengguna dapat mengedit profil dan keluar setelah masuk', (
     tester,
@@ -218,8 +520,8 @@ void main() {
     final submit = find.text('Masuk');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
-    await tester.pumpAndSettle();
-    expect(find.text('Tiket terbaru'), findsOneWidget);
+    await _pumpProcessing(tester);
+    expect(find.text('Tugas terbaru'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
@@ -237,7 +539,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'Sari Putri');
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await _pumpProcessing(tester);
     expect(find.text('Sari Putri'), findsNWidgets(2));
 
     await tester.tap(find.text('Email profil'));
@@ -268,7 +570,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Keluar'), findsOneWidget);
     await tester.tap(find.text('Keluar'));
-    await tester.pumpAndSettle();
+    await _pumpProcessing(tester);
     expect(find.text('Email'), findsOneWidget);
   });
 }

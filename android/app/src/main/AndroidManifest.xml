@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="Ciputra Helpdesk"
+        android:label="Ciputra Hospital Helpdesk"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
