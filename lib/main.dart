@@ -7,9 +7,8 @@ import 'home/home_page.dart';
 import 'profile/profile_page.dart';
 import 'shared/branding.dart';
 import 'shared/helpdesk_controller.dart';
-import 'ticket/ticket_model.dart';
-import 'ticket/ticket_page.dart';
-import 'work/work_page.dart';
+import 'request/request_model.dart';
+import 'request/request_page.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -92,12 +91,17 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
 
     return switch (destination) {
       0 => HomePage(controller: controller, onNavigate: navigate),
-      1 => TicketPage(
+      1 => RequestPage(
         controller: controller,
         onNavigate: navigate,
+        mode: RequestPageMode.created,
         initialFilter: filter,
       ),
-      2 => WorkPage(controller: controller, onNavigate: navigate),
+      2 => RequestPage(
+        controller: controller,
+        onNavigate: navigate,
+        mode: RequestPageMode.assigned,
+      ),
       _ => ProfilePage(
         controller: controller,
         onNavigate: navigate,

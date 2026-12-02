@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../profile/profile_attribute.dart';
-import '../ticket/ticket_model.dart';
+import '../request/request_model.dart';
 import 'notification_model.dart';
 
 class HelpdeskController extends ChangeNotifier {
@@ -53,6 +53,7 @@ class HelpdeskController extends ChangeNotifier {
           requests.map((ticket) => ticket.id).reduce((a, b) => a > b ? a : b) +
           1,
       title: request.title,
+      description: request.description,
       status: TicketStatus.open,
       department: request.department,
       assignee: request.assignee,

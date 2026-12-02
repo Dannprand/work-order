@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../shared/helpdesk_page_frame.dart';
-import 'ticket_model.dart';
-import 'ticket_widgets.dart';
+import 'request_model.dart';
+import 'request_widgets.dart';
 
-class TicketSummary extends StatelessWidget {
-  const TicketSummary({
+class RequestSummary extends StatelessWidget {
+  const RequestSummary({
     super.key,
     required this.total,
     required this.counts,

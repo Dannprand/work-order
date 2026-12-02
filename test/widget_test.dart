@@ -80,6 +80,10 @@ void main() {
     await tester.pumpAndSettle();
     final requestFields = find.byType(TextFormField);
     await tester.enterText(requestFields.first, 'Lampu ruang tunggu');
+    await tester.enterText(
+      requestFields.at(1),
+      'Lampu berkedip dan perlu diperiksa sebelum jam operasional.',
+    );
     await tester.enterText(requestFields.last, 'Dina Putri');
     await tester.tap(
       find.descendant(
@@ -95,6 +99,61 @@ void main() {
       findsAtLeastNWidgets(1),
     );
     expect(find.widgetWithText(Badge, '3'), findsOneWidget);
+
+    await tester.tap(find.text('Lampu ruang tunggu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail'), findsOneWidget);
+    expect(find.text('TIKET SAYA'), findsOneWidget);
+    expect(find.text('Departemen tujuan'), findsOneWidget);
+    expect(
+      find.text('Lampu berkedip dan perlu diperiksa sebelum jam operasional.'),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.byTooltip('Gambar berikutnya'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3 gambar'), findsOneWidget);
+    expect(find.text('Printer Epson'), findsOneWidget);
+    await tester.tap(find.byTooltip('Gambar berikutnya'));
+    await tester.pumpAndSettle();
+    expect(find.text('Printer HP'), findsOneWidget);
+    await tester.tap(find.byTooltip('Gambar berikutnya'));
+    await tester.pumpAndSettle();
+    expect(find.text('Printer thermal'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('attachment-image')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.text('3 dari 3 gambar'), findsOneWidget);
+    await tester.tap(find.byTooltip('Gambar sebelumnya'));
+    await tester.pumpAndSettle();
+    expect(find.text('Printer HP'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup lampiran'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Buka chat tiket'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Buka chat tiket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Contoh percakapan · Hari ini'), findsOneWidget);
+    expect(
+      find.text('Halo, saya sudah mengirimkan foto perangkat yang bermasalah.'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField), 'Saya akan cek sekarang.');
+    await tester.tap(find.byTooltip('Kirim pesan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saya akan cek sekarang.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
@@ -127,10 +186,23 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tugas untuk Saya'), findsOneWidget);
+    expect(find.text('Tugas Saya'), findsOneWidget);
     expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
     expect(find.text('Diminta oleh Nadia Putri'), findsOneWidget);
     expect(find.text('Lampu ruang tunggu'), findsNothing);
+    await tester.tap(find.text('Siapkan akses aplikasi untuk staf baru'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail'), findsOneWidget);
+    expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
+    expect(find.text('Pengirim'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Printer Epson'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3 gambar'), findsOneWidget);
+    expect(find.text('Printer Epson'), findsOneWidget);
   });
 
   testWidgets('Pengguna dapat mengedit profil dan keluar setelah masuk', (

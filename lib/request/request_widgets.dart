@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../shared/helpdesk_page_frame.dart';
-import 'ticket_model.dart';
+import 'request_model.dart';
 
 const ticketLine = Color(0xffdeebf8);
 const ticketSurface = BoxDecoration(
@@ -10,8 +10,8 @@ const ticketSurface = BoxDecoration(
   border: Border.fromBorderSide(BorderSide(color: ticketLine)),
 );
 
-class TicketStatusIcon extends StatelessWidget {
-  const TicketStatusIcon({super.key, required this.status});
+class RequestStatusIcon extends StatelessWidget {
+  const RequestStatusIcon({super.key, required this.status});
 
   final TicketStatus status;
 
@@ -28,40 +28,27 @@ class TicketStatusIcon extends StatelessWidget {
   );
 }
 
-class TicketRow extends StatelessWidget {
-  const TicketRow({
+class RequestRow extends StatelessWidget {
+  const RequestRow({
     super.key,
     required this.ticket,
     this.grouped = false,
     this.showDetails = false,
     this.assignedView = false,
+    this.onTap,
   });
 
   final HelpdeskTicket ticket;
   final bool grouped;
   final bool showDetails;
   final bool assignedView;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: grouped ? EdgeInsets.zero : const EdgeInsets.only(bottom: 7),
-    padding: grouped ? const EdgeInsets.all(12) : const EdgeInsets.all(10),
-    decoration: grouped
-        ? null
-        : ticketSurface.copyWith(
-            border: Border.fromBorderSide(
-              BorderSide(
-                color: showDetails
-                    ? assignedView
-                          ? const Color(0xff9bc5f5)
-                          : const Color(0xff5793d1)
-                    : ticketLine,
-              ),
-            ),
-          ),
-    child: Row(
+  Widget build(BuildContext context) {
+    final content = Row(
       children: [
-        TicketStatusIcon(status: ticket.status),
+        RequestStatusIcon(status: ticket.status),
         const SizedBox(width: 9),
         Expanded(
           flex: 3,
@@ -124,6 +111,31 @@ class TicketRow extends StatelessWidget {
           ),
         ),
       ],
-    ),
-  );
+    );
+
+    if (grouped) {
+      return Padding(padding: const EdgeInsets.all(12), child: content);
+    }
+
+    final borderColor = showDetails
+        ? assignedView
+              ? const Color(0xff9bc5f5)
+              : const Color(0xff5793d1)
+        : ticketLine;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: borderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.all(10), child: content),
+        ),
+      ),
+    );
+  }
 }

@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/branding.dart';
-import '../ticket/ticket_model.dart';
-import '../ticket/ticket_page.dart';
-import '../ticket/ticket_widgets.dart';
+import '../request/request_model.dart';
+import '../request/request_page.dart';
+import '../request/request_widgets.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -97,7 +97,7 @@ class HomePage extends StatelessWidget {
                         endIndent: 12,
                         color: ticketLine,
                       ),
-                    TicketRow(ticket: ticket, grouped: true),
+                    RequestRow(ticket: ticket, grouped: true),
                   ],
                 ],
               ),
@@ -242,7 +242,7 @@ class _StatusTile extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                TicketStatusIcon(status: status),
+                RequestStatusIcon(status: status),
                 const Icon(Icons.chevron_right_rounded, size: 17, color: muted),
               ],
             ),

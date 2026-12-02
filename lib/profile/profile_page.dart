@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
-import '../ticket/ticket_model.dart';
+import '../request/request_model.dart';
 import 'profile_attribute.dart';
 
 const _border = Color(0xffdce9f6);

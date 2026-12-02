@@ -60,8 +60,11 @@ flutter:
   assets:
     - assets/animations/Help desk - transparent.lottie
     - assets/fonts/OFL-KumbhSans.txt
+    - assets/images/epson.jpg
     - assets/images/helpdesk-icon.png
     - assets/images/helpdesk-white.png
+    - assets/images/hp.jpg
+    - assets/images/thermal.jpg
   fonts:
     - family: Kumbh Sans
       fonts:

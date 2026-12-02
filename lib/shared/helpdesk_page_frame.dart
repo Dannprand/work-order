@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../home/notifications_page.dart';
-import '../ticket/ticket_model.dart';
+import '../request/request_model.dart';
 import 'branding.dart';
 import 'helpdesk_controller.dart';
 
