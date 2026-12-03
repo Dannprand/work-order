@@ -388,7 +388,7 @@ class _OverviewChartLegend extends StatelessWidget {
   );
 }
 
-class _OverviewPieChart extends StatelessWidget {
+class _OverviewPieChart extends StatefulWidget {
   const _OverviewPieChart({
     required this.open,
     required this.active,
@@ -401,8 +401,23 @@ class _OverviewPieChart extends StatelessWidget {
   final int completed;
   final ValueChanged<TicketStatus> onStatusTap;
 
+  @override
+  State<_OverviewPieChart> createState() => _OverviewPieChartState();
+}
+
+class _OverviewPieChartState extends State<_OverviewPieChart>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotationController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..forward();
+  late final Animation<double> _turns = CurvedAnimation(
+    parent: _rotationController,
+    curve: Curves.easeOutCubic,
+  );
+
   void _handleTap(TapUpDetails details) {
-    final total = open + active + completed;
+    final total = widget.open + widget.active + widget.completed;
     if (total == 0) return;
 
     const dimension = 88.0;
@@ -410,13 +425,16 @@ class _OverviewPieChart extends StatelessWidget {
     final offset = details.localPosition - center;
     if (offset.distance > dimension / 2) return;
 
-    var angle = math.atan2(offset.dy, offset.dx) + math.pi / 2;
-    if (angle < 0) angle += 2 * math.pi;
+    var angle =
+        math.atan2(offset.dy, offset.dx) +
+        math.pi / 2 -
+        _turns.value * 2 * math.pi;
+    angle = (angle % (2 * math.pi) + 2 * math.pi) % (2 * math.pi);
 
     final slices = [
-      (TicketStatus.open, open),
-      (TicketStatus.active, active),
-      (TicketStatus.done, completed),
+      (TicketStatus.open, widget.open),
+      (TicketStatus.active, widget.active),
+      (TicketStatus.done, widget.completed),
     ];
     var sliceStart = 0.0;
     for (final (status, count) in slices) {
@@ -424,11 +442,17 @@ class _OverviewPieChart extends StatelessWidget {
 
       final sweep = 2 * math.pi * count / total;
       if (angle >= sliceStart && angle < sliceStart + sweep) {
-        onStatusTap(status);
+        widget.onStatusTap(status);
         return;
       }
       sliceStart += sweep;
     }
+  }
+
+  @override
+  void dispose() {
+    _rotationController.dispose();
+    super.dispose();
   }
 
   @override
@@ -441,17 +465,14 @@ class _OverviewPieChart extends StatelessWidget {
       child: Semantics(
         button: true,
         label: 'Grafik status tugas interaktif',
-        child: TweenAnimationBuilder<double>(
-          key: ValueKey('overview-pie-$open-$active-$completed'),
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 650),
-          curve: Curves.easeOutCubic,
-          builder: (context, animation, _) => CustomPaint(
+        child: RotationTransition(
+          turns: _turns,
+          child: CustomPaint(
+            size: const Size.square(88),
             painter: _OverviewPieChartPainter(
-              open: open,
-              active: active,
-              completed: completed,
-              animation: animation,
+              open: widget.open,
+              active: widget.active,
+              completed: widget.completed,
             ),
           ),
         ),
@@ -465,13 +486,11 @@ class _OverviewPieChartPainter extends CustomPainter {
     required this.open,
     required this.active,
     required this.completed,
-    required this.animation,
   });
 
   final int open;
   final int active;
   final int completed;
-  final double animation;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -480,14 +499,8 @@ class _OverviewPieChartPainter extends CustomPainter {
     final total = open + active + completed;
     final bounds = Rect.fromCircle(center: center, radius: radius);
 
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.scale(animation);
-    canvas.translate(-center.dx, -center.dy);
-
     if (total == 0) {
       canvas.drawCircle(center, radius, Paint()..color = ticketLine);
-      canvas.restore();
       return;
     }
 
@@ -508,16 +521,13 @@ class _OverviewPieChartPainter extends CustomPainter {
       );
       startAngle += sweepAngle;
     }
-
-    canvas.restore();
   }
 
   @override
   bool shouldRepaint(_OverviewPieChartPainter oldDelegate) =>
       open != oldDelegate.open ||
       active != oldDelegate.active ||
-      completed != oldDelegate.completed ||
-      animation != oldDelegate.animation;
+      completed != oldDelegate.completed;
 }
 
 class _StatusTile extends StatelessWidget {

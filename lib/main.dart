@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'auth/login_page.dart';
 import 'home/home_page.dart';
 import 'profile/profile_page.dart';
+import 'shared/animated_splash_screen.dart';
 import 'shared/branding.dart';
 import 'shared/helpdesk_controller.dart';
 import 'shared/processing_loading.dart';
@@ -40,7 +41,7 @@ class MyApp extends StatelessWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
-    home: const HelpdeskSession(),
+    home: const AnimatedSplashScreen(nextPage: HelpdeskSession()),
   );
 }
 
@@ -104,7 +105,19 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
       _currentTab = tab;
       _ticketFilter = supportsStatusFilter ? filter : null;
       _navigatorKey.currentState?.pushReplacement<void, void>(
-        MaterialPageRoute(builder: (_) => _pageFor(tab, filter: _ticketFilter)),
+        PageRouteBuilder<void>(
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              _pageFor(tab, filter: _ticketFilter),
+          transitionDuration: const Duration(milliseconds: 300),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final smoothAnimation = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeInOutCubic,
+            );
+            return FadeTransition(opacity: smoothAnimation, child: child);
+          },
+        ),
       );
     }
 
@@ -154,8 +167,25 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
         fit: StackFit.expand,
         children: [
           page,
-          if (_isProcessing)
-            const Positioned.fill(child: ProcessingLoadingScreen()),
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              reverseDuration: const Duration(milliseconds: 280),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation.drive(
+                  CurveTween(curve: Curves.easeInOutCubic),
+                ),
+                child: child,
+              ),
+              child: _isProcessing
+                  ? const ProcessingLoadingScreen(
+                      key: ValueKey('processing-visible'),
+                    )
+                  : const SizedBox.expand(key: ValueKey('processing-hidden')),
+            ),
+          ),
         ],
       ),
     );

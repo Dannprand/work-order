@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/home/home_page.dart';
 import 'package:helpdesk/main.dart';
 import 'package:helpdesk/request/request_model.dart';
+import 'package:helpdesk/shared/animated_splash_screen.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:lottie/lottie.dart';
 
@@ -13,6 +14,22 @@ Future<void> _pumpProcessing(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Splash transitions to the next page', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AnimatedSplashScreen(
+          nextPage: const Scaffold(
+            key: ValueKey('splash-next-page'),
+            body: Text('Halaman berikutnya'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('animated-splash-screen')), findsNothing);
+    expect(find.byKey(const ValueKey('splash-next-page')), findsOneWidget);
+  });
+
   testWidgets('Form login memvalidasi input dan membuka beranda', (
     tester,
   ) async {
@@ -30,7 +47,13 @@ void main() {
               .load(),
     );
     await tester.pumpWidget(const MyApp());
+    expect(
+      find.byKey(const ValueKey('animated-splash-screen')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('splash-logo')), findsOneWidget);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('animated-splash-screen')), findsNothing);
     final illustration = tester.widget<RawLottie>(find.byType(RawLottie));
     expect(
       illustration.composition?.duration.inMilliseconds,
@@ -64,6 +87,13 @@ void main() {
     expect(
       find.byKey(const ValueKey('processing-loading-screen')),
       findsOneWidget,
+    );
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('processing-loading-screen')),
+        matching: find.byType(FadeTransition),
+      ),
+      findsWidgets,
     );
     expect(
       find.descendant(
@@ -434,6 +464,16 @@ void main() {
           ),
         ),
       );
+      await tester.pump(const Duration(milliseconds: 250));
+      final pieChart = find.byKey(const ValueKey('overview-pie-chart'));
+      final rotation = tester.widget<RotationTransition>(
+        find.descendant(
+          of: pieChart,
+          matching: find.byType(RotationTransition),
+        ),
+      );
+      expect(rotation.turns.value, greaterThan(0));
+      expect(rotation.turns.value, lessThan(1));
       await tester.pumpAndSettle();
 
       expect(find.text('Lihat semua'), findsNothing);
@@ -470,9 +510,15 @@ void main() {
         find.descendant(of: overview, matching: find.text('3')),
         findsOneWidget,
       );
-      final pieChart = find.byKey(const ValueKey('overview-pie-chart'));
       await tester.tapAt(tester.getCenter(pieChart) + const Offset(20, 0));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Terbuka'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('33% dari seluruh tugas'), findsOneWidget);
       await tester.tap(find.text('Tutup'));
       await tester.pumpAndSettle();
@@ -539,6 +585,7 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.first, 'demo@example.com');
     await tester.enterText(fields.last, '123456!');
