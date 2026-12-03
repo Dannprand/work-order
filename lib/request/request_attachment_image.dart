@@ -69,27 +69,40 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
       future: bytes,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _placeholder(
-            const Icon(Icons.broken_image_outlined, color: Color(0xff718096)),
-          );
-        }
-        if (!snapshot.hasData) {
-          return _placeholder(
-            const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+          return _transition(
+            _placeholder(
+              const Icon(Icons.broken_image_outlined, color: Color(0xff718096)),
             ),
           );
         }
-        return Image.memory(
-          snapshot.data!,
-          width: widget.width,
-          height: widget.height,
-          fit: widget.fit,
+        if (!snapshot.hasData) {
+          return _transition(
+            _AttachmentImageSkeleton(
+              key: const ValueKey('attachment-image-skeleton'),
+              width: widget.width,
+              height: widget.height,
+            ),
+          );
+        }
+        return _transition(
+          Image.memory(
+            snapshot.data!,
+            key: const ValueKey('attachment-image-content'),
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
+          ),
         );
       },
     );
   }
+
+  Widget _transition(Widget child) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 180),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    child: child,
+  );
 
   Widget _placeholder(Widget child) => Container(
     width: widget.width,
@@ -97,5 +110,71 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
     color: const Color(0xfff3f7fb),
     alignment: Alignment.center,
     child: child,
+  );
+}
+
+class _AttachmentImageSkeleton extends StatefulWidget {
+  const _AttachmentImageSkeleton({super.key, this.width, this.height});
+
+  final double? width;
+  final double? height;
+
+  @override
+  State<_AttachmentImageSkeleton> createState() =>
+      _AttachmentImageSkeletonState();
+}
+
+class _AttachmentImageSkeletonState extends State<_AttachmentImageSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, child) {
+      final offset = _controller.value * 2;
+      return Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          gradient: LinearGradient(
+            begin: Alignment(-1 + offset, 0),
+            end: Alignment(1 + offset, 0),
+            colors: const [
+              Color(0xffedf2f7),
+              Color(0xfff8fbff),
+              Color(0xffedf2f7),
+            ],
+            stops: const [0.1, 0.5, 0.9],
+          ),
+        ),
+      );
+    },
   );
 }

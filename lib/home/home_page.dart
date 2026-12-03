@@ -11,6 +11,34 @@ import '../request/request_widgets.dart';
 
 const _latestAssignmentLimit = 6;
 
+String _todayDateLabel() {
+  const weekdays = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+  const months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+  final today = DateTime.now();
+  return '${weekdays[today.weekday - 1]}, ${today.day} ${months[today.month - 1]}';
+}
+
 class HomePage extends StatelessWidget {
   const HomePage({
     super.key,
@@ -49,7 +77,7 @@ class HomePage extends StatelessWidget {
         onNavigate: onNavigate,
         onCreateTicket: () => _createTicket(context),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 16),
+          padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 72),
           children: [
             _Overview(
               total: controller.assignedTickets.length,
@@ -271,11 +299,20 @@ class _Overview extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Tugas masuk hari ini',
-                      style: TextStyle(
+                    Text.rich(
+                      key: const ValueKey('assigned-task-date-heading'),
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'Tugas masuk '),
+                          TextSpan(
+                            text: _todayDateLabel(),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                      style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                         color: muted,
                       ),
                     ),

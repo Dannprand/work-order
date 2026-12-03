@@ -144,19 +144,38 @@ class HelpdeskPageFrame extends StatelessWidget {
                           final unread = items
                               .where((item) => !item.read)
                               .length;
-                          return IconButton.filled(
+                          return IconButton(
                             tooltip: 'Notifikasi',
                             onPressed: () => _openNotifications(context),
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: blue,
-                            ),
-                            icon: Badge.count(
-                              count: unread,
-                              isLabelVisible: unread > 0,
-                              child: const Icon(
-                                Icons.notifications_none_rounded,
-                                size: 22,
+                            color: blue,
+                            icon: SizedBox.square(
+                              dimension: 32,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  const Center(
+                                    child: Icon(
+                                      Icons.notifications_none_rounded,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  if (unread > 0)
+                                    Positioned(
+                                      key: const ValueKey(
+                                        'notification-unread-indicator',
+                                      ),
+                                      top: -1,
+                                      right: -3,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xffe5484d),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           );
@@ -165,26 +184,36 @@ class HelpdeskPageFrame extends StatelessWidget {
                     ],
                   ),
                 ),
-                Expanded(child: body),
-                if (onCreateTicket != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: pageInset, bottom: 6),
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton.icon(
-                        onPressed: onCreateTicket,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xff2f70b6),
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(0, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          textStyle: Theme.of(context).textTheme.labelMedium,
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      body,
+                      if (onCreateTicket != null)
+                        Positioned(
+                          right: pageInset,
+                          bottom: 6,
+                          child: FilledButton.icon(
+                            onPressed: onCreateTicket,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xff2f70b6),
+                              foregroundColor: Colors.white,
+                              side: BorderSide.none,
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              textStyle: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium,
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 17),
+                            label: const Text('Buat tiket'),
+                          ),
                         ),
-                        icon: const Icon(Icons.add_rounded, size: 17),
-                        label: const Text('Buat tiket'),
-                      ),
-                    ),
+                    ],
                   ),
+                ),
                 _navigationBar(context),
               ],
             ),

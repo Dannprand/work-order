@@ -28,9 +28,12 @@ class AppLogo extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: const Color(0xffe0e7f1)),
     ),
-    child: Image.asset(
-      'assets/images/helpdesk-icon.png',
-      excludeFromSemantics: true,
+    child: Hero(
+      tag: 'helpdesk-logo',
+      child: Image.asset(
+        'assets/images/helpdesk-icon.png',
+        excludeFromSemantics: true,
+      ),
     ),
   );
 }

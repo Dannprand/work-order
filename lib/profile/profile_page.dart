@@ -28,50 +28,15 @@ class ProfilePage extends StatelessWidget {
       controller.updateProfile(attribute, value);
 
   Future<void> _edit(BuildContext context, ProfileAttribute attribute) async {
-    final formKey = GlobalKey<FormState>();
-    final value = await showDialog<String>(
+    final value = await showModalBottomSheet<String>(
       context: context,
-      builder: (dialogContext) {
-        String savedValue = '';
-        void save() {
-          final form = formKey.currentState!;
-          if (!form.validate()) return;
-          form.save();
-          Navigator.pop(dialogContext, savedValue);
-        }
-
-        return AlertDialog(
-          title: Text('Edit ${attribute.label.toLowerCase()}'),
-          scrollable: true,
-          content: Form(
-            key: formKey,
-            child: TextFormField(
-              autofocus: true,
-              initialValue: attributes[attribute],
-              keyboardType: attribute.keyboard,
-              textCapitalization: attribute.keyboard == TextInputType.text
-                  ? TextCapitalization.words
-                  : TextCapitalization.none,
-              textInputAction: TextInputAction.done,
-              maxLength: attribute == ProfileAttribute.email ? 254 : 80,
-              decoration: InputDecoration(
-                labelText: attribute.label,
-                counterText: '',
-              ),
-              validator: attribute.validate,
-              onSaved: (value) => savedValue = value?.trim() ?? '',
-              onFieldSubmitted: (_) => save(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
-            ),
-            FilledButton(onPressed: save, child: const Text('Simpan')),
-          ],
-        );
-      },
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => _ProfileEditSheet(
+        attribute: attribute,
+        initialValue: attributes[attribute] ?? '',
+        onSave: (value) => Navigator.pop(sheetContext, value),
+      ),
     );
     if (context.mounted && value != null) {
       await ProcessingActions.run(context, () => _update(attribute, value));
@@ -182,6 +147,188 @@ class ProfilePage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+class _ProfileEditSheet extends StatefulWidget {
+  const _ProfileEditSheet({
+    required this.attribute,
+    required this.initialValue,
+    required this.onSave,
+  });
+
+  final ProfileAttribute attribute;
+  final String initialValue;
+  final ValueChanged<String> onSave;
+
+  @override
+  State<_ProfileEditSheet> createState() => _ProfileEditSheetState();
+}
+
+class _ProfileEditSheetState extends State<_ProfileEditSheet> {
+  final _formKey = GlobalKey<FormState>();
+  var _savedValue = '';
+
+  void _save() {
+    final form = _formKey.currentState!;
+    if (!form.validate()) return;
+    form.save();
+    widget.onSave(_savedValue);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        child: SingleChildScrollView(
+          child: Container(
+            key: const ValueKey('profile-edit-sheet'),
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _border,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Edit ${widget.attribute.label.toLowerCase()}',
+                        style: const TextStyle(
+                          color: ink,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Tutup',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                      color: _muted,
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Text(
+                    'Perbarui informasi profil Anda.',
+                    style: TextStyle(color: _muted, fontSize: 12),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Form(
+                  key: _formKey,
+                  child: TextFormField(
+                    key: const ValueKey('profile-edit-field'),
+                    autofocus: true,
+                    initialValue: widget.initialValue,
+                    keyboardType: widget.attribute.keyboard,
+                    textCapitalization:
+                        widget.attribute.keyboard == TextInputType.text
+                        ? TextCapitalization.words
+                        : TextCapitalization.none,
+                    textInputAction: TextInputAction.done,
+                    maxLength: widget.attribute == ProfileAttribute.email
+                        ? 254
+                        : 80,
+                    style: const TextStyle(fontSize: 14, color: ink),
+                    decoration: InputDecoration(
+                      labelText: widget.attribute.label,
+                      counterText: '',
+                      errorMaxLines: 2,
+                      labelStyle: const TextStyle(fontSize: 12, color: _muted),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 15,
+                      ),
+                      filled: true,
+                      fillColor: const Color(0xfffbfdff),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: Color(0xff2f70b6),
+                          width: 1.5,
+                        ),
+                      ),
+                      errorBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xffc2413b)),
+                      ),
+                      focusedErrorBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xffc2413b)),
+                      ),
+                    ),
+                    validator: widget.attribute.validate,
+                    onSaved: (value) => _savedValue = value?.trim() ?? '',
+                    onFieldSubmitted: (_) => _save(),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _muted,
+                          side: const BorderSide(color: _border),
+                          minimumSize: const Size.fromHeight(46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text('Batal'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _save,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xff2f70b6),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text('Simpan'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     ),
   );

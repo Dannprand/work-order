@@ -60,17 +60,16 @@ flutter:
   uses-material-design: true
   assets:
     - assets/animations/Help desk - transparent.lottie
-    - assets/fonts/OFL-KumbhSans.txt
+    - assets/fonts/OFL-PlusJakartaSans.txt
     - assets/images/epson.jpg
     - assets/images/helpdesk-icon.png
     - assets/images/helpdesk-white.png
     - assets/images/hp.jpg
     - assets/images/thermal.jpg
   fonts:
-    - family: Kumbh Sans
+    - family: Plus Jakarta Sans
       fonts:
-        - asset: assets/fonts/KumbhSans-Variable.ttf
-
+        - asset: assets/fonts/PlusJakartaSans[wght].ttf
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

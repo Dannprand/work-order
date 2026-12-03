@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,9 +15,9 @@ import 'request/request_page.dart';
 void main() {
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString(
-      'assets/fonts/OFL-KumbhSans.txt',
+      'assets/fonts/OFL-PlusJakartaSans.txt',
     );
-    yield LicenseEntryWithLineBreaks(['Kumbh Sans'], license);
+    yield LicenseEntryWithLineBreaks(['Plus Jakarta Sans'], license);
   });
   runApp(const MyApp());
 }
@@ -32,8 +30,23 @@ class MyApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     title: 'Ciputra Hospital Helpdesk',
     theme: ThemeData(
-      fontFamily: 'Kumbh Sans',
+      fontFamily: 'Plus Jakarta Sans',
       colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue),
+      textTheme: const TextTheme(
+        titleLarge: TextStyle(
+          fontSize: 19,
+          height: 1.16,
+          fontWeight: FontWeight.w800,
+        ),
+        titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        bodyLarge: TextStyle(fontSize: 14),
+        bodyMedium: TextStyle(fontSize: 12),
+        bodySmall: TextStyle(fontSize: 11),
+        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        labelSmall: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+      ).apply(fontFamily: 'Plus Jakarta Sans'),
       scaffoldBackgroundColor: mist,
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

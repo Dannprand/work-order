@@ -31,52 +31,70 @@ class NotificationsPage extends StatelessWidget {
                 final unread = items.where((item) => !item.read).length;
                 return Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
-                      child: Row(
-                        children: [
-                          IconButton.filled(
-                            tooltip: 'Kembali',
-                            onPressed: () => Navigator.maybePop(context),
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: navy,
+                    Expanded(
+                      child: CustomScrollView(
+                        slivers: [
+                          SliverAppBar(
+                            key: const ValueKey('notifications-sliver-app-bar'),
+                            primary: false,
+                            pinned: true,
+                            floating: true,
+                            snap: true,
+                            expandedHeight: 112,
+                            toolbarHeight: 64,
+                            backgroundColor: Colors.transparent,
+                            surfaceTintColor: Colors.transparent,
+                            elevation: 0,
+                            leadingWidth: 56,
+                            leading: IconButton.filled(
+                              tooltip: 'Kembali',
+                              onPressed: () => Navigator.maybePop(context),
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: navy,
+                              ),
+                              icon: const Icon(
+                                Icons.chevron_left_rounded,
+                                size: 24,
+                              ),
                             ),
-                            icon: const Icon(
-                              Icons.chevron_left_rounded,
-                              size: 24,
-                            ),
-                          ),
-                          const Expanded(
-                            child: Text(
-                              'Notifikasi',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: navy,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
+                            flexibleSpace: FlexibleSpaceBar(
+                              titlePadding: const EdgeInsetsDirectional.only(
+                                start: 72,
+                                bottom: 16,
+                              ),
+                              title: const Text(
+                                'Notifikasi',
+                                style: TextStyle(
+                                  color: navy,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              background: const Padding(
+                                padding: EdgeInsetsDirectional.fromSTEB(
+                                  72,
+                                  0,
+                                  18,
+                                  58,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.bottomLeft,
+                                  child: Text(
+                                    'Pembaruan aktivitas Anda',
+                                    style: TextStyle(
+                                      color: _muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 48),
-                        ],
-                      ),
-                    ),
-                    if (items.isEmpty)
-                      const Expanded(
-                        child: Center(child: Text('Belum ada notifikasi.')),
-                      )
-                    else
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
-                          children: [
-                            if (unread > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 4,
-                                  bottom: 10,
-                                ),
+                          if (unread > 0)
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(22, 8, 18, 0),
+                              sliver: SliverToBoxAdapter(
                                 child: Text(
                                   '$unread belum dibaca',
                                   style: const TextStyle(
@@ -86,19 +104,43 @@ class NotificationsPage extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                            for (final item in items)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: _NotificationTile(
-                                  item: item,
-                                  onTap: item.read
-                                      ? null
-                                      : () => onRead(item.id),
+                            ),
+                          if (items.isEmpty)
+                            const SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Center(
+                                child: Text('Belum ada notifikasi.'),
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                18,
+                                8,
+                                18,
+                                12,
+                              ),
+                              sliver: SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    final item = items[index];
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: _NotificationTile(
+                                        item: item,
+                                        onTap: item.read
+                                            ? null
+                                            : () => onRead(item.id),
+                                      ),
+                                    );
+                                  },
+                                  childCount: items.length,
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
+                    ),
                     if (unread > 0)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),

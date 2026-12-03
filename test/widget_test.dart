@@ -52,8 +52,20 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('splash-logo')), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Hero && widget.tag == 'helpdesk-logo',
+      ),
+      findsOneWidget,
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('animated-splash-screen')), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Hero && widget.tag == 'helpdesk-logo',
+      ),
+      findsOneWidget,
+    );
     final illustration = tester.widget<RawLottie>(find.byType(RawLottie));
     expect(
       illustration.composition?.duration.inMilliseconds,
@@ -114,7 +126,16 @@ void main() {
     await _pumpProcessing(tester);
     expect(find.text('Tugas terbaru'), findsOneWidget);
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
-    expect(find.widgetWithText(Badge, '2'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('notification-unread-indicator')),
+      findsOneWidget,
+    );
+    expect(find.byType(Badge), findsNothing);
+    final createButton = find.widgetWithText(FilledButton, 'Buat tiket');
+    final createButtonPosition = tester.getTopLeft(createButton);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(createButton), createButtonPosition);
     await tester.tap(find.byKey(const ValueKey('home-status-open')));
     await tester.pumpAndSettle();
     expect(find.text('Tugas Saya'), findsOneWidget);
@@ -246,7 +267,10 @@ void main() {
       find.text('Departemen: Teknologi Informasi'),
       findsAtLeastNWidgets(1),
     );
-    expect(find.widgetWithText(Badge, '3'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('notification-unread-indicator')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Lampu ruang tunggu'));
     await tester.pumpAndSettle();
@@ -308,6 +332,11 @@ void main() {
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
     expect(find.text('Notifikasi'), findsOneWidget);
+    final notificationAppBar = tester.widget<SliverAppBar>(
+      find.byKey(const ValueKey('notifications-sliver-app-bar')),
+    );
+    expect(notificationAppBar.pinned, isTrue);
+    expect(notificationAppBar.floating, isTrue);
     expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
     final markAll = find.text('Tandai semua dibaca');
     expect(
@@ -319,7 +348,10 @@ void main() {
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Tiket Saya'), findsOneWidget);
-    expect(find.widgetWithText(Badge, '2'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('notification-unread-indicator')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
@@ -327,7 +359,10 @@ void main() {
     await _pumpProcessing(tester);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+    expect(
+      find.byKey(const ValueKey('notification-unread-indicator')),
+      findsNothing,
+    );
 
     await tester.tap(
       find.descendant(
@@ -502,7 +537,7 @@ void main() {
       expect(
         find.descendant(
           of: overview,
-          matching: find.text('Tugas masuk hari ini'),
+          matching: find.byKey(const ValueKey('assigned-task-date-heading')),
         ),
         findsOneWidget,
       );
@@ -609,6 +644,14 @@ void main() {
 
     await tester.tap(find.text('Nama lengkap'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    final editSheet = tester.widget<Container>(
+      find.byKey(const ValueKey('profile-edit-sheet')),
+    );
+    expect(
+      (editSheet.decoration! as BoxDecoration).borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(24)),
+    );
     await tester.enterText(find.byType(TextFormField), 'Sari Putri');
     await tester.tap(find.text('Simpan'));
     await _pumpProcessing(tester);

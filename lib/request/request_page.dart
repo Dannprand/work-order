@@ -381,7 +381,12 @@ class _RequestListPageState extends State<_RequestListPage> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 16),
+              padding: EdgeInsets.fromLTRB(
+                pageInset,
+                8,
+                pageInset,
+                _isAssigned ? 16 : 72,
+              ),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
