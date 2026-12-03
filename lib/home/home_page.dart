@@ -1,8 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
-import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
 import '../request/request_create_page.dart';
 import '../request/request_model.dart';
@@ -52,16 +53,21 @@ class HomePage extends StatelessWidget {
           children: [
             _Overview(
               total: controller.assignedTickets.length,
+              open: counts[TicketStatus.open]!,
+              active: counts[TicketStatus.active]!,
               completed: counts[TicketStatus.done]!,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+            const _SectionLabel(label: 'Status tugas'),
+            const SizedBox(height: 8),
             Row(
               children: [
                 for (final status in [
                   TicketStatus.open,
                   TicketStatus.active,
+                  TicketStatus.done,
                 ]) ...[
-                  if (status == TicketStatus.active) const SizedBox(width: 10),
+                  if (status != TicketStatus.open) const SizedBox(width: 8),
                   Expanded(
                     child: _StatusTile(
                       status: status,
@@ -72,7 +78,7 @@ class HomePage extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             Row(
               children: [
                 const Expanded(
@@ -97,13 +103,26 @@ class HomePage extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            Column(
-              key: const ValueKey('latest-assignment-list'),
-              children: [
-                for (final ticket in latestAssignments)
-                  _LatestAssignmentCard(ticket: ticket),
-              ],
+            const SizedBox(height: 6),
+            DecoratedBox(
+              decoration: ticketSurface.copyWith(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                key: const ValueKey('latest-assignment-list'),
+                children: [
+                  for (final (index, ticket) in latestAssignments.indexed) ...[
+                    if (index > 0)
+                      const Divider(
+                        height: 1,
+                        indent: 20,
+                        endIndent: 14,
+                        color: ticketLine,
+                      ),
+                    _LatestAssignmentCard(ticket: ticket, grouped: true),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
@@ -113,193 +132,392 @@ class HomePage extends StatelessWidget {
 }
 
 class _LatestAssignmentCard extends StatelessWidget {
-  const _LatestAssignmentCard({required this.ticket});
+  const _LatestAssignmentCard({required this.ticket, this.grouped = false});
 
   final HelpdeskTicket ticket;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.all(14),
-    decoration: ticketSurface.copyWith(borderRadius: BorderRadius.circular(16)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ticketCategory(ticket),
-                    style: const TextStyle(
-                      color: ink,
-                      fontSize: 15,
-                      height: 1.25,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'WO-${ticket.id.toString().padLeft(4, '0')}',
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: ticket.status.tint,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                child: Text(
-                  ticket.status.label,
-                  style: TextStyle(
-                    color: ticket.status.color,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Pengadu: ${ticket.requestedBy}',
-          style: const TextStyle(
-            color: ink,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          'Departemen: ${ticket.department}',
-          style: const TextStyle(color: muted, fontSize: 11),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            formatTicketDate(ticket.createdAt),
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              color: muted,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Overview extends StatelessWidget {
-  const _Overview({required this.total, required this.completed});
-
-  final int total;
-  final int completed;
+  final bool grouped;
 
   @override
   Widget build(BuildContext context) {
-    final progress = total == 0 ? 0.0 : completed / total;
-    return Container(
-      key: const ValueKey('assigned-task-overview'),
-      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
-      decoration: ticketSurface.copyWith(
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 13, 14, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.assignment_outlined, size: 15, color: blue),
-                    SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'Tugas masuk hari ini',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: muted,
-                        ),
+                    Text(
+                      ticketCategory(ticket),
+                      style: const TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        height: 1.25,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'WO-${ticket.id.toString().padLeft(4, '0')}',
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 7),
-                Text(
-                  '$total',
-                  style: const TextStyle(
-                    fontSize: 32,
-                    height: 1.05,
-                    fontWeight: FontWeight.w800,
-                    color: ink,
+              ),
+              const SizedBox(width: 8),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: ticket.status.tint,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  child: Text(
+                    ticket.status.label,
+                    style: TextStyle(
+                      color: ticket.status.color,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${total - completed} belum selesai',
-                  style: const TextStyle(fontSize: 11, color: muted),
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Pengadu: ${ticket.requestedBy}',
+            style: const TextStyle(
+              color: ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(width: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Column(
-              children: [
-                SizedBox.square(
-                  dimension: 48,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    fit: StackFit.expand,
-                    children: [
-                      CircularProgressIndicator(
-                        value: progress,
-                        strokeWidth: 5,
-                        strokeCap: StrokeCap.round,
-                        backgroundColor: const Color(0xffdce9fb),
-                        color: blue,
-                        semanticsLabel: 'Tugas selesai',
-                      ),
-                      Center(
-                        child: Text(
-                          '${(progress * 100).round()}%',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: ink,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 5),
-              ],
+          const SizedBox(height: 3),
+          Text(
+            'Departemen: ${ticket.department}',
+            style: const TextStyle(color: muted, fontSize: 11),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              formatTicketDate(ticket.createdAt),
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: muted,
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
       ),
     );
+
+    if (grouped) return content;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: ticketSurface.copyWith(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: content,
+    );
   }
+}
+
+class _Overview extends StatelessWidget {
+  const _Overview({
+    required this.total,
+    required this.open,
+    required this.active,
+    required this.completed,
+  });
+
+  final int total;
+  final int open;
+  final int active;
+  final int completed;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusTotal = open + active + completed;
+    int percentageFor(int count) =>
+        statusTotal == 0 ? 0 : (count * 100 / statusTotal).round();
+
+    return Container(
+      key: const ValueKey('assigned-task-overview'),
+      padding: const EdgeInsets.all(18),
+      decoration: ticketSurface.copyWith(
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Tugas masuk hari ini',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '$total',
+                      style: const TextStyle(
+                        fontSize: 38,
+                        height: 0.95,
+                        fontWeight: FontWeight.w800,
+                        color: ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _OverviewPieChart(
+                open: open,
+                active: active,
+                completed: completed,
+                onStatusTap: (status) {
+                  final count = switch (status) {
+                    TicketStatus.open => open,
+                    TicketStatus.active => active,
+                    TicketStatus.done => completed,
+                  };
+                  showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: Text(status.label),
+                      content: Text(
+                        '${percentageFor(count)}% dari seluruh tugas',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Tutup'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _OverviewChartLegend(
+                  label: 'Terbuka',
+                  color: _openChartColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _OverviewChartLegend(
+                  label: 'Diproses',
+                  color: _activeChartColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _OverviewChartLegend(
+                  label: 'Selesai',
+                  color: _completedChartColor,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _openChartColor = Color(0xff6aa6f7);
+const _activeChartColor = Color(0xffffc66d);
+const _completedChartColor = Color(0xff68c6a8);
+
+class _OverviewChartLegend extends StatelessWidget {
+  const _OverviewChartLegend({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 5),
+      Expanded(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: muted,
+            fontSize: 9,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _OverviewPieChart extends StatelessWidget {
+  const _OverviewPieChart({
+    required this.open,
+    required this.active,
+    required this.completed,
+    required this.onStatusTap,
+  });
+
+  final int open;
+  final int active;
+  final int completed;
+  final ValueChanged<TicketStatus> onStatusTap;
+
+  void _handleTap(TapUpDetails details) {
+    final total = open + active + completed;
+    if (total == 0) return;
+
+    const dimension = 88.0;
+    final center = const Offset(dimension / 2, dimension / 2);
+    final offset = details.localPosition - center;
+    if (offset.distance > dimension / 2) return;
+
+    var angle = math.atan2(offset.dy, offset.dx) + math.pi / 2;
+    if (angle < 0) angle += 2 * math.pi;
+
+    final slices = [
+      (TicketStatus.open, open),
+      (TicketStatus.active, active),
+      (TicketStatus.done, completed),
+    ];
+    var sliceStart = 0.0;
+    for (final (status, count) in slices) {
+      if (count == 0) continue;
+
+      final sweep = 2 * math.pi * count / total;
+      if (angle >= sliceStart && angle < sliceStart + sweep) {
+        onStatusTap(status);
+        return;
+      }
+      sliceStart += sweep;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    key: const ValueKey('overview-pie-chart'),
+    dimension: 88,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: _handleTap,
+      child: Semantics(
+        button: true,
+        label: 'Grafik status tugas interaktif',
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey('overview-pie-$open-$active-$completed'),
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.easeOutCubic,
+          builder: (context, animation, _) => CustomPaint(
+            painter: _OverviewPieChartPainter(
+              open: open,
+              active: active,
+              completed: completed,
+              animation: animation,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _OverviewPieChartPainter extends CustomPainter {
+  const _OverviewPieChartPainter({
+    required this.open,
+    required this.active,
+    required this.completed,
+    required this.animation,
+  });
+
+  final int open;
+  final int active;
+  final int completed;
+  final double animation;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2;
+    final total = open + active + completed;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(animation);
+    canvas.translate(-center.dx, -center.dy);
+
+    if (total == 0) {
+      canvas.drawCircle(center, radius, Paint()..color = ticketLine);
+      canvas.restore();
+      return;
+    }
+
+    final values = [open, active, completed];
+    const colors = [_openChartColor, _activeChartColor, _completedChartColor];
+    var startAngle = -math.pi / 2;
+    for (var index = 0; index < values.length; index++) {
+      final value = values[index];
+      if (value == 0) continue;
+
+      final sweepAngle = 2 * math.pi * value / total;
+      canvas.drawArc(
+        bounds,
+        startAngle,
+        sweepAngle,
+        true,
+        Paint()..color = colors[index],
+      );
+      startAngle += sweepAngle;
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_OverviewPieChartPainter oldDelegate) =>
+      open != oldDelegate.open ||
+      active != oldDelegate.active ||
+      completed != oldDelegate.completed ||
+      animation != oldDelegate.animation;
 }
 
 class _StatusTile extends StatelessWidget {
@@ -325,7 +543,7 @@ class _StatusTile extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(11, 11, 10, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -336,17 +554,17 @@ class _StatusTile extends StatelessWidget {
                 const Icon(Icons.chevron_right_rounded, size: 17, color: muted),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               '$count',
               style: const TextStyle(
-                fontSize: 22,
+                fontSize: 24,
                 height: 1.1,
                 fontWeight: FontWeight.w800,
                 color: ink,
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               status.label,
               style: const TextStyle(fontSize: 11, color: muted),
@@ -354,6 +572,22 @@ class _StatusTile extends StatelessWidget {
           ],
         ),
       ),
+    ),
+  );
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    label,
+    style: const TextStyle(
+      color: ink,
+      fontSize: 13,
+      fontWeight: FontWeight.w800,
     ),
   );
 }

@@ -85,6 +85,27 @@ void main() {
     expect(find.text('Tugas terbaru'), findsOneWidget);
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-status-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tugas Saya'), findsOneWidget);
+    expect(find.text('WO-0103'), findsOneWidget);
+    expect(find.text('WO-0104'), findsNothing);
+    final activeFilter = tester.widget<Container>(
+      find.byKey(const ValueKey('request-filter-button')),
+    );
+    expect(
+      (activeFilter.decoration! as BoxDecoration).color,
+      const Color(0xff103469),
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Beranda'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tugas terbaru'), findsOneWidget);
+
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(navigation.indicatorShape, isA<CircleBorder>());
     expect(navigation.destinations, hasLength(4));
@@ -449,10 +470,18 @@ void main() {
         find.descendant(of: overview, matching: find.text('3')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: overview, matching: find.text('2 belum selesai')),
-        findsOneWidget,
-      );
+      final pieChart = find.byKey(const ValueKey('overview-pie-chart'));
+      await tester.tapAt(tester.getCenter(pieChart) + const Offset(20, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('33% dari seluruh tugas'), findsOneWidget);
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+      for (final status in ['Terbuka', 'Diproses', 'Selesai']) {
+        expect(
+          find.descendant(of: overview, matching: find.text(status)),
+          findsOneWidget,
+        );
+      }
 
       for (var index = 1; index <= 4; index++) {
         controller.assignedTickets.insert(0, (
@@ -481,10 +510,6 @@ void main() {
       expect(find.text('Lihat semua'), findsOneWidget);
       expect(
         find.descendant(of: overview, matching: find.text('7')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: overview, matching: find.text('6 belum selesai')),
         findsOneWidget,
       );
       expect(

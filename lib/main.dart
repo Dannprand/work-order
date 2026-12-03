@@ -93,13 +93,16 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   Widget _pageFor(int destination, {TicketStatus? filter}) {
     final controller = _controller!;
     void navigate(int tab, {TicketStatus? filter}) {
+      final supportsStatusFilter = tab == 1 || tab == 2;
       if (tab == _currentTab &&
-          (tab != 1 || filter == null || filter == _ticketFilter)) {
+          (!supportsStatusFilter ||
+              filter == null ||
+              filter == _ticketFilter)) {
         return;
       }
 
       _currentTab = tab;
-      _ticketFilter = tab == 1 ? filter : null;
+      _ticketFilter = supportsStatusFilter ? filter : null;
       _navigatorKey.currentState?.pushReplacement<void, void>(
         MaterialPageRoute(builder: (_) => _pageFor(tab, filter: _ticketFilter)),
       );
@@ -117,6 +120,7 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
         controller: controller,
         onNavigate: navigate,
         mode: RequestPageMode.assigned,
+        initialFilter: filter,
       ),
       _ => ProfilePage(
         controller: controller,
