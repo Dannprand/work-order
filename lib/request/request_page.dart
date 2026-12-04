@@ -388,10 +388,7 @@ class _RequestListPageState extends State<_RequestListPage> {
             ),
             SliverPersistentHeader(
               pinned: true,
-              delegate: _SearchFilterHeaderDelegate(
-                child: _searchFilterBar(),
-                backgroundColor: const Color(0xfff5faff),
-              ),
+              delegate: _SearchFilterHeaderDelegate(child: _searchFilterBar()),
             ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
@@ -476,13 +473,9 @@ class _FilterChoiceChip extends StatelessWidget {
 }
 
 class _SearchFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
-  const _SearchFilterHeaderDelegate({
-    required this.child,
-    required this.backgroundColor,
-  });
+  const _SearchFilterHeaderDelegate({required this.child});
 
   final Widget child;
-  final Color backgroundColor;
 
   @override
   double get minExtent => 62;
@@ -495,8 +488,7 @@ class _SearchFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
-  ) => ColoredBox(
-    color: backgroundColor,
+  ) => BackgroundSlice(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: pageInset, vertical: 8),
       child: child,
@@ -505,8 +497,7 @@ class _SearchFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_SearchFilterHeaderDelegate oldDelegate) =>
-      child != oldDelegate.child ||
-      backgroundColor != oldDelegate.backgroundColor;
+      child != oldDelegate.child;
 }
 
 class _RequestBanner extends StatelessWidget {

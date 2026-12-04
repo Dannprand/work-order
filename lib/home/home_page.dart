@@ -11,6 +11,8 @@ import '../shared/ui.dart' show Tag, pushPage;
 import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
 import '../request/request_widgets.dart';
+import '../loan/loan_model.dart';
+import '../loan/loan_pages.dart';
 
 const _latestAssignmentLimit = 6;
 const _myTicketLimit = 3;
@@ -78,6 +80,13 @@ class HomePage extends StatelessWidget {
       );
       final hasMoreAssignments =
           controller.assignedTickets.length > _latestAssignmentLimit;
+      final myLoans = controller.myLoans
+          .where(
+            (loan) =>
+                loan.status != LoanStatus.returned &&
+                loan.status != LoanStatus.rejected,
+          )
+          .toList();
       return HelpdeskPageFrame(
         title: 'Beranda',
         selectedTab: 0,
@@ -138,6 +147,23 @@ class HomePage extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 22),
+            _SectionHeader(
+              color: const Color(0xff1f7a5c),
+              title: 'Peminjaman barang',
+              subtitle: '${myLoans.length} peminjaman berlangsung',
+              actionLabel: 'Pinjam barang',
+              onAction: () =>
+                  pushPage(context, LoanCatalogPage(controller: controller)),
+            ),
+            const SizedBox(height: 8),
+            if (myLoans.isEmpty)
+              const Text(
+                'Belum ada barang yang Anda pinjam.',
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+            for (final loan in myLoans.take(_myTicketLimit))
+              LoanCard(controller: controller, loan: loan),
+            const SizedBox(height: 14),
             _SectionHeader(
               color: perspectiveColor(true),
               title: 'Tugas saya',

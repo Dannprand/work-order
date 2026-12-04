@@ -55,14 +55,10 @@ class HelpdeskPageFrame extends StatelessWidget {
     );
   }
 
-  Widget _navigationBar(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 8),
-    child: Material(
-      color: Colors.white,
-      elevation: 4,
-      shadowColor: const Color(0x223d6b9e),
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
+  Widget _navigationBar(BuildContext context) => Container(
+    color: Colors.white,
+    child: SafeArea(
+      top: false,
       child: NavigationBarTheme(
         data: NavigationBarThemeData(
           labelTextStyle: WidgetStateProperty.resolveWith(
@@ -82,17 +78,17 @@ class HelpdeskPageFrame extends StatelessWidget {
           onDestinationSelected: onNavigate,
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined, size: 20),
+              icon: Icon(Icons.home_outlined, color: muted, size: 20),
               selectedIcon: Icon(Icons.home_rounded, color: blue, size: 20),
               label: 'Beranda',
             ),
             NavigationDestination(
-              icon: Icon(Icons.outbox_outlined, size: 20),
+              icon: Icon(Icons.outbox_outlined, color: muted, size: 20),
               selectedIcon: Icon(Icons.outbox_rounded, color: blue, size: 20),
               label: 'Tiket',
             ),
             NavigationDestination(
-              icon: Icon(Icons.assignment_outlined, size: 20),
+              icon: Icon(Icons.assignment_outlined, color: muted, size: 20),
               selectedIcon: Icon(
                 Icons.assignment_turned_in_rounded,
                 color: blue,
@@ -101,7 +97,7 @@ class HelpdeskPageFrame extends StatelessWidget {
               label: 'Tugas',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded, size: 20),
+              icon: Icon(Icons.person_outline_rounded, color: muted, size: 20),
               selectedIcon: Icon(Icons.person_rounded, color: blue, size: 20),
               label: 'Profil',
             ),
@@ -116,130 +112,140 @@ class HelpdeskPageFrame extends StatelessWidget {
     body: DecoratedBox(
       decoration: helpdeskBackground,
       child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    pageInset,
-                    20,
-                    pageInset,
-                    14,
-                  ),
-                  child: Row(
+        bottom: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(
                     children: [
-                      const AppLogo(size: 34),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          pageInset,
+                          20,
+                          pageInset,
+                          14,
+                        ),
+                        child: Row(
                           children: [
-                            const Text(
-                              'Ciputra Hospital Helpdesk',
-                              style: TextStyle(color: muted, fontSize: 10),
-                            ),
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                color: ink,
-                                fontSize: 19,
-                                height: 1.16,
-                                fontWeight: FontWeight.w800,
+                            const AppLogo(size: 34),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Ciputra Hospital Helpdesk',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                  Text(
+                                    title,
+                                    style: const TextStyle(
+                                      color: ink,
+                                      fontSize: 19,
+                                      height: 1.16,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
                               ),
+                            ),
+                            ValueListenableBuilder(
+                              valueListenable: controller.notifications,
+                              builder: (context, items, child) {
+                                final unread = items
+                                    .where((item) => !item.read)
+                                    .length;
+                                return IconButton.filled(
+                                  tooltip: 'Notifikasi',
+                                  onPressed: () => _openNotifications(context),
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: blue,
+                                    fixedSize: const Size.square(42),
+                                  ),
+                                  icon: SizedBox.square(
+                                    dimension: 24,
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        const Center(
+                                          child: Icon(
+                                            Icons.notifications_none_rounded,
+                                            size: 22,
+                                          ),
+                                        ),
+                                        if (unread > 0)
+                                          Positioned(
+                                            key: const ValueKey(
+                                              'notification-unread-indicator',
+                                            ),
+                                            top: 0,
+                                            right: 0,
+                                            child: Container(
+                                              width: 10,
+                                              height: 10,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xffe5484d),
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: Colors.white,
+                                                  width: 1.5,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
-                      ValueListenableBuilder(
-                        valueListenable: controller.notifications,
-                        builder: (context, items, child) {
-                          final unread = items
-                              .where((item) => !item.read)
-                              .length;
-                          return IconButton.filled(
-                            tooltip: 'Notifikasi',
-                            onPressed: () => _openNotifications(context),
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: blue,
-                              fixedSize: const Size.square(42),
-                            ),
-                            icon: SizedBox.square(
-                              dimension: 24,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  const Center(
-                                    child: Icon(
-                                      Icons.notifications_none_rounded,
-                                      size: 22,
+                      Expanded(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            body,
+                            if (onCreateTicket != null)
+                              Positioned(
+                                right: pageInset,
+                                bottom: 6,
+                                child: FilledButton.icon(
+                                  onPressed: onCreateTicket,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xff2f70b6),
+                                    foregroundColor: Colors.white,
+                                    side: BorderSide.none,
+                                    minimumSize: const Size(0, 44),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
                                     ),
+                                    textStyle: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium,
                                   ),
-                                  if (unread > 0)
-                                    Positioned(
-                                      key: const ValueKey(
-                                        'notification-unread-indicator',
-                                      ),
-                                      top: 0,
-                                      right: 0,
-                                      child: Container(
-                                        width: 10,
-                                        height: 10,
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xffe5484d),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                                  icon: const Icon(Icons.add_rounded, size: 17),
+                                  label: const Text('Buat tiket'),
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      body,
-                      if (onCreateTicket != null)
-                        Positioned(
-                          right: pageInset,
-                          bottom: 6,
-                          child: FilledButton.icon(
-                            onPressed: onCreateTicket,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xff2f70b6),
-                              foregroundColor: Colors.white,
-                              side: BorderSide.none,
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              textStyle: Theme.of(context)
-                                  .textTheme
-                                  .labelMedium,
-                            ),
-                            icon: const Icon(Icons.add_rounded, size: 17),
-                            label: const Text('Buat tiket'),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                _navigationBar(context),
-              ],
+              ),
             ),
-          ),
+            _navigationBar(context),
+          ],
         ),
       ),
     ),

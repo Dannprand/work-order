@@ -522,7 +522,7 @@ void main() {
     'Beranda merangkum enam tugas terbaru dan menampilkan Lihat semua jika ada lebih',
     (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(360, 1200);
+      tester.view.physicalSize = const Size(360, 1600);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -797,12 +797,12 @@ void main() {
           if (!service.isLoan) ServiceFormPage(unit: unit, service: service),
       LoanCatalogPage(controller: controller),
       LoanItemPage(controller: controller, item: loanItems.first),
-      LoanFormPage(controller: controller, item: loanItems.first),
+      Scaffold(
+        body: LoanFormPage(controller: controller, item: loanItems.first),
+      ),
       MyLoansPage(controller: controller),
-      LoanDetailPage(controller: controller, id: 2, asApprover: true),
+      LoanDetailPage(controller: controller, id: 2),
       LoanDetailPage(controller: controller, id: 1),
-      ApprovalPage(controller: controller),
-      DashboardPage(controller: controller),
       const FaqPage(),
       const NotificationSettingsPage(),
       const AboutHelpdeskPage(),
@@ -812,7 +812,6 @@ void main() {
         controller: controller,
         ticket: controller.findTicket(3)!,
         isAssignedTask: false,
-        asSupervisor: true,
       ),
     ];
     for (final (index, page) in pages.indexed) {

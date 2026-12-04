@@ -56,23 +56,14 @@ class TicketActions extends StatelessWidget {
   }
 
   Future<void> _complete(BuildContext context) async {
-    final note = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      builder: (_) => const _CompleteSheet(),
-    );
+    final note = await showSheet<String>(context, const _CompleteSheet());
     if (note != null) {
       _update('Pekerjaan selesai', TicketStatus.waitingConfirm, note: note);
     }
   }
 
   Future<void> _confirm(BuildContext context) async {
-    final rating = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: Colors.white,
-      builder: (_) => const _RatingSheet(),
-    );
+    final rating = await showSheet<int>(context, const _RatingSheet());
     if (rating == null) return;
     controller.updateTicket(
       ticket.id,
@@ -272,55 +263,37 @@ class _CompleteSheetState extends State<_CompleteSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      20,
-      20,
-      20,
-      20 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Selesaikan tugas',
-          style: TextStyle(
-            color: ink,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _note,
-          minLines: 2,
-          maxLines: 4,
-          decoration: fieldStyle('Apa yang sudah dikerjakan?')
-              .copyWith(errorText: _error),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: _takePhoto,
-          style: secondaryButton(),
-          icon: const Icon(Icons.photo_camera_outlined, size: 18),
-          label: Text(_photo == null ? 'Foto hasil' : 'Ganti foto hasil'),
-        ),
-        const SizedBox(height: 10),
-        FilledButton(
-          onPressed: () {
-            final note = _note.text.trim();
-            if (note.isEmpty) {
-              setState(() => _error = 'Bagian ini wajib diisi.');
-              return;
-            }
-            Navigator.pop(context, note);
-          },
-          style: primaryButton(),
-          child: const Text('Kirim hasil pekerjaan'),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => SheetFrame(
+    title: 'Selesaikan tugas',
+    children: [
+      TextField(
+        controller: _note,
+        minLines: 2,
+        maxLines: 4,
+        decoration: fieldStyle('Apa yang sudah dikerjakan?')
+            .copyWith(errorText: _error),
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: _takePhoto,
+        style: secondaryButton(),
+        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+        label: Text(_photo == null ? 'Foto hasil' : 'Ganti foto hasil'),
+      ),
+      const SizedBox(height: 10),
+      FilledButton(
+        onPressed: () {
+          final note = _note.text.trim();
+          if (note.isEmpty) {
+            setState(() => _error = 'Bagian ini wajib diisi.');
+            return;
+          }
+          Navigator.pop(context, note);
+        },
+        style: primaryButton(),
+        child: const Text('Kirim hasil pekerjaan'),
+      ),
+    ],
   );
 }
 
@@ -335,48 +308,32 @@ class _RatingSheetState extends State<_RatingSheet> {
   int _rating = 0;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(20),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Bagaimana penanganannya?',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: ink,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var star = 1; star <= 5; star++)
-              IconButton(
-                tooltip: '$star bintang',
-                onPressed: () => setState(() => _rating = star),
-                icon: Icon(
-                  star <= _rating
-                      ? Icons.star_rounded
-                      : Icons.star_outline_rounded,
-                  size: 32,
-                  color: const Color(0xffc98a12),
-                ),
+  Widget build(BuildContext context) => SheetFrame(
+    title: 'Bagaimana penanganannya?',
+    children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var star = 1; star <= 5; star++)
+            IconButton(
+              tooltip: '$star bintang',
+              onPressed: () => setState(() => _rating = star),
+              icon: Icon(
+                star <= _rating
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded,
+                size: 32,
+                color: const Color(0xffc98a12),
               ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        FilledButton(
-          onPressed: _rating == 0
-              ? null
-              : () => Navigator.pop(context, _rating),
-          style: primaryButton(),
-          child: const Text('Konfirmasi selesai'),
-        ),
-      ],
-    ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      FilledButton(
+        onPressed: _rating == 0 ? null : () => Navigator.pop(context, _rating),
+        style: primaryButton(),
+        child: const Text('Konfirmasi selesai'),
+      ),
+    ],
   );
 }

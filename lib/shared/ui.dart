@@ -122,20 +122,15 @@ class Tag extends StatelessWidget {
   );
 }
 
-/// Bilah aksi yang menempel di bawah halaman.
+/// Tombol aksi di bawah halaman, tanpa latar tersendiri.
 class BottomBar extends StatelessWidget {
   const BottomBar({super.key, required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: line)),
-    ),
-    padding: const EdgeInsets.fromLTRB(pageInset, 10, pageInset, 10),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(pageInset, 6, pageInset, 10),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,6 +138,138 @@ class BottomBar extends StatelessWidget {
     ),
   );
 }
+
+/// Satu kartu putih berisi beberapa informasi yang berkaitan.
+class InfoCard extends StatelessWidget {
+  const InfoCard({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: line),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
+class InfoRow extends StatelessWidget {
+  const InfoRow(this.label, this.value, {super.key});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: const TextStyle(color: muted, fontSize: 12),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Bingkai lembar bawah: sama untuk semua isian.
+class SheetFrame extends StatelessWidget {
+  const SheetFrame({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: line,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          color: ink,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Tutup',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                      color: muted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...children,
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<T?> showSheet<T>(BuildContext context, Widget sheet) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => sheet,
+    );
 
 ButtonStyle primaryButton([Color color = accentBlue]) => FilledButton.styleFrom(
   backgroundColor: color,
@@ -258,11 +385,9 @@ Future<String?> askText(
   required String title,
   required String label,
   required String action,
-}) => showModalBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  backgroundColor: Colors.white,
-  builder: (_) => _TextSheet(title: title, label: label, action: action),
+}) => showSheet<String>(
+  context,
+  _TextSheet(title: title, label: label, action: action),
 );
 
 class _TextSheet extends StatefulWidget {
@@ -300,40 +425,22 @@ class _TextSheetState extends State<_TextSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      20,
-      20,
-      20,
-      20 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.title,
-          style: const TextStyle(
-            color: ink,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _controller,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 4,
-          decoration: fieldStyle(widget.label).copyWith(errorText: _error),
-        ),
-        const SizedBox(height: 14),
-        FilledButton(
-          onPressed: _save,
-          style: primaryButton(),
-          child: Text(widget.action),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => SheetFrame(
+    title: widget.title,
+    children: [
+      TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 4,
+        decoration: fieldStyle(widget.label).copyWith(errorText: _error),
+      ),
+      const SizedBox(height: 14),
+      FilledButton(
+        onPressed: _save,
+        style: primaryButton(),
+        child: Text(widget.action),
+      ),
+    ],
   );
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
-import '../shared/ui.dart' show compactButton, askText;
 import 'request_attachment_image.dart';
 import 'request_chat_page.dart';
 import 'request_model.dart';
@@ -16,11 +15,9 @@ class RequestDetailPage extends StatefulWidget {
     required this.controller,
     required this.ticket,
     required this.isAssignedTask,
-    this.asSupervisor = false,
   });
 
   final HelpdeskController controller;
-  final bool asSupervisor;
 
   final HelpdeskTicket ticket;
   final bool isAssignedTask;
@@ -35,22 +32,6 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   // Selalu baca versi terbaru agar status dan riwayat ikut berubah.
   HelpdeskTicket get _ticket =>
       widget.controller.findTicket(widget.ticket.id) ?? widget.ticket;
-
-  Future<void> _assign() async {
-    final name = await askText(
-      context,
-      title: 'Tunjuk petugas',
-      label: 'Nama petugas',
-      action: 'Tunjuk petugas',
-    );
-    if (name == null) return;
-    widget.controller.updateTicket(
-      _ticket.id,
-      event: 'Petugas ditunjuk',
-      assignee: name,
-      note: name,
-    );
-  }
 
   Future<void> _openAttachmentViewer() async {
     final attachments = _ticket.attachments;
@@ -221,22 +202,11 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: !widget.asSupervisor
-                          ? TicketActions(
-                              controller: widget.controller,
-                              ticket: ticket,
-                              isAssignedTask: assigned,
-                            )
-                          : ticket.isRunning
-                          ? Align(
-                              alignment: Alignment.centerRight,
-                              child: FilledButton(
-                                onPressed: _assign,
-                                style: compactButton(accent),
-                                child: const Text('Tunjuk petugas'),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+                      child: TicketActions(
+                        controller: widget.controller,
+                        ticket: ticket,
+                        isAssignedTask: assigned,
+                      ),
                     ),
                   ],
                 ),

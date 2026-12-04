@@ -126,19 +126,18 @@ class ProfilePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 16),
         children: [
-          _Identity(name: attributes[ProfileAttribute.name]!),
-          const SizedBox(height: 20),
+          _Identity(
+            name: attributes[ProfileAttribute.name]!,
+            unit: attributes[ProfileAttribute.unit],
+            role: attributes[ProfileAttribute.role],
+          ),
+          const SizedBox(height: 18),
           _section(context, 'Informasi pribadi', [
             ProfileAttribute.name,
             ProfileAttribute.email,
             ProfileAttribute.phone,
           ]),
-          const SizedBox(height: 16),
-          _section(context, 'Pekerjaan', [
-            ProfileAttribute.unit,
-            ProfileAttribute.role,
-          ]),
-          const SectionTitle('Peminjaman'),
+          const SectionTitle('Lainnya'),
           Panel(
             children: [
               PanelRow(
@@ -147,28 +146,6 @@ class ProfilePage extends StatelessWidget {
                 onTap: () =>
                     pushPage(context, MyLoansPage(controller: controller)),
               ),
-            ],
-          ),
-          const SectionTitle('Kepala unit'),
-          Panel(
-            children: [
-              PanelRow(
-                icon: Icons.how_to_reg_outlined,
-                title: 'Persetujuan peminjaman',
-                onTap: () =>
-                    pushPage(context, ApprovalPage(controller: controller)),
-              ),
-              PanelRow(
-                icon: Icons.dashboard_outlined,
-                title: 'Dashboard unit',
-                onTap: () =>
-                    pushPage(context, DashboardPage(controller: controller)),
-              ),
-            ],
-          ),
-          const SectionTitle('Bantuan'),
-          Panel(
-            children: [
               PanelRow(
                 icon: Icons.menu_book_outlined,
                 title: 'Panduan',
@@ -188,16 +165,15 @@ class ProfilePage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          OutlinedButton.icon(
-            onPressed: () => ProcessingActions.run(context, onSignOut),
-            icon: const Icon(Icons.logout_rounded, size: 18),
-            label: const Text('Keluar'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              backgroundColor: const Color.fromARGB(255, 196, 40, 40),
-              foregroundColor: const Color.fromARGB(255, 255, 255, 255),
-              side: const BorderSide(color: _border),
-              textStyle: Theme.of(context).textTheme.labelMedium,
+          Center(
+            child: TextButton.icon(
+              onPressed: () => ProcessingActions.run(context, onSignOut),
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: const Text('Keluar'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xffa63333),
+                minimumSize: const Size(0, 44),
+              ),
             ),
           ),
         ],
@@ -388,32 +364,95 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
   );
 }
 
+/// Kartu identitas. Unit dan jabatan ditetapkan admin, jadi hanya dibaca.
 class _Identity extends StatelessWidget {
-  const _Identity({required this.name});
+  const _Identity({required this.name, this.unit, this.role});
 
   final String name;
+  final String? unit;
+  final String? role;
+
+  String get _initials => name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .take(2)
+      .map((part) => part[0].toUpperCase())
+      .join();
+
+  Widget _fact(String label, String? value) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Color(0xffdceeff), fontSize: 11),
+        ),
+        Text(
+          value == null || value.isEmpty ? 'Belum diisi' : value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const SizedBox(height: 32),
-      const CircleAvatar(
-        radius: 45,
-        backgroundColor: Color.fromARGB(255, 255, 255, 255),
-        foregroundColor: blue,
-        child: Icon(Icons.person_outline_rounded, size: 32),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [navy, Color(0xff2f70b6)],
       ),
-      const SizedBox(height: 10),
-      Text(
-        name,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: navy,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 30,
+              backgroundColor: Colors.white,
+              foregroundColor: navy,
+              child: ExcludeSemantics(
+                child: Text(
+                  _initials,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                name,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
-    ],
+        const Divider(height: 30, color: Color(0x40ffffff)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _fact('Unit kerja', unit),
+            const SizedBox(width: 10),
+            _fact('Jabatan', role),
+          ],
+        ),
+      ],
+    ),
   );
 }
 
