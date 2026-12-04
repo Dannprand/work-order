@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_page_frame.dart';
 import 'request_model.dart';
+import 'request_page_shell.dart';
 import 'request_widgets.dart';
 
 class RequestChatPage extends StatefulWidget {
@@ -92,23 +93,15 @@ class _RequestChatPageState extends State<RequestChatPage> {
     }
   }
 
-  Widget _header(BuildContext context) => Container(
+  Widget _contactCard() => Container(
     key: const ValueKey('chat-contact-card'),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: ticketLine)),
-    ),
-    padding: const EdgeInsets.fromLTRB(8, 8, 16, 10),
+    margin: const EdgeInsets.symmetric(horizontal: pageInset),
+    padding: const EdgeInsets.all(12),
+    decoration: ticketSurface,
     child: Column(
       children: [
         Row(
           children: [
-            IconButton(
-              tooltip: 'Kembali',
-              onPressed: () => Navigator.maybePop(context),
-              color: blue,
-              icon: const Icon(Icons.chevron_left_rounded, size: 26),
-            ),
             PersonAvatar(name: _otherUser, color: _ticketColor),
             const SizedBox(width: 12),
             Expanded(
@@ -136,9 +129,8 @@ class _RequestChatPageState extends State<RequestChatPage> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Container(
-          margin: const EdgeInsets.only(left: 8),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
             color: widget.ticket.status.tint,
@@ -231,48 +223,49 @@ class _RequestChatPageState extends State<RequestChatPage> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Column(
-            children: [
-              _header(context),
-              Expanded(
-                child: ColoredBox(
-                  color: mist,
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    reverse: true,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    itemCount: _messages.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == _messages.length) {
-                        return const _ChatDateDivider(label: 'Hari ini');
-                      }
-                      final position = _messages.length - 1 - index;
-                      final message = _messages[position];
-                      return _ChatMessageBubble(
-                        key: ObjectKey(message),
-                        message: message,
-                        outgoingColor: _ticketColor,
-                        startsGroup:
-                            position == 0 ||
-                            _messages[position - 1].isMine != message.isMine,
-                      );
-                    },
-                  ),
-                ),
+  Widget build(BuildContext context) => RequestPageShell(
+    title: 'Chat',
+    body: Column(
+      children: [
+        _contactCard(),
+        Expanded(
+          // Pesan mulai dari atas. Begitu melebihi layar, daftar terbalik
+          // tetap menempel pada pesan terbaru.
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ListView.builder(
+              controller: _scrollController,
+              reverse: true,
+              shrinkWrap: true,
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(
+                pageInset,
+                16,
+                pageInset,
+                8,
               ),
-              _composer(),
-            ],
+              itemCount: _messages.length + 1,
+              itemBuilder: (context, index) {
+                if (index == _messages.length) {
+                  return const _ChatDateDivider(label: 'Hari ini');
+                }
+                final position = _messages.length - 1 - index;
+                final message = _messages[position];
+                return _ChatMessageBubble(
+                  key: ObjectKey(message),
+                  message: message,
+                  outgoingColor: _ticketColor,
+                  startsGroup:
+                      position == 0 ||
+                      _messages[position - 1].isMine != message.isMine,
+                );
+              },
+            ),
           ),
         ),
-      ),
+        _composer(),
+      ],
     ),
   );
 }

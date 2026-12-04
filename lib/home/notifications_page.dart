@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../shared/branding.dart';
+import '../shared/helpdesk_page_frame.dart';
 import '../shared/notification_model.dart';
 
-const _border = Color(0xffd6e6f7);
-const _muted = Color(0xff4c6380);
+const _line = Color(0xffdeebf8);
+const _unreadTint = Color(0xffe8f2ff);
+const _panelRadius = Radius.circular(18);
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({
@@ -16,6 +18,108 @@ class NotificationsPage extends StatelessWidget {
 
   final ValueListenable<List<HelpdeskNotification>> notifications;
   final ValueChanged<int?> onRead;
+
+  // Sama dengan header halaman lain: tombol bulat putih dan judul 19.
+  Widget _appBar(BuildContext context) => SliverAppBar(
+    key: const ValueKey('notifications-sliver-app-bar'),
+    primary: false,
+    pinned: true,
+    floating: true,
+    automaticallyImplyLeading: false,
+    toolbarHeight: 82,
+    titleSpacing: pageInset,
+    // Warna padat agar daftar tidak tembus saat digulir di bawahnya.
+    backgroundColor: WidgetStateColor.resolveWith(
+      (states) => states.contains(WidgetState.scrolledUnder)
+          ? const Color(0xffd6e9fc)
+          : Colors.transparent,
+    ),
+    surfaceTintColor: Colors.transparent,
+    scrolledUnderElevation: 0,
+    title: Row(
+      children: [
+        IconButton.filled(
+          tooltip: 'Kembali',
+          onPressed: () => Navigator.maybePop(context),
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: blue,
+          ),
+          icon: const Icon(Icons.chevron_left_rounded, size: 24),
+        ),
+        const SizedBox(width: 10),
+        const Expanded(
+          child: Text(
+            'Notifikasi',
+            style: TextStyle(
+              color: ink,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _summary(int unread) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(pageInset, 6, pageInset, 12),
+    sliver: SliverToBoxAdapter(
+      child: Text(
+        unread > 0 ? '$unread belum dibaca' : 'Semua sudah dibaca',
+        style: const TextStyle(
+          color: ink,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    ),
+  );
+
+  Widget _list(List<HelpdeskNotification> items) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 16),
+    sliver: DecoratedSliver(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.all(_panelRadius),
+      ),
+      sliver: SliverList.separated(
+        itemCount: items.length,
+        separatorBuilder: (context, index) =>
+            const Divider(height: 1, thickness: 1, color: _line),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return _NotificationRow(
+            key: ValueKey(item.id),
+            item: item,
+            borderRadius: BorderRadius.vertical(
+              top: index == 0 ? _panelRadius : Radius.zero,
+              bottom: index == items.length - 1 ? _panelRadius : Radius.zero,
+            ),
+            onTap: item.read ? null : () => onRead(item.id),
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _markAllBar(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 12),
+    child: SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: () => onRead(null),
+        icon: const Icon(Icons.done_all_rounded, size: 18),
+        label: const Text('Tandai semua dibaca'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          backgroundColor: blue,
+          foregroundColor: Colors.white,
+          textStyle: Theme.of(context).textTheme.labelLarge,
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -34,129 +138,20 @@ class NotificationsPage extends StatelessWidget {
                     Expanded(
                       child: CustomScrollView(
                         slivers: [
-                          SliverAppBar(
-                            key: const ValueKey('notifications-sliver-app-bar'),
-                            primary: false,
-                            pinned: true,
-                            floating: true,
-                            snap: true,
-                            expandedHeight: 112,
-                            toolbarHeight: 64,
-                            backgroundColor: Colors.transparent,
-                            surfaceTintColor: Colors.transparent,
-                            elevation: 0,
-                            leadingWidth: 56,
-                            leading: IconButton.filled(
-                              tooltip: 'Kembali',
-                              onPressed: () => Navigator.maybePop(context),
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: navy,
-                              ),
-                              icon: const Icon(
-                                Icons.chevron_left_rounded,
-                                size: 24,
-                              ),
-                            ),
-                            flexibleSpace: FlexibleSpaceBar(
-                              titlePadding: const EdgeInsetsDirectional.only(
-                                start: 72,
-                                bottom: 16,
-                              ),
-                              title: const Text(
-                                'Notifikasi',
-                                style: TextStyle(
-                                  color: navy,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              background: const Padding(
-                                padding: EdgeInsetsDirectional.fromSTEB(
-                                  72,
-                                  0,
-                                  18,
-                                  58,
-                                ),
-                                child: Align(
-                                  alignment: Alignment.bottomLeft,
-                                  child: Text(
-                                    'Pembaruan aktivitas Anda',
-                                    style: TextStyle(
-                                      color: _muted,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (unread > 0)
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(22, 8, 18, 0),
-                              sliver: SliverToBoxAdapter(
-                                child: Text(
-                                  '$unread belum dibaca',
-                                  style: const TextStyle(
-                                    color: _muted,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          _appBar(context),
                           if (items.isEmpty)
                             const SliverFillRemaining(
                               hasScrollBody: false,
-                              child: Center(
-                                child: Text('Belum ada notifikasi.'),
-                              ),
+                              child: _EmptyNotifications(),
                             )
-                          else
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
-                              sliver: SliverList(
-                                delegate: SliverChildBuilderDelegate((
-                                  context,
-                                  index,
-                                ) {
-                                  final item = items[index];
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: _NotificationTile(
-                                      item: item,
-                                      onTap: item.read
-                                          ? null
-                                          : () => onRead(item.id),
-                                    ),
-                                  );
-                                }, childCount: items.length),
-                              ),
-                            ),
+                          else ...[
+                            _summary(unread),
+                            _list(items),
+                          ],
                         ],
                       ),
                     ),
-                    if (unread > 0)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.tonalIcon(
-                            onPressed: () => onRead(null),
-                            icon: const Icon(Icons.done_all_rounded, size: 17),
-                            label: const Text('Tandai semua dibaca'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                              backgroundColor: Colors.white,
-                              foregroundColor: blue,
-                              side: const BorderSide(color: _border),
-                              textStyle: Theme.of(context)
-                                  .textTheme
-                                  .labelMedium,
-                            ),
-                          ),
-                        ),
-                      ),
+                    if (unread > 0) _markAllBar(context),
                   ],
                 );
               },
@@ -168,62 +163,121 @@ class NotificationsPage extends StatelessWidget {
   );
 }
 
-class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.item, this.onTap});
+class _EmptyNotifications extends StatelessWidget {
+  const _EmptyNotifications();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(pageInset),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.notifications_none_rounded, size: 40, color: blue),
+        SizedBox(height: 12),
+        Text(
+          'Belum ada notifikasi.',
+          style: TextStyle(
+            color: ink,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        SizedBox(height: 4),
+        Text(
+          'Pembaruan tiket Anda akan muncul di sini.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: muted, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+}
+
+class _NotificationRow extends StatelessWidget {
+  const _NotificationRow({
+    super.key,
+    required this.item,
+    required this.borderRadius,
+    this.onTap,
+  });
 
   final HelpdeskNotification item;
+  final BorderRadius borderRadius;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: item.read ? Colors.white : const Color(0xfff4f9ff),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: item.read ? _border : const Color(0xffbad8fa)),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      leading: SizedBox.square(
-        dimension: 38,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: item.read ? mist : const Color(0xffdbeeff),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            item.read
-                ? Icons.notifications_none_rounded
-                : Icons.notifications_active_outlined,
-            size: 18,
-            color: item.read ? _muted : blue,
-          ),
-        ),
+  Widget build(BuildContext context) {
+    // Perubahan belum dibaca ke dibaca memudar, bukan berkedip.
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    return AnimatedContainer(
+      duration: duration,
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: item.read ? Colors.white : _unreadTint,
+        borderRadius: borderRadius,
       ),
-      title: Text(
-        item.title,
-        style: TextStyle(
-          color: navy,
-          fontSize: 13,
-          fontWeight: item.read ? FontWeight.w600 : FontWeight.w800,
-        ),
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 3),
-        child: Text(
-          item.description,
-          style: const TextStyle(fontSize: 11, height: 1.35, color: _muted),
-        ),
-      ),
-      trailing: item.read
-          ? null
-          : const Icon(
-              Icons.circle,
-              color: blue,
-              size: 7,
-              semanticLabel: 'Belum dibaca',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: borderRadius,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 16, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Ruang titik tetap ada agar teks tidak bergeser.
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: Center(
+                    child: AnimatedOpacity(
+                      opacity: item.read ? 0 : 1,
+                      duration: duration,
+                      child: Icon(
+                        Icons.circle,
+                        color: blue,
+                        size: 8,
+                        semanticLabel: item.read ? null : 'Belum dibaca',
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: TextStyle(
+                          color: item.read ? muted : ink,
+                          fontSize: 14,
+                          height: 1.3,
+                          fontWeight: item.read
+                              ? FontWeight.w600
+                              : FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.description,
+                        style: const TextStyle(
+                          color: muted,
+                          fontSize: 12,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-    ),
-  );
+          ),
+        ),
+      ),
+    );
+  }
 }
