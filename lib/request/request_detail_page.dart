@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
+import '../shared/ui.dart' show compactButton, askText;
 import 'request_attachment_image.dart';
 import 'request_chat_page.dart';
 import 'request_model.dart';
 import 'request_page_shell.dart';
 import 'request_widgets.dart';
+import 'ticket_actions.dart';
 
 class RequestDetailPage extends StatefulWidget {
   const RequestDetailPage({
     super.key,
+    required this.controller,
     required this.ticket,
     required this.isAssignedTask,
+    this.asSupervisor = false,
   });
+
+  final HelpdeskController controller;
+  final bool asSupervisor;
 
   final HelpdeskTicket ticket;
   final bool isAssignedTask;
@@ -24,8 +32,28 @@ class RequestDetailPage extends StatefulWidget {
 class _RequestDetailPageState extends State<RequestDetailPage> {
   int _selectedAttachmentIndex = 0;
 
+  // Selalu baca versi terbaru agar status dan riwayat ikut berubah.
+  HelpdeskTicket get _ticket =>
+      widget.controller.findTicket(widget.ticket.id) ?? widget.ticket;
+
+  Future<void> _assign() async {
+    final name = await askText(
+      context,
+      title: 'Tunjuk petugas',
+      label: 'Nama petugas',
+      action: 'Tunjuk petugas',
+    );
+    if (name == null) return;
+    widget.controller.updateTicket(
+      _ticket.id,
+      event: 'Petugas ditunjuk',
+      assignee: name,
+      note: name,
+    );
+  }
+
   Future<void> _openAttachmentViewer() async {
-    final attachments = widget.ticket.attachments;
+    final attachments = _ticket.attachments;
     if (attachments.isEmpty) return;
     final selectedIndex = await Navigator.of(context).push<int>(
       MaterialPageRoute(
@@ -41,7 +69,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   }
 
   void _changeAttachment(int offset) {
-    final attachmentCount = widget.ticket.attachments.length;
+    final attachmentCount = _ticket.attachments.length;
     if (attachmentCount == 0) return;
     setState(() {
       _selectedAttachmentIndex =
@@ -53,143 +81,249 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   void _openChat() => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => RequestChatPage(
-        ticket: widget.ticket,
+        ticket: _ticket,
         isAssignedTask: widget.isAssignedTask,
       ),
     ),
   );
 
   @override
-  Widget build(BuildContext context) {
-    final ticket = widget.ticket;
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.controller,
+    builder: (context, _) => _page(),
+  );
+
+  Widget _page() {
+    final ticket = _ticket;
     final assigned = widget.isAssignedTask;
     final accent = perspectiveColor(assigned);
 
     return RequestPageShell(
       title: 'Detail',
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 20),
-              children: [
-                _TicketSlip(ticket: ticket, isAssignedTask: assigned),
-                const SizedBox(height: 22),
-                const _SectionTitle('Deskripsi keluhan'),
-                const SizedBox(height: 8),
-                Text(
-                  ticket.description,
-                  style: const TextStyle(color: ink, fontSize: 14, height: 1.6),
-                ),
-                const SizedBox(height: 22),
-                const _SectionTitle('Alur penanganan'),
-                const SizedBox(height: 10),
-                Container(
-                  decoration: requestDetailSurface,
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    children: [
-                      _PartyRow(
-                        label: assigned ? 'Pengirim' : 'Diajukan oleh',
-                        name: ticket.requestedBy,
-                        accent: accent,
-                      ),
-                      if (assigned)
-                        _PartyDepartment(
-                          label: 'Departemen asal',
-                          value: ticket.department,
-                        ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          width: 2,
-                          height: 18,
-                          margin: const EdgeInsets.fromLTRB(18, 4, 0, 4),
-                          color: ticketLine,
-                        ),
-                      ),
-                      _PartyRow(
-                        label: assigned ? 'Petugas' : 'Petugas tujuan',
-                        name: ticket.assignee,
-                        accent: accent,
-                      ),
-                      if (!assigned)
-                        _PartyDepartment(
-                          label: 'Departemen tujuan',
-                          value: ticket.department,
-                        ),
-                    ],
+          Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    pageInset,
+                    0,
+                    pageInset,
+                    20,
                   ),
-                ),
-                const SizedBox(height: 22),
-                Row(
                   children: [
-                    const Expanded(
-                      child: _SectionTitle('Lampiran dari pengirim'),
+                    _TicketSlip(ticket: ticket, isAssignedTask: assigned),
+                    const SizedBox(height: 22),
+                    _Card(
+                      children: [
+                        const _SectionTitle('Deskripsi keluhan'),
+                        const SizedBox(height: 8),
+                        Text(
+                          ticket.description,
+                          style: const TextStyle(
+                            color: ink,
+                            fontSize: 14,
+                            height: 1.6,
+                          ),
+                        ),
+                        const _CardDivider(),
+                        _InfoRow('Layanan', ticketCategory(ticket)),
+                        if (ticket.location.isNotEmpty)
+                          _InfoRow('Lokasi', ticket.location),
+                        _InfoRow('Urgensi', ticket.urgency.label),
+                        for (final entry in ticket.details.entries)
+                          _InfoRow(entry.key, entry.value),
+                      ],
                     ),
-                    Text(
-                      '${ticket.attachments.length} gambar',
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(height: 12),
+                    _Card(
+                      children: [
+                        const _SectionTitle('Alur penanganan'),
+                        const SizedBox(height: 12),
+                        _PartyRow(
+                          label: assigned ? 'Pengirim' : 'Diajukan oleh',
+                          name: ticket.requestedBy,
+                          accent: accent,
+                        ),
+                        if (assigned)
+                          _PartyDepartment(
+                            label: 'Departemen asal',
+                            value: ticket.department,
+                          ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            width: 2,
+                            height: 18,
+                            margin: const EdgeInsets.fromLTRB(18, 4, 0, 4),
+                            color: ticketLine,
+                          ),
+                        ),
+                        _PartyRow(
+                          label: assigned ? 'Petugas' : 'Petugas tujuan',
+                          name: ticket.assignee,
+                          accent: accent,
+                        ),
+                        if (!assigned)
+                          _PartyDepartment(
+                            label: 'Departemen tujuan',
+                            value: ticket.department,
+                          ),
+                        const _CardDivider(),
+                        const _SectionTitle('Riwayat tiket'),
+                        const SizedBox(height: 10),
+                        TicketHistory(events: ticket.history),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: _SectionTitle('Lampiran dari pengirim'),
+                        ),
+                        Text(
+                          '${ticket.attachments.length} gambar',
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (ticket.attachments.isEmpty)
+                      Container(
+                        decoration: requestDetailSurface,
+                        padding: const EdgeInsets.all(16),
+                        child: const Text(
+                          'Belum ada gambar terlampir.',
+                          style: TextStyle(color: muted, fontSize: 12),
+                        ),
+                      )
+                    else
+                      _SenderImage(
+                        attachments: ticket.attachments,
+                        selectedIndex: _selectedAttachmentIndex,
+                        accent: accent,
+                        onSwipe: _changeAttachment,
+                        onSelect: (index) =>
+                            setState(() => _selectedAttachmentIndex = index),
+                        onTap: _openAttachmentViewer,
                       ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 70, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: !widget.asSupervisor
+                          ? TicketActions(
+                              controller: widget.controller,
+                              ticket: ticket,
+                              isAssignedTask: assigned,
+                            )
+                          : ticket.isRunning
+                          ? Align(
+                              alignment: Alignment.centerRight,
+                              child: FilledButton(
+                                onPressed: _assign,
+                                style: compactButton(accent),
+                                child: const Text('Tunjuk petugas'),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                if (ticket.attachments.isEmpty)
-                  Container(
-                    decoration: requestDetailSurface,
-                    padding: const EdgeInsets.all(16),
-                    child: const Text(
-                      'Belum ada gambar terlampir.',
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
-                  )
-                else
-                  _SenderImage(
-                    attachments: ticket.attachments,
-                    selectedIndex: _selectedAttachmentIndex,
-                    accent: accent,
-                    onSwipe: _changeAttachment,
-                    onSelect: (index) =>
-                        setState(() => _selectedAttachmentIndex = index),
-                    onTap: _openAttachmentViewer,
-                  ),
-              ],
-            ),
-          ),
-          Container(
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: ticketLine)),
-            ),
-            padding: const EdgeInsets.fromLTRB(pageInset, 10, pageInset, 10),
-            child: Tooltip(
-              message: 'Buka chat tiket',
-              child: FilledButton.icon(
-                onPressed: _openChat,
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-                label: Text(
-                  assigned ? 'Chat dengan pengirim' : 'Chat dengan petugas',
-                ),
               ),
+            ],
+          ),
+          Positioned(
+            right: 16,
+            bottom: 10,
+            child: IconButton.filled(
+              tooltip: 'Buka chat tiket',
+              onPressed: _openChat,
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: accent,
+                side: const BorderSide(color: ticketLine),
+                elevation: 4,
+                shadowColor: const Color(0x333d6b9e),
+                fixedSize: const Size.square(48),
+              ),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: requestDetailSurface,
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
+class _CardDivider extends StatelessWidget {
+  const _CardDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 28, thickness: 1, color: ticketLine);
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: const TextStyle(color: muted, fontSize: 12),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -277,6 +411,37 @@ class _StatusTrack extends StatelessWidget {
 
   final TicketStatus status;
 
+  static const _steps = [
+    TicketStatus.open,
+    TicketStatus.active,
+    TicketStatus.done,
+  ];
+
+  int get _current => switch (status) {
+    TicketStatus.open || TicketStatus.waitingApproval => 0,
+    TicketStatus.active || TicketStatus.onHold => 1,
+    TicketStatus.waitingConfirm || TicketStatus.done => 2,
+    TicketStatus.rejected || TicketStatus.cancelled => -1,
+  };
+
+  Widget _label(TicketStatus shown, {required bool current}) => Row(
+    children: [
+      Icon(shown.icon, size: 13, color: current ? status.color : muted),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(
+          shown.label,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: current ? status.color : muted,
+            fontSize: 11,
+            fontWeight: current ? FontWeight.w800 : FontWeight.w500,
+          ),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Status tiket: ${status.label}',
@@ -287,52 +452,36 @@ class _StatusTrack extends StatelessWidget {
         borderRadius: BorderRadius.circular(15),
       ),
       padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          for (final step in TicketStatus.values)
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 4,
-                    margin: const EdgeInsets.only(right: 4),
-                    decoration: BoxDecoration(
-                      color: step.index <= status.index
-                          ? status.color
-                          : ticketLine,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      Icon(
-                        step.icon,
-                        size: 13,
-                        color: step == status ? status.color : muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          step.label,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: step == status ? status.color : muted,
-                            fontSize: 11,
-                            fontWeight: step == status
-                                ? FontWeight.w800
-                                : FontWeight.w500,
+      // Ditolak dan dibatalkan keluar dari jalur, cukup satu keterangan.
+      child: _current < 0
+          ? _label(status, current: true)
+          : Row(
+              children: [
+                for (final (index, step) in _steps.indexed)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          height: 4,
+                          margin: const EdgeInsets.only(right: 4),
+                          decoration: BoxDecoration(
+                            color: index <= _current
+                                ? status.color
+                                : ticketLine,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 7),
+                        _label(
+                          index == _current ? status : step,
+                          current: index == _current,
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+              ],
             ),
-        ],
-      ),
     ),
   );
 }

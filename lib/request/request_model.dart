@@ -46,7 +46,37 @@ enum TicketStatus {
     Color(0xff885517),
     Color(0xfffff2da),
   ),
-  done('Selesai', Icons.check_rounded, Color(0xff166455), Color(0xffdff5ed));
+  done('Selesai', Icons.check_rounded, Color(0xff166455), Color(0xffdff5ed)),
+  waitingApproval(
+    'Menunggu persetujuan',
+    Icons.how_to_reg_outlined,
+    Color(0xff5a3f99),
+    Color(0xfff0eafb),
+  ),
+  onHold(
+    'Ditunda',
+    Icons.pause_circle_outline_rounded,
+    Color(0xff6b5b4a),
+    Color(0xfff2ede7),
+  ),
+  waitingConfirm(
+    'Menunggu',
+    Icons.fact_check_outlined,
+    Color(0xff0f6377),
+    Color(0xffdff3f8),
+  ),
+  rejected(
+    'Ditolak',
+    Icons.block_rounded,
+    Color(0xffa63333),
+    Color(0xfffdeaea),
+  ),
+  cancelled(
+    'Dibatalkan',
+    Icons.close_rounded,
+    Color(0xff545f6e),
+    Color(0xffedf0f4),
+  );
 
   const TicketStatus(this.label, this.icon, this.color, this.tint);
 
@@ -56,28 +86,100 @@ enum TicketStatus {
   final Color tint;
 }
 
-typedef HelpdeskTicket = ({
-  String title,
-  String description,
-  TicketStatus status,
-  int id,
-  String department,
-  String assignee,
-  String requestedBy,
-  DateTime createdAt,
-  List<TicketAttachment> attachments,
-});
+enum Urgency {
+  low('Rendah'),
+  normal('Sedang'),
+  high('Mendesak');
+
+  const Urgency(this.label);
+
+  final String label;
+}
+
+typedef TicketEvent = ({String title, String actor, DateTime at, String? note});
+
+class HelpdeskTicket {
+  const HelpdeskTicket({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.status,
+    required this.department,
+    required this.assignee,
+    required this.requestedBy,
+    required this.createdAt,
+    required this.attachments,
+    this.category,
+    this.location = '',
+    this.urgency = Urgency.normal,
+    this.details = const {},
+    this.events = const [],
+  });
+
+  final int id;
+  final String title;
+  final String description;
+  final TicketStatus status;
+  final String department;
+  final String assignee;
+  final String requestedBy;
+  final DateTime createdAt;
+  final List<TicketAttachment> attachments;
+  final String? category;
+  final String location;
+  final Urgency urgency;
+  final Map<String, String> details;
+  final List<TicketEvent> events;
+
+  /// Riwayat selalu diawali pembuatan tiket.
+  List<TicketEvent> get history => [
+    (title: 'Tiket dibuat', actor: requestedBy, at: createdAt, note: null),
+    ...events,
+  ];
+
+  bool get isRunning => !const [
+    TicketStatus.done,
+    TicketStatus.rejected,
+    TicketStatus.cancelled,
+  ].contains(status);
+
+  HelpdeskTicket copyWith({
+    TicketStatus? status,
+    String? assignee,
+    List<TicketEvent>? events,
+  }) => HelpdeskTicket(
+    id: id,
+    title: title,
+    description: description,
+    status: status ?? this.status,
+    department: department,
+    assignee: assignee ?? this.assignee,
+    requestedBy: requestedBy,
+    createdAt: createdAt,
+    attachments: attachments,
+    category: category,
+    location: location,
+    urgency: urgency,
+    details: details,
+    events: events ?? this.events,
+  );
+}
 
 typedef TicketRequest = ({
   String title,
   String description,
   String department,
-  String assignee,
+  String category,
+  String location,
+  Urgency urgency,
+  Map<String, String> details,
   List<TicketAttachment> attachments,
 });
 
+const unassigned = 'Belum ditunjuk';
+
 final sampleRequests = <HelpdeskTicket>[
-  (
+  HelpdeskTicket(
     id: 3,
     title: 'Printer administrasi offline',
     description: 'Printer tidak terdeteksi oleh komputer sehingga dokumen administrasi belum dapat dicetak. Mohon periksa koneksi jaringan dan kondisi printer.',
@@ -88,18 +190,18 @@ final sampleRequests = <HelpdeskTicket>[
     createdAt: DateTime(2026, 12, 2, 9, 15),
     attachments: sampleTicketAttachments,
   ),
-  (
+  HelpdeskTicket(
     id: 2,
     title: 'Pemeriksaan AC ruang tunggu',
     description: 'AC ruang tunggu tidak mengeluarkan udara dingin dan suhu ruangan terasa meningkat. Mohon periksa unit pendingin.',
     status: TicketStatus.open,
-    department: 'Teknik & Fasilitas',
+    department: 'Building & Facility',
     assignee: 'Rizky Pratama',
     requestedBy: 'Staf Helpdesk',
     createdAt: DateTime(2026, 12, 1, 14, 30),
     attachments: sampleTicketAttachments,
   ),
-  (
+  HelpdeskTicket(
     id: 1,
     title: 'Penggantian keyboard',
     description: 'Beberapa tombol keyboard tidak berfungsi dan menghambat input data. Mohon periksa dan ganti jika diperlukan.',
@@ -113,7 +215,7 @@ final sampleRequests = <HelpdeskTicket>[
 ];
 
 final sampleAssignments = <HelpdeskTicket>[
-  (
+  HelpdeskTicket(
     id: 104,
     title: 'Siapkan akses aplikasi untuk staf baru',
     description: 'Buat akun dan atur hak akses aplikasi untuk staf baru sebelum hari pertama bekerja.',
@@ -124,7 +226,7 @@ final sampleAssignments = <HelpdeskTicket>[
     createdAt: DateTime(2026, 12, 2, 8, 5),
     attachments: sampleTicketAttachments,
   ),
-  (
+  HelpdeskTicket(
     id: 103,
     title: 'Periksa koneksi komputer ruang rapat',
     description: 'Komputer di ruang rapat kehilangan koneksi internet secara berkala. Mohon periksa jaringan dan kabel koneksi.',
@@ -135,7 +237,7 @@ final sampleAssignments = <HelpdeskTicket>[
     createdAt: DateTime(2026, 12, 1, 13, 20),
     attachments: sampleTicketAttachments,
   ),
-  (
+  HelpdeskTicket(
     id: 102,
     title: 'Atur ulang printer ruang keuangan',
     description: 'Printer ruang keuangan menghasilkan halaman kosong setelah toner diganti. Mohon lakukan pemeriksaan.',
@@ -152,6 +254,8 @@ String ticketDescription(HelpdeskTicket ticket) =>
     'WO-${ticket.id.toString().padLeft(4, '0')} · ${ticket.title}';
 
 String ticketCategory(HelpdeskTicket ticket) {
+  final chosen = ticket.category;
+  if (chosen != null) return chosen;
   final content = '${ticket.title} ${ticket.description}'.toLowerCase();
   if (content.contains('printer') ||
       content.contains('toner') ||

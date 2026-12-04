@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../shared/branding.dart';
 import '../shared/helpdesk_page_frame.dart';
 import 'request_model.dart';
 import 'request_page_shell.dart';
@@ -169,56 +168,67 @@ class _RequestChatPageState extends State<RequestChatPage> {
     ),
   );
 
-  OutlineInputBorder _composerBorder(BorderSide side) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(22),
-    borderSide: side,
-  );
-
-  Widget _composer() => Container(
-    decoration: const BoxDecoration(
+  Widget _composer() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+    child: Material(
       color: Colors.white,
-      border: Border(top: BorderSide(color: ticketLine)),
-    ),
-    padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: TextField(
-            controller: _messageController,
-            minLines: 1,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.send,
-            // onEditingComplete menjaga keyboard tetap terbuka.
-            onEditingComplete: _sendMessage,
-            style: const TextStyle(color: ink, fontSize: 13, height: 1.4),
-            decoration: InputDecoration(
-              hintText: 'Tulis pesan',
-              isDense: true,
-              fillColor: mist,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 13,
+      elevation: 3,
+      shadowColor: const Color(0x333d6b9e),
+      borderRadius: BorderRadius.circular(28),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 5, 5, 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _messageController,
+                minLines: 1,
+                maxLines: 4,
+                textAlignVertical: TextAlignVertical.center,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.send,
+                // onEditingComplete menjaga keyboard tetap terbuka.
+                onEditingComplete: _sendMessage,
+                style: const TextStyle(color: ink, fontSize: 13, height: 1.4),
+                decoration: InputDecoration(
+                  hintText: 'Tulis pesan',
+                  isDense: true,
+                  filled: true,
+                  fillColor: const Color(0xfff8fbff),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: ticketLine),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: ticketLine),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: _ticketColor, width: 1.5),
+                  ),
+                ),
               ),
-              border: _composerBorder(BorderSide.none),
-              enabledBorder: _composerBorder(BorderSide.none),
-              focusedBorder: _composerBorder(BorderSide(color: _ticketColor)),
             ),
-          ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Kirim pesan',
+              onPressed: _sendMessage,
+              style: IconButton.styleFrom(
+                backgroundColor: _ticketColor,
+                foregroundColor: Colors.white,
+                fixedSize: const Size(40, 40),
+              ),
+              icon: const Icon(Icons.send_rounded, size: 18),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        IconButton.filled(
-          tooltip: 'Kirim pesan',
-          onPressed: _sendMessage,
-          style: IconButton.styleFrom(
-            backgroundColor: _ticketColor,
-            foregroundColor: Colors.white,
-            fixedSize: const Size(46, 46),
-          ),
-          icon: const Icon(Icons.send_rounded, size: 19),
-        ),
-      ],
+      ),
     ),
   );
 
@@ -237,14 +247,8 @@ class _RequestChatPageState extends State<RequestChatPage> {
               controller: _scrollController,
               reverse: true,
               shrinkWrap: true,
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(
-                pageInset,
-                16,
-                pageInset,
-                8,
-              ),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(pageInset, 16, pageInset, 8),
               itemCount: _messages.length + 1,
               itemBuilder: (context, index) {
                 if (index == _messages.length) {

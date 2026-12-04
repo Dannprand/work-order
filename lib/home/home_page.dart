@@ -2,14 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
-import '../shared/processing_loading.dart';
-import '../request/request_create_page.dart';
+import '../services/service_model.dart';
+import '../services/service_pages.dart';
+import '../shared/ui.dart' show Tag, pushPage;
+import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
 import '../request/request_widgets.dart';
 
 const _latestAssignmentLimit = 6;
+const _myTicketLimit = 3;
+const _hairline = Color(0xffd3e3f5);
 
 String _todayDateLabel() {
   const weekdays = [
@@ -49,22 +54,25 @@ class HomePage extends StatelessWidget {
   final HelpdeskController controller;
   final void Function(int, {TicketStatus? filter}) onNavigate;
 
-  Future<void> _createTicket(BuildContext context) async {
-    final request = await Navigator.of(context).push<TicketRequest>(
-      MaterialPageRoute(builder: (_) => const RequestCreatePage()),
-    );
-    if (!context.mounted || request == null) return;
-    await ProcessingActions.run(context, () {
-      controller.addRequest(request);
-      onNavigate(1);
-    });
-  }
+  Future<void> _createTicket(BuildContext context, [ServiceUnit? unit]) =>
+      startNewTicket(
+        context,
+        controller,
+        unit: unit,
+        onCreated: () => onNavigate(1),
+      );
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: controller,
     builder: (context, child) {
       final counts = controller.assignedCounts;
+      // Yang menunggu konfirmasi saya didahulukan.
+      final running = controller.requests.where((t) => t.isRunning);
+      final myRunning = [
+        ...running.where((t) => t.status == TicketStatus.waitingConfirm),
+        ...running.where((t) => t.status != TicketStatus.waitingConfirm),
+      ];
       final latestAssignments = controller.assignedTickets.take(
         _latestAssignmentLimit,
       );
@@ -79,78 +87,93 @@ class HomePage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 72),
           children: [
+            const _SectionLabel(label: 'Butuh bantuan dari unit mana?'),
+            const SizedBox(height: 8),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, unit) in serviceUnits.indexed) ...[
+                    if (index > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _UnitTile(
+                        unit: unit,
+                        onTap: () => _createTicket(context, unit),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            _SectionHeader(
+              color: perspectiveColor(false),
+              title: 'Tiket saya',
+              subtitle: '${myRunning.length} pengajuan masih berjalan',
+              actionLabel: 'Semua tiket',
+              onAction: () => onNavigate(1),
+            ),
+            const SizedBox(height: 8),
+            if (myRunning.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'Tidak ada tiket yang berjalan.',
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
+              ),
+            for (final (index, ticket)
+                in myRunning.take(_myTicketLimit).indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
+              _MyTicketRow(
+                ticket: ticket,
+                onTap: () => pushPage(
+                  context,
+                  RequestDetailPage(
+                    controller: controller,
+                    ticket: ticket,
+                    isAssignedTask: false,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 22),
+            _SectionHeader(
+              color: perspectiveColor(true),
+              title: 'Tugas saya',
+              subtitle: 'Pekerjaan yang harus Anda kerjakan',
+              actionLabel: hasMoreAssignments ? 'Lihat semua' : null,
+              onAction: () => onNavigate(2),
+            ),
+            const SizedBox(height: 10),
             _Overview(
               total: controller.assignedTickets.length,
               open: counts[TicketStatus.open]!,
               active: counts[TicketStatus.active]!,
               completed: counts[TicketStatus.done]!,
+              onStatus: (status) => onNavigate(2, filter: status),
             ),
-            const SizedBox(height: 14),
-            const _SectionLabel(label: 'Status tugas'),
-            const SizedBox(height: 8),
-            Row(
+            const SizedBox(height: 16),
+            const _SectionLabel(label: 'Tugas terbaru'),
+            const SizedBox(height: 4),
+            Column(
+              key: const ValueKey('latest-assignment-list'),
               children: [
-                for (final status in [
-                  TicketStatus.open,
-                  TicketStatus.active,
-                  TicketStatus.done,
-                ]) ...[
-                  if (status != TicketStatus.open) const SizedBox(width: 8),
-                  Expanded(
-                    child: _StatusTile(
-                      status: status,
-                      count: counts[status]!,
-                      onTap: () => onNavigate(2, filter: status),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Tugas terbaru',
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (hasMoreAssignments)
-                  TextButton.icon(
-                    onPressed: () => onNavigate(2),
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 14),
-                    iconAlignment: IconAlignment.end,
-                    label: const Text(
-                      'Lihat semua',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            DecoratedBox(
-              decoration: ticketSurface.copyWith(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                key: const ValueKey('latest-assignment-list'),
-                children: [
-                  for (final (index, ticket) in latestAssignments.indexed) ...[
-                    if (index > 0)
-                      const Divider(
-                        height: 1,
-                        indent: 20,
-                        endIndent: 14,
-                        color: ticketLine,
+                for (final (index, ticket) in latestAssignments.indexed) ...[
+                  if (index > 0) const SizedBox(height: 8),
+                  _LatestAssignmentCard(
+                    ticket: ticket,
+                    onTap: () => pushPage(
+                      context,
+                      RequestDetailPage(
+                        controller: controller,
+                        ticket: ticket,
+                        isAssignedTask: true,
                       ),
-                    _LatestAssignmentCard(ticket: ticket, grouped: true),
-                  ],
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
           ],
         ),
@@ -159,110 +182,226 @@ class HomePage extends StatelessWidget {
   );
 }
 
-class _LatestAssignmentCard extends StatelessWidget {
-  const _LatestAssignmentCard({required this.ticket, this.grouped = false});
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onAction,
+    this.actionLabel,
+  });
 
-  final HelpdeskTicket ticket;
-  final bool grouped;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback onAction;
 
   @override
-  Widget build(BuildContext context) {
-    final content = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 13, 14, 13),
-      child: Column(
+  Widget build(BuildContext context) => Row(
+    children: [
+      // Garis kecil berwarna cukup untuk membedakan kedua bagian.
+      Container(
+        width: 3,
+        height: 30,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+      const SizedBox(width: 9),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
+          ],
+        ),
+      ),
+      if (actionLabel != null)
+        TextButton(
+          onPressed: onAction,
+          style: TextButton.styleFrom(foregroundColor: blue),
+          child: Text(actionLabel!, style: const TextStyle(fontSize: 11)),
+        ),
+    ],
+  );
+}
+
+class _MyTicketRow extends StatelessWidget {
+  const _MyTicketRow({required this.ticket, required this.onTap});
+
+  final HelpdeskTicket ticket;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _TapCard(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      ticketCategory(ticket),
-                      style: const TextStyle(
-                        color: ink,
-                        fontSize: 15,
-                        height: 1.25,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'WO-${ticket.id.toString().padLeft(4, '0')}',
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: ticket.status.tint,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  child: Text(
-                    ticket.status.label,
-                    style: TextStyle(
-                      color: ticket.status.color,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ticket.title,
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Pengadu: ${ticket.requestedBy}',
-            style: const TextStyle(
-              color: ink,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+                const SizedBox(height: 3),
+                Text(
+                  'Diajukan ${formatTicketDate(ticket.createdAt)}',
+                  style: const TextStyle(color: muted, fontSize: 11),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            'Departemen: ${ticket.department}',
-            style: const TextStyle(color: muted, fontSize: 11),
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              formatTicketDate(ticket.createdAt),
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                color: muted,
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+          const SizedBox(width: 8),
+          Tag(
+            ticket.status.label,
+            color: ticket.status.color,
+            tint: ticket.status.tint,
           ),
         ],
       ),
-    );
+    ),
+  );
+}
 
-    if (grouped) return content;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: ticketSurface.copyWith(
-        borderRadius: BorderRadius.circular(16),
+class _LatestAssignmentCard extends StatelessWidget {
+  const _LatestAssignmentCard({required this.ticket, required this.onTap});
+
+  final HelpdeskTicket ticket;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _TapCard(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        ticketCategory(ticket),
+                        style: const TextStyle(
+                          color: ink,
+                          fontSize: 13,
+                          height: 1.25,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'WO-${ticket.id.toString().padLeft(4, '0')}',
+                        style: const TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: ticket.status.tint,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    child: Text(
+                      ticket.status.label,
+                      style: TextStyle(
+                        color: ticket.status.color,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Pengadu: ${ticket.requestedBy}',
+              style: const TextStyle(
+                color: ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Departemen: ${ticket.department}',
+              style: const TextStyle(color: muted, fontSize: 11),
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                formatTicketDate(ticket.createdAt),
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  color: muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      child: content,
     );
   }
+}
+
+/// Kartu putih bergaris tipis: tanda bahwa isinya bisa diketuk.
+class _TapCard extends StatelessWidget {
+  const _TapCard({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: ticketLine),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(onTap: onTap, child: child),
+  );
 }
 
 class _Overview extends StatelessWidget {
@@ -271,8 +410,10 @@ class _Overview extends StatelessWidget {
     required this.open,
     required this.active,
     required this.completed,
+    required this.onStatus,
   });
 
+  final ValueChanged<TicketStatus> onStatus;
   final int total;
   final int open;
   final int active;
@@ -287,8 +428,9 @@ class _Overview extends StatelessWidget {
     return Container(
       key: const ValueKey('assigned-task-overview'),
       padding: const EdgeInsets.all(18),
-      decoration: ticketSurface.copyWith(
-        borderRadius: BorderRadius.circular(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,7 +445,7 @@ class _Overview extends StatelessWidget {
                       key: const ValueKey('assigned-task-date-heading'),
                       TextSpan(
                         children: [
-                          const TextSpan(text: 'Tugas masuk '),
+                          const TextSpan(text: 'Total tugas, '),
                           TextSpan(
                             text: _todayDateLabel(),
                             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -339,6 +481,7 @@ class _Overview extends StatelessWidget {
                     TicketStatus.open => open,
                     TicketStatus.active => active,
                     TicketStatus.done => completed,
+                    _ => 0,
                   };
                   showDialog<void>(
                     context: context,
@@ -359,29 +502,24 @@ class _Overview extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: _hairline),
+          const SizedBox(height: 6),
           Row(
             children: [
-              Expanded(
-                child: _OverviewChartLegend(
-                  label: 'Terbuka',
-                  color: _openChartColor,
+              for (final (status, count, color) in [
+                (TicketStatus.open, open, _openChartColor),
+                (TicketStatus.active, active, _activeChartColor),
+                (TicketStatus.done, completed, _completedChartColor),
+              ])
+                Expanded(
+                  child: _StatusCount(
+                    status: status,
+                    count: count,
+                    color: color,
+                    onTap: () => onStatus(status),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _OverviewChartLegend(
-                  label: 'Diproses',
-                  color: _activeChartColor,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _OverviewChartLegend(
-                  label: 'Selesai',
-                  color: _completedChartColor,
-                ),
-              ),
             ],
           ),
         ],
@@ -393,37 +531,6 @@ class _Overview extends StatelessWidget {
 const _openChartColor = Color(0xff6aa6f7);
 const _activeChartColor = Color(0xffffc66d);
 const _completedChartColor = Color(0xff68c6a8);
-
-class _OverviewChartLegend extends StatelessWidget {
-  const _OverviewChartLegend({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 7,
-        height: 7,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      ),
-      const SizedBox(width: 5),
-      Expanded(
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: muted,
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    ],
-  );
-}
 
 class _OverviewPieChart extends StatefulWidget {
   const _OverviewPieChart({
@@ -567,54 +674,95 @@ class _OverviewPieChartPainter extends CustomPainter {
       completed != oldDelegate.completed;
 }
 
-class _StatusTile extends StatelessWidget {
-  const _StatusTile({
+class _StatusCount extends StatelessWidget {
+  const _StatusCount({
     required this.status,
     required this.count,
+    required this.color,
     required this.onTap,
   });
 
   final TicketStatus status;
   final int count;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    key: ValueKey('home-status-${status.name}'),
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(10),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$count',
+            style: const TextStyle(
+              color: ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Row(
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  status.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: muted, fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _UnitTile extends StatelessWidget {
+  const _UnitTile({required this.unit, required this.onTap});
+
+  final ServiceUnit unit;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Material(
-    key: ValueKey('home-status-${status.name}'),
+    key: ValueKey('home-unit-${unit.name}'),
     color: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(18)),
-      side: BorderSide(color: ticketLine),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: const BorderSide(color: ticketLine),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(11, 11, 10, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(12),
+        child: Row(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                RequestStatusIcon(status: status),
-                const Icon(Icons.chevron_right_rounded, size: 17, color: muted),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '$count',
-              style: const TextStyle(
-                fontSize: 24,
-                height: 1.1,
-                fontWeight: FontWeight.w800,
-                color: ink,
+            Icon(unit.icon, color: blue, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                unit.name,
+                maxLines: 2,
+                style: const TextStyle(
+                  color: ink,
+                  fontSize: 12,
+                  height: 1.25,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              status.label,
-              style: const TextStyle(fontSize: 11, color: muted),
             ),
           ],
         ),

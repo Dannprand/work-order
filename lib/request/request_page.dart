@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
-import '../shared/processing_loading.dart';
-import 'request_create_page.dart';
+import '../services/service_pages.dart';
+import '../shared/ui.dart' show EmptyState;
 import 'request_detail_page.dart';
 import 'request_model.dart';
 import 'request_summary.dart';
@@ -75,19 +75,21 @@ class _RequestListPageState extends State<_RequestListPage> {
     super.dispose();
   }
 
-  Future<void> _createRequest() async {
-    final request = await Navigator.of(context).push<TicketRequest>(
-      MaterialPageRoute(builder: (_) => const RequestCreatePage()),
-    );
-    if (!mounted || request == null) return;
-    await ProcessingActions.run(context, () {
-      widget.controller.addRequest(request);
-      _searchController.clear();
-      setState(() {
-        _filter = null;
-        _categoryFilter = null;
-        _searchQuery = '';
-      });
+  Future<void> _createRequest() => startNewTicket(
+    context,
+    widget.controller,
+    onCreated: () {
+      if (!mounted) return;
+      _resetFilters();
+    },
+  );
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _filter = null;
+      _categoryFilter = null;
+      _searchQuery = '';
     });
   }
 
@@ -164,7 +166,12 @@ class _RequestListPageState extends State<_RequestListPage> {
                                         () => selectedStatus = null,
                                       ),
                                     ),
-                                    for (final status in TicketStatus.values)
+                                    for (final status
+                                        in TicketStatus.values.where(
+                                          (status) => _tickets.any(
+                                            (ticket) => ticket.status == status,
+                                          ),
+                                        ))
                                       _FilterChoiceChip(
                                         label: status.label,
                                         selected: selectedStatus == status,
@@ -257,8 +264,11 @@ class _RequestListPageState extends State<_RequestListPage> {
   void _openTicket(HelpdeskTicket ticket) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            RequestDetailPage(ticket: ticket, isAssignedTask: _isAssigned),
+        builder: (_) => RequestDetailPage(
+          controller: widget.controller,
+          ticket: ticket,
+          isAssignedTask: _isAssigned,
+        ),
       ),
     );
   }
@@ -273,8 +283,8 @@ class _RequestListPageState extends State<_RequestListPage> {
           style: const TextStyle(fontSize: 12, color: ink),
           decoration: InputDecoration(
             hintText: _isAssigned
-                ? 'Cari nama peminta bantuan'
-                : 'Cari nama petugas yang dituju',
+                ? 'Cari judul, nomor WO atau peminta'
+                : 'Cari judul, nomor WO atau petugas',
             hintStyle: const TextStyle(fontSize: 11, color: muted),
             prefixIcon: const Icon(
               Icons.search_rounded,
@@ -289,7 +299,10 @@ class _RequestListPageState extends State<_RequestListPage> {
                 ? null
                 : IconButton(
                     tooltip: 'Hapus pencarian',
-                    onPressed: _searchController.clear,
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
                     icon: const Icon(Icons.close_rounded, size: 17),
                   ),
             filled: true,
@@ -344,11 +357,11 @@ class _RequestListPageState extends State<_RequestListPage> {
         final matchesCategory =
             _categoryFilter == null ||
             ticketCategory(ticket) == _categoryFilter;
-        final searchName = (_isAssigned ? ticket.requestedBy : ticket.assignee)
-            .toLowerCase();
-        final matchesName = searchName.contains(
-          _searchQuery.trim().toLowerCase(),
-        );
+        final person = _isAssigned ? ticket.requestedBy : ticket.assignee;
+        final number = 'WO-${ticket.id.toString().padLeft(4, '0')}';
+        final matchesName = '$person ${ticket.title} $number'
+            .toLowerCase()
+            .contains(_searchQuery.trim().toLowerCase());
         return matchesStatus && matchesCategory && matchesName;
       }).toList();
       return HelpdeskPageFrame(
@@ -391,15 +404,21 @@ class _RequestListPageState extends State<_RequestListPage> {
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
                     if (visibleTickets.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        child: Text(
-                          _isAssigned
-                              ? 'Belum ada tugas untuk Anda.'
-                              : 'Belum ada tiket.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 12, color: muted),
-                        ),
+                      final filtered = _tickets.isNotEmpty;
+                      return EmptyState(
+                        icon: filtered
+                            ? Icons.search_off_rounded
+                            : Icons.inbox_outlined,
+                        title: filtered
+                            ? 'Tidak ada yang cocok'
+                            : _isAssigned
+                            ? 'Belum ada tugas untuk Anda.'
+                            : 'Belum ada tiket.',
+                        message: filtered
+                            ? 'Ubah kata pencarian atau filter.'
+                            : 'Daftar akan terisi saat ada tiket.',
+                        actionLabel: filtered ? 'Hapus filter' : null,
+                        onAction: filtered ? _resetFilters : null,
                       );
                     }
                     final ticket = visibleTickets[index];

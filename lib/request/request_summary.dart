@@ -49,7 +49,8 @@ class RequestSummary extends StatelessWidget {
         Semantics(
           label: [
             for (final status in TicketStatus.values)
-              '${counts[status]} tiket ${status.label.toLowerCase()}',
+              if (counts[status]! > 0)
+                '${counts[status]} tiket ${status.label.toLowerCase()}',
           ].join(', '),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),

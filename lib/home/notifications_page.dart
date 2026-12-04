@@ -4,20 +4,19 @@ import 'package:flutter/material.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/notification_model.dart';
-
-const _line = Color(0xffdeebf8);
-const _unreadTint = Color(0xffe8f2ff);
-const _panelRadius = Radius.circular(18);
+import '../shared/ui.dart' show Tag;
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({
     super.key,
     required this.notifications,
     required this.onRead,
+    this.onOpen,
   });
 
   final ValueListenable<List<HelpdeskNotification>> notifications;
   final ValueChanged<int?> onRead;
+  final ValueChanged<int>? onOpen;
 
   // Sama dengan header halaman lain: tombol bulat putih dan judul 19.
   Widget _appBar(BuildContext context) => SliverAppBar(
@@ -78,28 +77,20 @@ class NotificationsPage extends StatelessWidget {
 
   Widget _list(List<HelpdeskNotification> items) => SliverPadding(
     padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 16),
-    sliver: DecoratedSliver(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.all(_panelRadius),
-      ),
-      sliver: SliverList.separated(
-        itemCount: items.length,
-        separatorBuilder: (context, index) =>
-            const Divider(height: 1, thickness: 1, color: _line),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return _NotificationRow(
-            key: ValueKey(item.id),
-            item: item,
-            borderRadius: BorderRadius.vertical(
-              top: index == 0 ? _panelRadius : Radius.zero,
-              bottom: index == items.length - 1 ? _panelRadius : Radius.zero,
-            ),
-            onTap: item.read ? null : () => onRead(item.id),
-          );
-        },
-      ),
+    sliver: SliverList.separated(
+      itemCount: items.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return _NotificationCard(
+          key: ValueKey(item.id),
+          item: item,
+          onTap: () {
+            if (!item.read) onRead(item.id);
+            onOpen?.call(item.ticketId);
+          },
+        );
+      },
     ),
   );
 
@@ -193,16 +184,21 @@ class _EmptyNotifications extends StatelessWidget {
   );
 }
 
-class _NotificationRow extends StatelessWidget {
-  const _NotificationRow({
-    super.key,
-    required this.item,
-    required this.borderRadius,
-    this.onTap,
-  });
+// Model belum punya jenis notifikasi, jadi ikon ditentukan dari judulnya.
+(IconData, Color) _kindOf(String title) {
+  if (title.contains('selesai')) {
+    return (Icons.check_rounded, const Color(0xff1f7a5c));
+  }
+  if (title.contains('diproses')) {
+    return (Icons.autorenew_rounded, const Color(0xff9a5b00));
+  }
+  return (Icons.confirmation_number_outlined, blue);
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({super.key, required this.item, this.onTap});
 
   final HelpdeskNotification item;
-  final BorderRadius borderRadius;
   final VoidCallback? onTap;
 
   @override
@@ -211,55 +207,87 @@ class _NotificationRow extends StatelessWidget {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 220);
+    final unread = !item.read;
+    final (icon, color) = _kindOf(item.title);
+    final radius = BorderRadius.circular(18);
     return AnimatedContainer(
       duration: duration,
       curve: Curves.easeOut,
       decoration: BoxDecoration(
-        color: item.read ? Colors.white : _unreadTint,
-        borderRadius: borderRadius,
+        // Belum dibaca: putih terangkat. Sudah dibaca: rata dan pudar.
+        color: unread ? Colors.white : const Color(0x99ffffff),
+        borderRadius: radius,
+        border: Border.all(
+          color: unread ? const Color(0xff9cc2f0) : Colors.white,
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: unread ? const Color(0x2b103469) : const Color(0x00103469),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: borderRadius,
+          borderRadius: radius,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 16, 14),
+            padding: const EdgeInsets.all(14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Ruang titik tetap ada agar teks tidak bergeser.
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: Center(
-                    child: AnimatedOpacity(
-                      opacity: item.read ? 0 : 1,
-                      duration: duration,
-                      child: Icon(
-                        Icons.circle,
-                        color: blue,
-                        size: 8,
-                        semanticLabel: item.read ? null : 'Belum dibaca',
-                      ),
-                    ),
+                AnimatedContainer(
+                  duration: duration,
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: unread ? color : color.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: unread ? Colors.white : color,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.title,
-                        style: TextStyle(
-                          color: item.read ? muted : ink,
-                          fontSize: 14,
-                          height: 1.3,
-                          fontWeight: item.read
-                              ? FontWeight.w600
-                              : FontWeight.w800,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              style: TextStyle(
+                                color: ink,
+                                fontSize: 14,
+                                height: 1.3,
+                                fontWeight: unread
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          // Ruangnya tetap ada agar judul tidak bergeser.
+                          AnimatedOpacity(
+                            opacity: unread ? 1 : 0,
+                            duration: duration,
+                            child: ExcludeSemantics(
+                              excluding: !unread,
+                              child: const Tag(
+                                'Baru',
+                                color: Colors.white,
+                                tint: blue,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(

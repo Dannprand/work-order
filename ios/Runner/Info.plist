@@ -26,6 +26,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Kamera digunakan untuk memotret kerusakan, hasil pekerjaan dan kondisi barang pinjaman.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Foto digunakan sebagai lampiran untuk menjelaskan keluhan tiket.</string>
 	<key>UIApplicationSceneManifest</key>

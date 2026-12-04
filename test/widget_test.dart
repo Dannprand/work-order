@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/home/home_page.dart';
+import 'package:helpdesk/loan/loan_model.dart';
+import 'package:helpdesk/loan/loan_pages.dart';
+import 'package:helpdesk/more/more_pages.dart';
+import 'package:helpdesk/request/request_detail_page.dart';
+import 'package:helpdesk/services/service_model.dart';
+import 'package:helpdesk/services/service_pages.dart';
 import 'package:helpdesk/main.dart';
 import 'package:helpdesk/request/request_model.dart';
 import 'package:helpdesk/shared/animated_splash_screen.dart';
@@ -124,7 +130,10 @@ void main() {
     );
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await _pumpProcessing(tester);
-    expect(find.text('Tugas terbaru'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-unit-Teknologi Informasi')),
+      findsOneWidget,
+    );
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('notification-unread-indicator')),
@@ -136,6 +145,13 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -180));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(createButton), createButtonPosition);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('home-status-open')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('home-status-open')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-status-open')));
     await tester.pumpAndSettle();
     expect(find.text('Tugas Saya'), findsOneWidget);
@@ -155,7 +171,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tugas terbaru'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-unit-Teknologi Informasi')),
+      findsOneWidget,
+    );
 
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(navigation.indicatorShape, isA<CircleBorder>());
@@ -245,24 +264,33 @@ void main() {
 
     await tester.tap(find.text('Buat tiket'));
     await tester.pumpAndSettle();
-    expect(find.text('Buat tiket'), findsOneWidget);
-    final requestFields = find.byType(TextFormField);
-    await tester.ensureVisible(requestFields.first);
-    await tester.enterText(requestFields.first, 'Lampu ruang tunggu');
-    await tester.ensureVisible(requestFields.at(1));
-    await tester.enterText(
-      requestFields.at(1),
+    expect(find.text('Pilih layanan'), findsOneWidget);
+    await tester.tap(find.text('Komputer dan printer'));
+    await tester.pumpAndSettle();
+    Future<void> fill(String label, String value) async {
+      final field = find.widgetWithText(TextFormField, label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+    }
+
+    await tester.tap(find.text('Tinjau tiket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bagian ini wajib diisi.'), findsNWidgets(3));
+    await fill('Judul singkat', 'Lampu ruang tunggu');
+    await fill(
+      'Deskripsi',
       'Lampu berkedip dan perlu diperiksa sebelum jam operasional.',
     );
-    await tester.ensureVisible(requestFields.last);
-    await tester.enterText(requestFields.last, 'Dina Putri');
-    await tester.ensureVisible(
-      find.widgetWithText(FilledButton, 'Kirim tiket'),
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Kirim tiket'));
+    await fill('Lantai dan ruangan', 'Lantai 1, ruang tunggu');
+    await tester.tap(find.text('Tinjau tiket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim tiket'));
     await _pumpProcessing(tester);
+    expect(find.text('Tiket terkirim'), findsOneWidget);
+    await tester.tap(find.text('Lihat tiket saya'));
+    await tester.pumpAndSettle();
     expect(find.text('Lampu ruang tunggu'), findsOneWidget);
-    expect(find.text('Petugas: Dina Putri'), findsOneWidget);
+    expect(find.text('Petugas: Belum ditunjuk'), findsOneWidget);
     expect(
       find.text('Departemen: Teknologi Informasi'),
       findsAtLeastNWidgets(1),
@@ -276,11 +304,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Detail'), findsOneWidget);
     expect(find.text('TIKET SAYA'), findsOneWidget);
-    expect(find.text('Departemen tujuan'), findsOneWidget);
     expect(
       find.text('Lampu berkedip dan perlu diperiksa sebelum jam operasional.'),
       findsOneWidget,
     );
+    await tester.scrollUntilVisible(
+      find.text('Departemen tujuan'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Departemen tujuan'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Belum ada gambar terlampir.'),
       300,
@@ -301,7 +334,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('chat-contact-card')),
-        matching: find.text('Dina Putri'),
+        matching: find.text('Belum ditunjuk'),
       ),
       findsOneWidget,
     );
@@ -345,6 +378,9 @@ void main() {
     );
     await tester.tap(find.text('Tiket berhasil dibuat'));
     await _pumpProcessing(tester);
+    expect(find.text('Detail'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Tiket Saya'), findsOneWidget);
@@ -415,6 +451,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Detail'), findsOneWidget);
     expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Pengirim'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Pengirim'), findsOneWidget);
     const epsonDescription =
         'Tidak dapat mencetak dokumen. Mohon periksa koneksi dan kondisi tinta.';
@@ -565,17 +606,20 @@ void main() {
       }
 
       for (var index = 1; index <= 4; index++) {
-        controller.assignedTickets.insert(0, (
-          id: 104 + index,
-          title: 'Tugas uji $index',
-          description: 'Deskripsi tugas uji $index',
-          status: index.isEven ? TicketStatus.active : TicketStatus.open,
-          department: 'Teknologi Informasi',
-          assignee: 'Staf Helpdesk',
-          requestedBy: 'Pengirim uji $index',
-          createdAt: DateTime(2026, 12, 2, 8, index),
-          attachments: const [],
-        ));
+        controller.assignedTickets.insert(
+          0,
+          HelpdeskTicket(
+            id: 104 + index,
+            title: 'Tugas uji $index',
+            description: 'Deskripsi tugas uji $index',
+            status: index.isEven ? TicketStatus.active : TicketStatus.open,
+            department: 'Teknologi Informasi',
+            assignee: 'Staf Helpdesk',
+            requestedBy: 'Pengirim uji $index',
+            createdAt: DateTime(2026, 12, 2, 8, index),
+            attachments: const [],
+          ),
+        );
       }
       controller.notifyListeners();
       await tester.pumpAndSettle();
@@ -628,7 +672,10 @@ void main() {
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await _pumpProcessing(tester);
-    expect(find.text('Tugas terbaru'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-unit-Teknologi Informasi')),
+      findsOneWidget,
+    );
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
@@ -681,11 +728,101 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Sari Putri'), findsNWidgets(2));
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.scrollUntilVisible(
+      find.text('Keluar'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Keluar'), findsOneWidget);
     await tester.tap(find.text('Keluar'));
     await _pumpProcessing(tester);
     expect(find.text('Email'), findsOneWidget);
+  });
+
+  testWidgets('Petugas memproses tugas dan pengadu menerima status', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 740);
+    addTearDown(tester.view.reset);
+    final controller = HelpdeskController(email: 'demo@example.com');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RequestDetailPage(
+          controller: controller,
+          ticket: controller.findTicket(103)!,
+          isAssignedTask: true,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Terima tugas'));
+    await tester.pumpAndSettle();
+    expect(controller.findTicket(103)!.status, TicketStatus.active);
+    await tester.tap(find.text('Tunda'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Menunggu kabel baru');
+    await tester.tap(find.widgetWithText(FilledButton, 'Tunda pekerjaan'));
+    await tester.pumpAndSettle();
+    expect(controller.findTicket(103)!.status, TicketStatus.onHold);
+    await tester.tap(find.text('Lanjutkan pekerjaan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesaikan'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Kabel sudah diganti');
+    await tester.tap(find.text('Kirim hasil pekerjaan'));
+    await tester.pumpAndSettle();
+    expect(controller.findTicket(103)!.status, TicketStatus.waitingConfirm);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Halaman tambahan tampil tanpa overflow di layar kecil', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final controller = HelpdeskController(email: 'demo@example.com');
+    addTearDown(controller.dispose);
+
+    final pages = <Widget>[
+      ServiceCatalogPage(controller: controller),
+      for (final unit in serviceUnits)
+        for (final service in unit.services)
+          if (!service.isLoan) ServiceFormPage(unit: unit, service: service),
+      LoanCatalogPage(controller: controller),
+      LoanItemPage(controller: controller, item: loanItems.first),
+      LoanFormPage(controller: controller, item: loanItems.first),
+      MyLoansPage(controller: controller),
+      LoanDetailPage(controller: controller, id: 2, asApprover: true),
+      LoanDetailPage(controller: controller, id: 1),
+      ApprovalPage(controller: controller),
+      DashboardPage(controller: controller),
+      const FaqPage(),
+      const NotificationSettingsPage(),
+      const AboutHelpdeskPage(),
+      const StatePreviewPage(),
+      const ForgotPasswordPage(),
+      RequestDetailPage(
+        controller: controller,
+        ticket: controller.findTicket(3)!,
+        isAssignedTask: false,
+        asSupervisor: true,
+      ),
+    ];
+    for (final (index, page) in pages.indexed) {
+      await tester.pumpWidget(MaterialApp(key: ValueKey(index), home: page));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: '$index ${page.runtimeType}',
+      );
+    }
   });
 }

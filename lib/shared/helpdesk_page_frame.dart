@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../home/notifications_page.dart';
+import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
 import 'branding.dart';
 import 'helpdesk_controller.dart';
@@ -34,6 +35,21 @@ class HelpdeskPageFrame extends StatelessWidget {
           notifications: controller.notifications,
           // Aksi lokal: langsung diterapkan tanpa overlay loading.
           onRead: (id) async => controller.markNotificationsRead(id),
+          onOpen: (ticketId) {
+            final ticket = controller.findTicket(ticketId);
+            if (ticket == null) return;
+            Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => RequestDetailPage(
+                  controller: controller,
+                  ticket: ticket,
+                  isAssignedTask: controller.assignedTickets.any(
+                    (task) => task.id == ticketId,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -142,12 +158,16 @@ class HelpdeskPageFrame extends StatelessWidget {
                           final unread = items
                               .where((item) => !item.read)
                               .length;
-                          return IconButton(
+                          return IconButton.filled(
                             tooltip: 'Notifikasi',
                             onPressed: () => _openNotifications(context),
-                            color: blue,
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: blue,
+                              fixedSize: const Size.square(42),
+                            ),
                             icon: SizedBox.square(
-                              dimension: 32,
+                              dimension: 24,
                               child: Stack(
                                 clipBehavior: Clip.none,
                                 children: [
@@ -162,14 +182,18 @@ class HelpdeskPageFrame extends StatelessWidget {
                                       key: const ValueKey(
                                         'notification-unread-indicator',
                                       ),
-                                      top: -1,
-                                      right: -3,
+                                      top: 0,
+                                      right: 0,
                                       child: Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xffe5484d),
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xffe5484d),
                                           shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 1.5,
+                                          ),
                                         ),
                                       ),
                                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
+import '../more/more_pages.dart';
 import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
 
@@ -155,6 +156,15 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
         const SizedBox(height: 22),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
+            ),
+            child: const Text('Lupa kata sandi?'),
+          ),
+        ),
         FilledButton(
           onPressed: _submit,
           style: FilledButton.styleFrom(

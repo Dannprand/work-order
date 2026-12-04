@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
+import '../loan/loan_pages.dart';
+import '../more/more_pages.dart';
 import '../shared/processing_loading.dart';
+import '../shared/ui.dart' show Panel, PanelRow, SectionTitle, pushPage;
 import '../request/request_model.dart';
 import 'profile_attribute.dart';
 
@@ -79,7 +82,7 @@ class ProfilePage extends StatelessWidget {
                   color: _border,
                 ),
               ListTile(
-                onTap: () => _edit(context, field),
+                onTap: field.isLocked ? null : () => _edit(context, field),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 13,
                   vertical: 3,
@@ -97,8 +100,10 @@ class ProfilePage extends StatelessWidget {
                   null || '' => 'Belum diisi',
                   final value => value,
                 }, style: const TextStyle(color: _muted, fontSize: 11)),
-                trailing: const Icon(
-                  Icons.chevron_right_rounded,
+                trailing: Icon(
+                  field.isLocked
+                      ? Icons.lock_outline_rounded
+                      : Icons.chevron_right_rounded,
                   size: 19,
                   color: _muted,
                 ),
@@ -133,6 +138,55 @@ class ProfilePage extends StatelessWidget {
             ProfileAttribute.unit,
             ProfileAttribute.role,
           ]),
+          const SectionTitle('Peminjaman'),
+          Panel(
+            children: [
+              PanelRow(
+                icon: Icons.inventory_2_outlined,
+                title: 'Peminjaman saya',
+                onTap: () =>
+                    pushPage(context, MyLoansPage(controller: controller)),
+              ),
+            ],
+          ),
+          const SectionTitle('Kepala unit'),
+          Panel(
+            children: [
+              PanelRow(
+                icon: Icons.how_to_reg_outlined,
+                title: 'Persetujuan peminjaman',
+                onTap: () =>
+                    pushPage(context, ApprovalPage(controller: controller)),
+              ),
+              PanelRow(
+                icon: Icons.dashboard_outlined,
+                title: 'Dashboard unit',
+                onTap: () =>
+                    pushPage(context, DashboardPage(controller: controller)),
+              ),
+            ],
+          ),
+          const SectionTitle('Bantuan'),
+          Panel(
+            children: [
+              PanelRow(
+                icon: Icons.menu_book_outlined,
+                title: 'Panduan',
+                onTap: () => pushPage(context, const FaqPage()),
+              ),
+              PanelRow(
+                icon: Icons.notifications_none_rounded,
+                title: 'Pengaturan notifikasi',
+                onTap: () =>
+                    pushPage(context, const NotificationSettingsPage()),
+              ),
+              PanelRow(
+                icon: Icons.info_outline_rounded,
+                title: 'Tentang aplikasi',
+                onTap: () => pushPage(context, const AboutHelpdeskPage()),
+              ),
+            ],
+          ),
           const SizedBox(height: 20),
           OutlinedButton.icon(
             onPressed: () => ProcessingActions.run(context, onSignOut),

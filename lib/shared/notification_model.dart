@@ -3,4 +3,5 @@ typedef HelpdeskNotification = ({
   String title,
   String description,
   bool read,
+  int ticketId,
 });

@@ -17,6 +17,8 @@ enum ProfileAttribute {
   final IconData icon;
   final TextInputType keyboard;
 
+  bool get isLocked => this == unit || this == role;
+
   String? validate(String? input) {
     final value = input?.trim() ?? '';
     return switch (this) {
