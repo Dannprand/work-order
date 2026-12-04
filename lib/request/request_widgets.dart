@@ -1,9 +1,47 @@
 import 'package:flutter/material.dart';
 
+import '../shared/branding.dart';
 import '../shared/helpdesk_page_frame.dart';
 import 'request_model.dart';
 
 const ticketLine = Color(0xffdeebf8);
+
+/// Warna pembeda perspektif: tugas untuk saya vs tiket saya.
+Color perspectiveColor(bool isAssignedTask) =>
+    isAssignedTask ? navy : const Color(0xff2f70b6);
+
+class PersonAvatar extends StatelessWidget {
+  const PersonAvatar({super.key, required this.name, required this.color});
+
+  final String name;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part.characters.first.toUpperCase())
+        .join();
+    return ExcludeSemantics(
+      child: CircleAvatar(
+        radius: 19,
+        backgroundColor: color.withValues(alpha: 0.12),
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 const ticketSurface = BoxDecoration(
   color: Colors.white,
   borderRadius: BorderRadius.all(Radius.circular(18)),

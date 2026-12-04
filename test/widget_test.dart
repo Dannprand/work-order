@@ -297,7 +297,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Buka chat tiket'));
     await tester.pumpAndSettle();
-    expect(find.text('Chat'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-contact-card')), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('chat-contact-card')),

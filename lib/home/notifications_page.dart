@@ -114,28 +114,23 @@ class NotificationsPage extends StatelessWidget {
                             )
                           else
                             SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(
-                                18,
-                                8,
-                                18,
-                                12,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
                               sliver: SliverList(
-                                delegate: SliverChildBuilderDelegate(
-                                  (context, index) {
-                                    final item = items[index];
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: _NotificationTile(
-                                        item: item,
-                                        onTap: item.read
-                                            ? null
-                                            : () => onRead(item.id),
-                                      ),
-                                    );
-                                  },
-                                  childCount: items.length,
-                                ),
+                                delegate: SliverChildBuilderDelegate((
+                                  context,
+                                  index,
+                                ) {
+                                  final item = items[index];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: _NotificationTile(
+                                      item: item,
+                                      onTap: item.read
+                                          ? null
+                                          : () => onRead(item.id),
+                                    ),
+                                  );
+                                }, childCount: items.length),
                               ),
                             ),
                         ],

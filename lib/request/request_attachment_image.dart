@@ -52,6 +52,17 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
         width: widget.width,
         height: widget.height,
         fit: widget.fit,
+        gaplessPlayback: true,
+        // Fade saat decode selesai supaya gambar tidak muncul mendadak.
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+            wasSynchronouslyLoaded
+            ? child
+            : AnimatedOpacity(
+                opacity: frame == null ? 0 : 1,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: child,
+              ),
         errorBuilder: (context, error, stackTrace) => _placeholder(
           const Icon(Icons.broken_image_outlined, color: Color(0xff718096)),
         ),
@@ -101,6 +112,11 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
     duration: const Duration(milliseconds: 180),
     switchInCurve: Curves.easeOutCubic,
     switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (current, previous) => Stack(
+      alignment: Alignment.center,
+      fit: StackFit.passthrough,
+      children: [...previous, ?current],
+    ),
     child: child,
   );
 
@@ -157,7 +173,8 @@ class _AttachmentImageSkeletonState extends State<_AttachmentImageSkeleton>
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
     builder: (context, child) {
-      final offset = _controller.value * 2;
+      // Sorotan masuk dari kiri dan keluar di kanan: loop tanpa lompatan.
+      final offset = _controller.value * 4 - 2;
       return Container(
         width: widget.width,
         height: widget.height,

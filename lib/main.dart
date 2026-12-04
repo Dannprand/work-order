@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'profile/profile_page.dart';
 import 'shared/animated_splash_screen.dart';
 import 'shared/branding.dart';
 import 'shared/helpdesk_controller.dart';
+import 'shared/page_transitions.dart';
 import 'shared/processing_loading.dart';
 import 'request/request_model.dart';
 import 'request/request_page.dart';
@@ -48,6 +50,15 @@ class MyApp extends StatelessWidget {
         labelSmall: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
       ).apply(fontFamily: 'Plus Jakarta Sans'),
       scaffoldBackgroundColor: mist,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: HelpdeskPageTransitionsBuilder(),
+          TargetPlatform.windows: HelpdeskPageTransitionsBuilder(),
+          TargetPlatform.linux: HelpdeskPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
@@ -80,6 +91,8 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
     try {
       await Future<void>.delayed(const Duration(milliseconds: 500));
       await operation();
+      // Biarkan halaman baru selesai dibangun sebelum overlay memudar.
+      await WidgetsBinding.instance.endOfFrame;
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -121,12 +134,12 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
         PageRouteBuilder<void>(
           pageBuilder: (context, animation, secondaryAnimation) =>
               _pageFor(tab, filter: _ticketFilter),
-          transitionDuration: const Duration(milliseconds: 300),
-          reverseTransitionDuration: const Duration(milliseconds: 220),
+          transitionDuration: const Duration(milliseconds: 200),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             final smoothAnimation = CurvedAnimation(
               parent: animation,
-              curve: Curves.easeInOutCubic,
+              curve: Curves.easeOut,
             );
             return FadeTransition(opacity: smoothAnimation, child: child);
           },

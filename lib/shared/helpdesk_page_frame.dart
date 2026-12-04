@@ -4,7 +4,6 @@ import '../home/notifications_page.dart';
 import '../request/request_model.dart';
 import 'branding.dart';
 import 'helpdesk_controller.dart';
-import 'processing_loading.dart';
 
 const pageInset = 22.0;
 const ink = Color(0xff152c4a);
@@ -33,9 +32,8 @@ class HelpdeskPageFrame extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => NotificationsPage(
           notifications: controller.notifications,
-          onRead: (id) => ProcessingActions.run(context, () {
-            controller.markNotificationsRead(id);
-          }),
+          // Aksi lokal: langsung diterapkan tanpa overlay loading.
+          onRead: (id) async => controller.markNotificationsRead(id),
         ),
       ),
     );

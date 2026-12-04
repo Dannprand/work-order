@@ -44,11 +44,6 @@ class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
     vsync: this,
     duration: const Duration(milliseconds: 1100),
   );
-  late final Animation<double> _turns = CurvedAnimation(
-    parent: _rotationController,
-    curve: Curves.easeInCubic,
-  );
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -83,10 +78,13 @@ class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
               children: [
                 RotationTransition(
                   key: const ValueKey('loading-spinner'),
-                  turns: _turns,
-                  child: const CustomPaint(
-                    size: Size.square(92),
-                    painter: _LoadingSpinnerPainter(),
+                  // Linear agar sambungan antar putaran tidak tersentak.
+                  turns: _rotationController,
+                  child: const RepaintBoundary(
+                    child: CustomPaint(
+                      size: Size.square(92),
+                      painter: _LoadingSpinnerPainter(),
+                    ),
                   ),
                 ),
                 Image.asset(

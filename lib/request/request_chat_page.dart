@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../shared/branding.dart';
 import '../shared/helpdesk_page_frame.dart';
-import '../shared/processing_loading.dart';
 import 'request_model.dart';
-import 'request_page_shell.dart';
+import 'request_widgets.dart';
 
 class RequestChatPage extends StatefulWidget {
   const RequestChatPage({
@@ -26,8 +26,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
   late final String _otherUser;
   late final List<_MockChatMessage> _messages;
 
-  Color get _ticketColor =>
-      widget.isAssignedTask ? const Color(0xff103469) : const Color(0xff2f70b6);
+  Color get _ticketColor => perspectiveColor(widget.isAssignedTask);
 
   @override
   void initState() {
@@ -65,200 +64,215 @@ class _RequestChatPageState extends State<RequestChatPage> {
     super.dispose();
   }
 
-  Future<void> _sendMessage() async {
+  void _sendMessage() {
     final message = _messageController.text.trim();
     if (message.isEmpty) return;
 
     final now = DateTime.now();
-    await ProcessingActions.run(context, () {
-      setState(() {
-        _messages.add(
-          _MockChatMessage(
-            sender: _currentUser,
-            message: message,
-            time:
-                '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
-            isMine: true,
-          ),
-        );
-        _messageController.clear();
-      });
+    setState(() {
+      _messages.add(
+        _MockChatMessage(
+          sender: _currentUser,
+          message: message,
+          time:
+              '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+          isMine: true,
+          isNew: true,
+        ),
+      );
+      _messageController.clear();
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+    // Daftar terbalik: offset 0 adalah pesan paling baru.
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
-  @override
-  Widget build(BuildContext context) => RequestPageShell(
-    title: 'Chat',
-    body: Column(
+  Widget _header(BuildContext context) => Container(
+    key: const ValueKey('chat-contact-card'),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(bottom: BorderSide(color: ticketLine)),
+    ),
+    padding: const EdgeInsets.fromLTRB(8, 8, 16, 10),
+    child: Column(
       children: [
-        Container(
-          key: const ValueKey('chat-contact-card'),
-          margin: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 10),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xffdeebf8)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0d315f91),
-                blurRadius: 16,
-                offset: Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Kembali',
+              onPressed: () => Navigator.maybePop(context),
+              color: blue,
+              icon: const Icon(Icons.chevron_left_rounded, size: 26),
+            ),
+            PersonAvatar(name: _otherUser, color: _ticketColor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _otherUser,
-                          style: const TextStyle(
-                            color: ink,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.isAssignedTask
-                              ? 'Pengirim tiket'
-                              : 'Petugas penanganan',
-                          style: const TextStyle(
-                            color: muted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    _otherUser,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: _ticketColor,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      child: Text(
-                        'WO-${widget.ticket.id.toString().padLeft(4, '0')}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
+                  Text(
+                    widget.isAssignedTask
+                        ? 'Pengirim tiket'
+                        : 'Petugas penanganan',
+                    style: const TextStyle(color: muted, fontSize: 11),
                   ),
                 ],
               ),
-              const SizedBox(height: 13),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xfff3f7fc),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  widget.ticket.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 12,
-                    height: 1.4,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-        Expanded(
-          child: ListView(
-            controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(pageInset, 14, pageInset, 16),
-            children: [
-              const _ChatDateDivider(label: 'Hari ini'),
-              const SizedBox(height: 20),
-              for (final message in _messages)
-                _ChatMessageBubble(
-                  message: message,
-                  outgoingColor: _ticketColor,
-                ),
-            ],
-          ),
-        ),
+        const SizedBox(height: 8),
         Container(
-          margin: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 12),
-          padding: const EdgeInsets.fromLTRB(17, 4, 5, 4),
+          margin: const EdgeInsets.only(left: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(40),
-            border: Border.all(color: const Color(0xffdce7f3)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x10315f91),
-                blurRadius: 14,
-                offset: Offset(0, 4),
-              ),
-            ],
+            color: widget.ticket.status.tint,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _messageController,
-                  minLines: 1,
-                  maxLines: 3,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _sendMessage(),
-                  decoration: const InputDecoration(
-                    hintText: 'Tulis pesan...',
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
-                  ),
+              Icon(
+                widget.ticket.status.icon,
+                size: 16,
+                color: widget.ticket.status.color,
+                semanticLabel: widget.ticket.status.label,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'WO-${widget.ticket.id.toString().padLeft(4, '0')}',
+                style: TextStyle(
+                  color: widget.ticket.status.color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              IconButton.filled(
-                tooltip: 'Kirim pesan',
-                onPressed: _sendMessage,
-                style: IconButton.styleFrom(
-                  backgroundColor: _ticketColor,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(44, 44),
-                  fixedSize: const Size(44, 44),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  widget.ticket.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: ink, fontSize: 11),
                 ),
-                icon: const Icon(Icons.send_rounded, size: 19),
               ),
             ],
           ),
         ),
       ],
+    ),
+  );
+
+  OutlineInputBorder _composerBorder(BorderSide side) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(22),
+    borderSide: side,
+  );
+
+  Widget _composer() => Container(
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(top: BorderSide(color: ticketLine)),
+    ),
+    padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _messageController,
+            minLines: 1,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.send,
+            // onEditingComplete menjaga keyboard tetap terbuka.
+            onEditingComplete: _sendMessage,
+            style: const TextStyle(color: ink, fontSize: 13, height: 1.4),
+            decoration: InputDecoration(
+              hintText: 'Tulis pesan',
+              isDense: true,
+              fillColor: mist,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 13,
+              ),
+              border: _composerBorder(BorderSide.none),
+              enabledBorder: _composerBorder(BorderSide.none),
+              focusedBorder: _composerBorder(BorderSide(color: _ticketColor)),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filled(
+          tooltip: 'Kirim pesan',
+          onPressed: _sendMessage,
+          style: IconButton.styleFrom(
+            backgroundColor: _ticketColor,
+            foregroundColor: Colors.white,
+            fixedSize: const Size(46, 46),
+          ),
+          icon: const Icon(Icons.send_rounded, size: 19),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            children: [
+              _header(context),
+              Expanded(
+                child: ColoredBox(
+                  color: mist,
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    reverse: true,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    itemCount: _messages.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == _messages.length) {
+                        return const _ChatDateDivider(label: 'Hari ini');
+                      }
+                      final position = _messages.length - 1 - index;
+                      final message = _messages[position];
+                      return _ChatMessageBubble(
+                        key: ObjectKey(message),
+                        message: message,
+                        outgoingColor: _ticketColor,
+                        startsGroup:
+                            position == 0 ||
+                            _messages[position - 1].isMine != message.isMine,
+                      );
+                    },
+                  ),
+                ),
+              ),
+              _composer(),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -269,22 +283,18 @@ class _ChatDateDivider extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      const Expanded(child: Divider(color: Color(0xffdce7f3))),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: muted,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-          ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Center(
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: muted,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
         ),
       ),
-      const Expanded(child: Divider(color: Color(0xffdce7f3))),
-    ],
+    ),
   );
 }
 
@@ -294,82 +304,97 @@ class _MockChatMessage {
     required this.message,
     required this.time,
     this.isMine = false,
+    this.isNew = false,
   });
 
   final String sender;
   final String message;
   final String time;
   final bool isMine;
+  final bool isNew;
 }
 
 class _ChatMessageBubble extends StatelessWidget {
   const _ChatMessageBubble({
+    super.key,
     required this.message,
     required this.outgoingColor,
+    required this.startsGroup,
   });
 
   final _MockChatMessage message;
   final Color outgoingColor;
+  final bool startsGroup;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: message.isMine ? Alignment.centerRight : Alignment.centerLeft,
-    child: Container(
-      constraints: const BoxConstraints(maxWidth: 280),
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: message.isMine
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              message.isMine ? 'Anda' : message.sender,
-              style: const TextStyle(
-                color: muted,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Container(
+  Widget build(BuildContext context) {
+    final mine = message.isMine;
+    final bubble = Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.only(top: startsGroup ? 8 : 0, bottom: 4),
+        child: Semantics(
+          label: mine ? 'Anda' : message.sender,
+          child: Container(
             key: ValueKey(
-              message.isMine ? 'outgoing-chat-bubble' : 'incoming-chat-bubble',
+              mine ? 'outgoing-chat-bubble' : 'incoming-chat-bubble',
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            constraints: const BoxConstraints(maxWidth: 290),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 7),
             decoration: BoxDecoration(
-              color: message.isMine ? outgoingColor : Colors.white,
+              color: mine ? outgoingColor : Colors.white,
               borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(15),
-                topRight: const Radius.circular(15),
-                bottomLeft: Radius.circular(message.isMine ? 15 : 4),
-                bottomRight: Radius.circular(message.isMine ? 4 : 15),
+                topLeft: Radius.circular(!mine && startsGroup ? 4 : 18),
+                topRight: Radius.circular(mine && startsGroup ? 4 : 18),
+                bottomLeft: const Radius.circular(18),
+                bottomRight: const Radius.circular(18),
               ),
-              border: message.isMine
-                  ? null
-                  : Border.all(color: const Color(0xffdeebf8)),
             ),
-            child: Text(
-              message.message,
-              style: TextStyle(
-                color: message.isMine ? Colors.white : ink,
-                fontSize: 12,
-                height: 1.4,
+            child: IntrinsicWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    message.message,
+                    style: TextStyle(
+                      color: mine ? Colors.white : ink,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    message.time,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: mine ? const Color(0xffdceeff) : muted,
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 3),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              message.time,
-              style: const TextStyle(color: muted, fontSize: 9),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+
+    // Hanya pesan yang baru dikirim yang dianimasikan.
+    if (!message.isNew || MediaQuery.disableAnimationsOf(context)) {
+      return bubble;
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - value)),
+          child: child,
+        ),
+      ),
+      child: bubble,
+    );
+  }
 }
