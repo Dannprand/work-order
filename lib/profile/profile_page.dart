@@ -273,20 +273,7 @@ class _Identity extends StatelessWidget {
             const SizedBox(width: 12),
             _fact('Jabatan', role),
           ],
-        ),
-        const SizedBox(height: 10),
-        const Row(
-          children: [
-            Icon(Icons.lock_outline_rounded, size: 14, color: Color(0xffc7daf2)),
-            SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'Unit kerja dan jabatan diatur oleh admin.',
-                style: TextStyle(color: Color(0xffc7daf2), fontSize: 11),
-              ),
-            ),
-          ],
-        ),
+        )
       ],
     ),
   );
