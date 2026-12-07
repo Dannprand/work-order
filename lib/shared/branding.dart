@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-const navy = Color(0xff103469);
-const blue = Color(0xff135dca);
-const mist = Color(0xffeff5fb);
+export 'design_system.dart';
 
 const helpdeskBackground = BoxDecoration(
   gradient: LinearGradient(
@@ -59,19 +57,16 @@ class AppLogo extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    padding: const EdgeInsets.all(5),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xffe0e7f1)),
-    ),
+  // Logo PNG sudah transparan, jadi ditampilkan langsung di atas latar
+  // halaman tanpa kotak/border tambahan.
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
     child: Hero(
       tag: 'helpdesk-logo',
       child: Image.asset(
-        'assets/images/helpdesk-icon.png',
+        'assets/images/helpdesk_logo_icon.png',
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
         excludeFromSemantics: true,
       ),
     ),

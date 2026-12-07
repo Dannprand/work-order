@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../request/request_page_shell.dart';
-import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
 
 class FaqPage extends StatelessWidget {
@@ -28,26 +27,31 @@ class FaqPage extends StatelessWidget {
     body: ListView(
       padding: pagePadding,
       children: [
+        const Text(
+          'Langkah cepat sebelum membuat tiket. Bila masalah berlanjut, '
+          'buat tiket ke unit terkait.',
+          style: AppText.meta,
+        ),
+        const SizedBox(height: 12),
         Panel(
           children: [
             for (final (question, answer) in _guides)
               ExpansionTile(
                 shape: const Border(),
+                collapsedShape: const Border(),
+                minTileHeight: 56,
+                tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                leading: const LeadingIcon(Icons.help_outline_rounded, size: 36),
+                iconColor: accentBlue,
+                collapsedIconColor: muted,
                 title: Text(
                   question,
-                  style: const TextStyle(color: ink, fontSize: 13),
+                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
                 ),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                childrenPadding: const EdgeInsets.fromLTRB(64, 0, 16, 16),
                 expandedAlignment: Alignment.centerLeft,
                 children: [
-                  Text(
-                    answer,
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 12,
-                      height: 1.6,
-                    ),
-                  ),
+                  Text(answer, style: AppText.bodySmall.copyWith(height: 1.65)),
                 ],
               ),
           ],
@@ -72,6 +76,12 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     'Pengingat pengembalian barang': true,
   };
 
+  static const _descriptions = {
+    'Perubahan status tiket': 'Saat tiket atau tugas diterima, diproses, atau selesai',
+    'Pesan chat baru': 'Saat ada balasan di chat tiket',
+    'Pengingat pengembalian barang': 'Sehari sebelum batas waktu peminjaman',
+  };
+
   @override
   Widget build(BuildContext context) => RequestPageShell(
     title: 'Pengaturan notifikasi',
@@ -82,9 +92,16 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
           children: [
             for (final label in _values.keys)
               SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                activeThumbColor: Colors.white,
+                activeTrackColor: accentBlue,
                 title: Text(
                   label,
-                  style: const TextStyle(color: ink, fontSize: 13),
+                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(_descriptions[label]!, style: AppText.meta),
                 ),
                 value: _values[label]!,
                 onChanged: (value) => setState(() => _values[label] = value),
@@ -105,16 +122,19 @@ class AboutHelpdeskPage extends StatelessWidget {
     body: ListView(
       padding: pagePadding,
       children: [
-        const Panel(
+        const InfoCard(
           children: [
-            PanelRow(
-              title: 'Ciputra Hospital Helpdesk',
-              subtitle: 'Pusat bantuan untuk unit IT dan Building & Facility.',
+            Text('Ciputra Hospital Helpdesk', style: AppText.cardTitle),
+            SizedBox(height: 4),
+            Text(
+              'Pusat bantuan untuk unit IT dan Building & Facility.',
+              style: AppText.meta,
             ),
-            PanelRow(title: 'Versi', subtitle: '1.0.0'),
+            cardDivider,
+            InfoRow('Versi', '1.0.0'),
           ],
         ),
-        const SizedBox(height: 14),
+        const SectionTitle('Pengembang'),
         Panel(
           children: [
             PanelRow(
@@ -147,6 +167,7 @@ class _StatePreviewPageState extends State<StatePreviewPage> {
       padding: pagePadding,
       children: [
         SegmentedButton<int>(
+          showSelectedIcon: false,
           segments: const [
             ButtonSegment(value: 0, label: Text('Memuat')),
             ButtonSegment(value: 1, label: Text('Offline')),
@@ -215,7 +236,7 @@ class _ListSkeletonState extends State<ListSkeleton>
     height: 10,
     margin: const EdgeInsets.symmetric(vertical: 5),
     decoration: BoxDecoration(
-      color: line,
+      color: ticketLine,
       borderRadius: BorderRadius.circular(5),
     ),
   );

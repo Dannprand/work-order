@@ -31,6 +31,15 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Ciputra Hospital Helpdesk',
+    builder: (context, child) {
+      final mediaQuery = MediaQuery.of(context);
+      return MediaQuery(
+        data: mediaQuery.copyWith(
+          textScaler: _SlightlySmallerTextScaler(mediaQuery.textScaler),
+        ),
+        child: child!,
+      );
+    },
     theme: ThemeData(
       fontFamily: 'Plus Jakarta Sans',
       colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue),
@@ -64,9 +73,81 @@ class MyApp extends StatelessWidget {
         fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
       ),
+      // Komponen di bawah hanya dipakai halaman setelah masuk; login dan
+      // splash tidak terpengaruh.
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          side: const WidgetStatePropertyAll(BorderSide(color: ticketLine)),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? softBlue
+                : fieldFill,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) =>
+                states.contains(WidgetState.selected) ? accentBlue : muted,
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.field),
+            ),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.overview),
+        ),
+        titleTextStyle: AppText.intro,
+        contentTextStyle: AppText.body,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: ink,
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 44),
+          textStyle: AppText.action,
+        ),
+      ),
     ),
     home: const AnimatedSplashScreen(nextPage: HelpdeskSession()),
   );
+}
+
+class _SlightlySmallerTextScaler extends TextScaler {
+  const _SlightlySmallerTextScaler(this.parent);
+
+  final TextScaler parent;
+  static const _scale = 0.95;
+
+  @override
+  double scale(double fontSize) => parent.scale(fontSize) * _scale;
+
+  @override
+  double get textScaleFactor => scale(1);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SlightlySmallerTextScaler && other.parent == parent;
+
+  @override
+  int get hashCode => Object.hash(parent, _scale);
 }
 
 class HelpdeskSession extends StatefulWidget {

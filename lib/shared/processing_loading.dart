@@ -88,7 +88,7 @@ class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
                   ),
                 ),
                 Image.asset(
-                  'assets/images/helpdesk-icon.png',
+                  'assets/images/helpdesk_logo_icon.png',
                   key: const ValueKey('loading-logo'),
                   width: 54,
                   height: 54,

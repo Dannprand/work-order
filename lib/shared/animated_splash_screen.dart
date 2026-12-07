@@ -142,7 +142,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                               child: Hero(
                                 tag: 'helpdesk-logo',
                                 child: Image.asset(
-                                  'assets/images/helpdesk-icon.png',
+                                  'assets/images/helpdesk_logo_icon.png',
                                   key: const ValueKey('splash-logo'),
                                   width: graphicSize * 0.52,
                                   height: graphicSize * 0.52,

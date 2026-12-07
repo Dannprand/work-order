@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../services/service_pages.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
-import '../services/service_pages.dart';
-import '../shared/ui.dart' show EmptyState;
+import '../shared/ui.dart';
 import 'request_detail_page.dart';
 import 'request_model.dart';
 import 'request_summary.dart';
@@ -59,7 +59,8 @@ class _RequestListPageState extends State<_RequestListPage> {
   String? _categoryFilter;
 
   bool get _isAssigned => widget.mode == RequestPageMode.assigned;
-  Color get _pageAccent => _isAssigned ? navy : const Color(0xff2f70b6);
+  Color get _pageAccent => perspectiveColor(_isAssigned);
+  bool get _hasFilter => _filter != null || _categoryFilter != null;
 
   List<HelpdeskTicket> get _tickets => _isAssigned
       ? widget.controller.assignedTickets
@@ -95,162 +96,95 @@ class _RequestListPageState extends State<_RequestListPage> {
 
   Future<void> _openFilters() async {
     final categories = _tickets.map(ticketCategory).toSet().toList()..sort();
+    final statuses = TicketStatus.values
+        .where((status) => _tickets.any((ticket) => ticket.status == status))
+        .toList();
     var selectedStatus = _filter;
     var selectedCategory = _categoryFilter;
+
+    Widget group<T>(
+      String title,
+      List<T> options,
+      T? selected,
+      String Function(T) label,
+      void Function(T?) onSelect,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: AppText.section),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _FilterChoiceChip(
+              label: 'Semua',
+              selected: selected == null,
+              accentColor: _pageAccent,
+              onSelected: () => onSelect(null),
+            ),
+            for (final option in options)
+              _FilterChoiceChip(
+                label: label(option),
+                selected: selected == option,
+                accentColor: _pageAccent,
+                onSelected: () => onSelect(option),
+              ),
+          ],
+        ),
+      ],
+    );
+
     final selection =
-        await showModalBottomSheet<({TicketStatus? status, String? category})>(
-          context: context,
-          backgroundColor: Colors.transparent,
-          isScrollControlled: true,
-          builder: (sheetContext) => StatefulBuilder(
-            builder: (context, setSheetState) => ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.75,
-              ),
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        await showSheet<({TicketStatus? status, String? category})>(
+          context,
+          StatefulBuilder(
+            builder: (sheetContext, setSheetState) => SheetFrame(
+              title: _isAssigned ? 'Filter tugas' : 'Filter tiket',
+              subtitle: 'Saring daftar berdasarkan status dan kategori.',
+              children: [
+                group<TicketStatus>(
+                  'Status',
+                  statuses,
+                  selectedStatus,
+                  (status) => status.label,
+                  (value) => setSheetState(() => selectedStatus = value),
                 ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _isAssigned ? 'Filter tugas' : 'Filter tiket',
-                                style: const TextStyle(
-                                  color: ink,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Tutup filter',
-                              onPressed: () => Navigator.pop(sheetContext),
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-                          ),
-                          child: SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Status',
-                                  style: TextStyle(
-                                    color: ink,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: 6,
-                                  children: [
-                                    _FilterChoiceChip(
-                                      label: 'Semua',
-                                      selected: selectedStatus == null,
-                                      accentColor: _pageAccent,
-                                      onSelected: () => setSheetState(
-                                        () => selectedStatus = null,
-                                      ),
-                                    ),
-                                    for (final status
-                                        in TicketStatus.values.where(
-                                          (status) => _tickets.any(
-                                            (ticket) => ticket.status == status,
-                                          ),
-                                        ))
-                                      _FilterChoiceChip(
-                                        label: status.label,
-                                        selected: selectedStatus == status,
-                                        accentColor: _pageAccent,
-                                        onSelected: () => setSheetState(
-                                          () => selectedStatus = status,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                const Text(
-                                  'Kategori komplain',
-                                  style: TextStyle(
-                                    color: ink,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: 6,
-                                  children: [
-                                    _FilterChoiceChip(
-                                      label: 'Semua',
-                                      selected: selectedCategory == null,
-                                      accentColor: _pageAccent,
-                                      onSelected: () => setSheetState(
-                                        () => selectedCategory = null,
-                                      ),
-                                    ),
-                                    for (final category in categories)
-                                      _FilterChoiceChip(
-                                        label: category,
-                                        selected: selectedCategory == category,
-                                        accentColor: _pageAccent,
-                                        onSelected: () => setSheetState(
-                                          () => selectedCategory = category,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextButton(
-                                onPressed: () => setSheetState(() {
-                                  selectedStatus = null;
-                                  selectedCategory = null;
-                                }),
-                                child: const Text('Atur ulang'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: FilledButton(
-                                onPressed: () => Navigator.pop(sheetContext, (
-                                  status: selectedStatus,
-                                  category: selectedCategory,
-                                )),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _pageAccent,
-                                  foregroundColor: Colors.white,
-                                ),
-                                child: const Text('Terapkan'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                const SizedBox(height: 18),
+                group<String>(
+                  'Kategori komplain',
+                  categories,
+                  selectedCategory,
+                  (category) => category,
+                  (value) => setSheetState(() => selectedCategory = value),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setSheetState(() {
+                          selectedStatus = null;
+                          selectedCategory = null;
+                        }),
+                        style: secondaryButton(_pageAccent),
+                        child: const Text('Atur ulang'),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(sheetContext, (
+                          status: selectedStatus,
+                          category: selectedCategory,
+                        )),
+                        style: primaryButton(_pageAccent),
+                        child: const Text('Terapkan'),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+              ],
             ),
           ),
         );
@@ -261,17 +195,14 @@ class _RequestListPageState extends State<_RequestListPage> {
     });
   }
 
-  void _openTicket(HelpdeskTicket ticket) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => RequestDetailPage(
-          controller: widget.controller,
-          ticket: ticket,
-          isAssignedTask: _isAssigned,
-        ),
-      ),
-    );
-  }
+  void _openTicket(HelpdeskTicket ticket) => pushPage(
+    context,
+    RequestDetailPage(
+      controller: widget.controller,
+      ticket: ticket,
+      isAssignedTask: _isAssigned,
+    ),
+  );
 
   Widget _searchFilterBar() => Row(
     children: [
@@ -280,21 +211,13 @@ class _RequestListPageState extends State<_RequestListPage> {
           key: const ValueKey('request-search-field'),
           controller: _searchController,
           onChanged: (value) => setState(() => _searchQuery = value),
-          style: const TextStyle(fontSize: 12, color: ink),
-          decoration: InputDecoration(
-            hintText: _isAssigned
-                ? 'Cari judul, nomor WO atau peminta'
+          style: AppText.field,
+          textInputAction: TextInputAction.search,
+          decoration: searchFieldStyle(
+            _isAssigned
+                ? 'Cari judul, nomor WO atau pengirim'
                 : 'Cari judul, nomor WO atau petugas',
-            hintStyle: const TextStyle(fontSize: 11, color: muted),
-            prefixIcon: const Icon(
-              Icons.search_rounded,
-              size: 19,
-              color: muted,
-            ),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 42,
-              minHeight: 44,
-            ),
+            focusColor: _pageAccent,
             suffixIcon: _searchQuery.isEmpty
                 ? null
                 : IconButton(
@@ -303,67 +226,79 @@ class _RequestListPageState extends State<_RequestListPage> {
                       _searchController.clear();
                       setState(() => _searchQuery = '');
                     },
-                    icon: const Icon(Icons.close_rounded, size: 17),
+                    icon: const Icon(Icons.close_rounded, size: 18),
                   ),
-            filled: true,
-            fillColor: Colors.white,
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: ticketLine),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: _pageAccent),
-            ),
           ),
         ),
       ),
       const SizedBox(width: 8),
       Container(
         key: const ValueKey('request-filter-button'),
-        width: 46,
-        height: 46,
+        width: 48,
+        height: 48,
         decoration: BoxDecoration(
-          color: _filter != null || _categoryFilter != null
-              ? _pageAccent
-              : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: _filter != null || _categoryFilter != null
-                ? _pageAccent
-                : ticketLine,
-          ),
+          color: _hasFilter ? _pageAccent : Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          border: Border.all(color: _hasFilter ? _pageAccent : ticketLine),
         ),
-        child: IconButton(
-          tooltip: 'Filter status dan kategori',
-          onPressed: _openFilters,
-          icon: const Icon(Icons.filter_list_rounded, size: 20),
-          color: _filter != null || _categoryFilter != null
-              ? Colors.white
-              : _pageAccent,
+        child: Semantics(
+          value: _hasFilter ? 'Filter aktif' : null,
+          child: IconButton(
+            tooltip: 'Filter status dan kategori',
+            onPressed: _openFilters,
+            icon: const Icon(Icons.tune_rounded, size: 21),
+            color: _hasFilter ? Colors.white : _pageAccent,
+          ),
         ),
       ),
     ],
+  );
+
+  /// Keterangan filter aktif, agar daftar yang tersaring tidak membingungkan.
+  Widget _activeFilters(int shown) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            [
+              '$shown dari ${_tickets.length} ditampilkan',
+              ?_filter?.label,
+              ?_categoryFilter,
+            ].join(' · '),
+            style: AppText.meta,
+          ),
+        ),
+        TextButton(
+          onPressed: _resetFilters,
+          style: TextButton.styleFrom(
+            foregroundColor: _pageAccent,
+            minimumSize: const Size(0, 40),
+            textStyle: AppText.action,
+          ),
+          child: const Text('Hapus filter'),
+        ),
+      ],
+    ),
   );
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.controller,
     builder: (context, child) {
+      final query = _searchQuery.trim().toLowerCase();
       final visibleTickets = _tickets.where((ticket) {
         final matchesStatus = _filter == null || ticket.status == _filter;
         final matchesCategory =
             _categoryFilter == null ||
             ticketCategory(ticket) == _categoryFilter;
         final person = _isAssigned ? ticket.requestedBy : ticket.assignee;
-        final number = 'WO-${ticket.id.toString().padLeft(4, '0')}';
-        final matchesName = '$person ${ticket.title} $number'
+        final matchesName = '$person ${ticket.title} ${ticket.number}'
             .toLowerCase()
-            .contains(_searchQuery.trim().toLowerCase());
+            .contains(query);
         return matchesStatus && matchesCategory && matchesName;
       }).toList();
+      final narrowed = _hasFilter || query.isNotEmpty;
       return HelpdeskPageFrame(
         title: _isAssigned ? 'Tugas Saya' : 'Tiket Saya',
         selectedTab: _isAssigned ? 2 : 1,
@@ -373,17 +308,13 @@ class _RequestListPageState extends State<_RequestListPage> {
         body: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 8),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  _RequestBanner(isAssigned: _isAssigned),
-                  const SizedBox(height: 10),
-                  RequestSummary(
-                    total: _tickets.length,
-                    counts: _counts,
-                    label: _isAssigned ? 'Total tugas' : 'Total tiket',
-                  ),
-                ]),
+              padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 4),
+              sliver: SliverToBoxAdapter(
+                child: RequestSummary(
+                  isAssigned: _isAssigned,
+                  total: _tickets.length,
+                  counts: _counts,
+                ),
               ),
             ),
             SliverPersistentHeader(
@@ -393,43 +324,39 @@ class _RequestListPageState extends State<_RequestListPage> {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 pageInset,
-                8,
+                4,
                 pageInset,
-                _isAssigned ? 16 : 72,
+                _isAssigned ? 20 : 84,
               ),
               sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    if (visibleTickets.isEmpty) {
-                      final filtered = _tickets.isNotEmpty;
-                      return EmptyState(
-                        icon: filtered
-                            ? Icons.search_off_rounded
-                            : Icons.inbox_outlined,
-                        title: filtered
-                            ? 'Tidak ada yang cocok'
-                            : _isAssigned
-                            ? 'Belum ada tugas untuk Anda.'
-                            : 'Belum ada tiket.',
-                        message: filtered
-                            ? 'Ubah kata pencarian atau filter.'
-                            : 'Daftar akan terisi saat ada tiket.',
-                        actionLabel: filtered ? 'Hapus filter' : null,
-                        onAction: filtered ? _resetFilters : null,
-                      );
-                    }
-                    final ticket = visibleTickets[index];
-                    return RequestRow(
+                delegate: SliverChildListDelegate([
+                  if (narrowed && visibleTickets.isNotEmpty)
+                    _activeFilters(visibleTickets.length),
+                  if (visibleTickets.isEmpty)
+                    EmptyState(
+                      icon: _tickets.isNotEmpty
+                          ? Icons.search_off_rounded
+                          : Icons.inbox_outlined,
+                      title: _tickets.isNotEmpty
+                          ? 'Tidak ada yang cocok'
+                          : _isAssigned
+                          ? 'Belum ada tugas untuk Anda.'
+                          : 'Belum ada tiket.',
+                      message: _tickets.isNotEmpty
+                          ? 'Ubah kata pencarian atau filter.'
+                          : 'Daftar akan terisi saat ada tiket.',
+                      actionLabel: _tickets.isNotEmpty ? 'Hapus filter' : null,
+                      onAction: _tickets.isNotEmpty ? _resetFilters : null,
+                    ),
+                  for (final (index, ticket) in visibleTickets.indexed) ...[
+                    if (index > 0) const SizedBox(height: 8),
+                    TicketCard(
                       ticket: ticket,
-                      showDetails: true,
                       assignedView: _isAssigned,
                       onTap: () => _openTicket(ticket),
-                    );
-                  },
-                  childCount: visibleTickets.isEmpty
-                      ? 1
-                      : visibleTickets.length,
-                ),
+                    ),
+                  ],
+                ]),
               ),
             ),
           ],
@@ -458,17 +385,16 @@ class _FilterChoiceChip extends StatelessWidget {
     label: Text(label),
     selected: selected,
     onSelected: (_) => onSelected(),
-    backgroundColor: const Color(0xfff3f6fa),
+    backgroundColor: fieldFill,
     selectedColor: accentColor,
     side: BorderSide(color: selected ? accentColor : ticketLine),
     shape: const StadiumBorder(),
     labelStyle: TextStyle(
       color: selected ? Colors.white : ink,
-      fontSize: 11,
+      fontSize: 13,
       fontWeight: FontWeight.w700,
     ),
-    visualDensity: VisualDensity.compact,
-    padding: const EdgeInsets.symmetric(horizontal: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
   );
 }
 
@@ -478,10 +404,10 @@ class _SearchFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
 
   @override
-  double get minExtent => 62;
+  double get minExtent => 68;
 
   @override
-  double get maxExtent => 62;
+  double get maxExtent => 68;
 
   @override
   Widget build(
@@ -490,7 +416,7 @@ class _SearchFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) => BackgroundSlice(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: pageInset, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: pageInset, vertical: 10),
       child: child,
     ),
   );
@@ -498,58 +424,4 @@ class _SearchFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(_SearchFilterHeaderDelegate oldDelegate) =>
       child != oldDelegate.child;
-}
-
-class _RequestBanner extends StatelessWidget {
-  const _RequestBanner({required this.isAssigned});
-
-  final bool isAssigned;
-
-  @override
-  Widget build(BuildContext context) {
-    final background = isAssigned
-        ? const Color(0xff103469)
-        : const Color(0xff2f70b6);
-    final heading = isAssigned ? 'TUGAS UNTUK SAYA' : 'TIKET SAYA';
-    final description = isAssigned
-        ? 'Tiket dari departemen lain yang perlu saya kerjakan'
-        : 'Tiket yang saya ajukan ke petugas lain';
-    final icon = isAssigned
-        ? Icons.assignment_turned_in_rounded
-        : Icons.outbox_rounded;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: Colors.white, size: 21),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  heading,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                Text(
-                  description,
-                  style: const TextStyle(color: Colors.white, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

@@ -36,6 +36,14 @@ void main() {
     expect(find.byKey(const ValueKey('splash-next-page')), findsOneWidget);
   });
 
+  testWidgets('Ukuran teks aplikasi sedikit diperkecil', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    final textScaler = MediaQuery.textScalerOf(
+      tester.element(find.text('Ciputra Hospital Helpdesk')),
+    );
+    expect(textScaler.scale(20), closeTo(19, 0.001));
+  });
+
   testWidgets('Form login memvalidasi input dan membuka beranda', (
     tester,
   ) async {
@@ -98,7 +106,7 @@ void main() {
     expect(find.text('Email atau kata sandi salah.'), findsOneWidget);
     expect(find.text('Tiket terbaru'), findsNothing);
 
-    await tester.enterText(fields.last, '123456!');
+    await tester.enterText(fields.last, '1');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pump();
@@ -208,7 +216,7 @@ void main() {
     );
     final requestCardShape =
         tester.widget<Material>(requestCard).shape! as RoundedRectangleBorder;
-    expect(requestCardShape.side.color, const Color(0xffe4e7ec));
+    expect(requestCardShape.side.color, const Color(0xffdeebf8));
 
     final requestSearch = find.byKey(const ValueKey('request-search-field'));
     await tester.enterText(requestSearch, 'Budi Santoso');
@@ -292,7 +300,7 @@ void main() {
     expect(find.text('Lampu ruang tunggu'), findsOneWidget);
     expect(find.text('Petugas: Belum ditunjuk'), findsOneWidget);
     expect(
-      find.text('Departemen: Teknologi Informasi'),
+      find.text('Departemen tujuan: Teknologi Informasi'),
       findsAtLeastNWidgets(1),
     );
     expect(
@@ -339,6 +347,16 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('WO-0004'), findsOneWidget);
+    // Daftar chat terbalik menempel pada pesan terbaru; pemisah tanggal
+    // berada di atas dan dicapai dengan menggulir.
+    await tester.scrollUntilVisible(
+      find.text('Hari ini'),
+      120,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('Hari ini'), findsOneWidget);
     expect(
       find.text(
@@ -410,7 +428,7 @@ void main() {
     expect(find.text('Tugas Saya'), findsOneWidget);
     expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
     expect(find.text('02 Desember 2026, 08:05'), findsOneWidget);
-    expect(find.text('Diminta oleh Kartika Putri'), findsOneWidget);
+    expect(find.text('Pengirim: Kartika Putri'), findsOneWidget);
     final taskCard = find.byKey(const ValueKey('request-card-104'));
     expect(
       find.descendant(of: taskCard, matching: find.byType(Icon)),
@@ -418,7 +436,7 @@ void main() {
     );
     final taskCardShape =
         tester.widget<Material>(taskCard).shape! as RoundedRectangleBorder;
-    expect(taskCardShape.side.color, const Color(0xffe4e7ec));
+    expect(taskCardShape.side.color, const Color(0xffdeebf8));
     expect(find.text('Lampu ruang tunggu'), findsNothing);
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
@@ -564,8 +582,8 @@ void main() {
         greaterThan(tester.getBottomLeft(find.text('Tugas terbaru')).dy),
       );
       expect(find.text('WO-0102'), findsOneWidget);
-      expect(find.text('Pengadu: Maya Lestari'), findsOneWidget);
-      expect(find.text('Departemen: Keuangan'), findsOneWidget);
+      expect(find.text('Pengirim: Maya Lestari'), findsOneWidget);
+      expect(find.text('Departemen asal: Keuangan'), findsOneWidget);
       expect(find.text('30 November 2026, 10:40'), findsOneWidget);
       expect(
         find.descendant(

@@ -232,18 +232,7 @@ class _FormBrand extends StatelessWidget {
   Widget build(BuildContext context) => const Column(
     children: [
       Text(
-        'Ciputra Hospital',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Color(0xff45566e),
-          height: 1.2,
-        ),
-      ),
-      SizedBox(height: 2),
-      Text(
-        'Helpdesk',
+        'Login',
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 24,

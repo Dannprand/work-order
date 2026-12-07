@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../shared/helpdesk_page_frame.dart';
+import '../shared/ui.dart';
 import 'request_model.dart';
 import 'request_page_shell.dart';
 import 'request_widgets.dart';
@@ -92,78 +92,56 @@ class _RequestChatPageState extends State<RequestChatPage> {
     }
   }
 
+  /// Satu baris ringkas: lawan bicara, perannya, tiket, dan statusnya.
   Widget _contactCard() => Container(
     key: const ValueKey('chat-contact-card'),
     margin: const EdgeInsets.symmetric(horizontal: pageInset),
-    padding: const EdgeInsets.all(12),
-    decoration: ticketSurface,
-    child: Column(
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    decoration: cardSurface,
+    child: Row(
       children: [
-        Row(
-          children: [
-            PersonAvatar(name: _otherUser, color: _ticketColor),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        PersonAvatar(name: _otherUser, color: _ticketColor),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _otherUser,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text(
+                widget.isAssignedTask ? 'Pengirim tiket' : 'Petugas penanganan',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: 2),
+              Row(
                 children: [
                   Text(
-                    _otherUser,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    widget.ticket.number,
+                    style: AppText.caption.copyWith(
                       color: ink,
-                      fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  Text(
-                    widget.isAssignedTask
-                        ? 'Pengirim tiket'
-                        : 'Petugas penanganan',
-                    style: const TextStyle(color: muted, fontSize: 11),
+                  const Text(' · ', style: AppText.caption),
+                  Expanded(
+                    child: Text(
+                      widget.ticket.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption,
+                    ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: widget.ticket.status.tint,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                widget.ticket.status.icon,
-                size: 16,
-                color: widget.ticket.status.color,
-                semanticLabel: widget.ticket.status.label,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'WO-${widget.ticket.id.toString().padLeft(4, '0')}',
-                style: TextStyle(
-                  color: widget.ticket.status.color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  widget.ticket.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: ink, fontSize: 11),
-                ),
               ),
             ],
           ),
         ),
+        const SizedBox(width: 8),
+        StatusTag(widget.ticket.status),
       ],
     ),
   );
@@ -190,12 +168,13 @@ class _RequestChatPageState extends State<RequestChatPage> {
                 textInputAction: TextInputAction.send,
                 // onEditingComplete menjaga keyboard tetap terbuka.
                 onEditingComplete: _sendMessage,
-                style: const TextStyle(color: ink, fontSize: 13, height: 1.4),
+                style: AppText.field.copyWith(height: 1.4),
                 decoration: InputDecoration(
                   hintText: 'Tulis pesan',
+                  hintStyle: const TextStyle(fontSize: 13, color: muted),
                   isDense: true,
                   filled: true,
-                  fillColor: const Color(0xfff8fbff),
+                  fillColor: fieldFill,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 10,
@@ -222,7 +201,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
               style: IconButton.styleFrom(
                 backgroundColor: _ticketColor,
                 foregroundColor: Colors.white,
-                fixedSize: const Size(40, 40),
+                fixedSize: const Size(44, 44),
               ),
               icon: const Icon(Icons.send_rounded, size: 18),
             ),
@@ -336,7 +315,13 @@ class _ChatMessageBubble extends StatelessWidget {
             key: ValueKey(
               mine ? 'outgoing-chat-bubble' : 'incoming-chat-bubble',
             ),
-            constraints: const BoxConstraints(maxWidth: 290),
+            // Lebar mengikuti layar agar pesan panjang tidak terlalu sempit.
+            constraints: BoxConstraints(
+              maxWidth: (MediaQuery.sizeOf(context).width * 0.82).clamp(
+                240,
+                420,
+              ),
+            ),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 7),
             decoration: BoxDecoration(
               color: mine ? outgoingColor : Colors.white,
@@ -355,7 +340,7 @@ class _ChatMessageBubble extends StatelessWidget {
                     message.message,
                     style: TextStyle(
                       color: mine ? Colors.white : ink,
-                      fontSize: 13,
+                      fontSize: 14,
                       height: 1.45,
                     ),
                   ),
@@ -364,8 +349,8 @@ class _ChatMessageBubble extends StatelessWidget {
                     message.time,
                     textAlign: TextAlign.right,
                     style: TextStyle(
-                      color: mine ? const Color(0xffdceeff) : muted,
-                      fontSize: 9,
+                      color: mine ? Colors.white : muted,
+                      fontSize: 11,
                     ),
                   ),
                 ],

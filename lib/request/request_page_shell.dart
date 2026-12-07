@@ -1,14 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../shared/branding.dart';
-import '../shared/helpdesk_page_frame.dart';
 
-const requestDetailSurface = BoxDecoration(
-  color: Colors.white,
-  borderRadius: BorderRadius.all(Radius.circular(18)),
-  border: Border.fromBorderSide(BorderSide(color: Color(0xffdeebf8))),
-);
-
+/// Header bersama untuk halaman yang dibuka di atas tab utama.
 class RequestPageShell extends StatelessWidget {
   const RequestPageShell({super.key, required this.title, required this.body});
 
@@ -22,7 +16,7 @@ class RequestPageShell extends StatelessWidget {
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: pageMaxWidth),
             child: Column(
               children: [
                 _RequestPageHeader(title: title),
@@ -46,29 +40,33 @@ class _RequestPageHeader extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(pageInset, 20, pageInset, 14),
     child: Row(
       children: [
-        IconButton.filled(
-          tooltip: 'Kembali',
-          onPressed: () => Navigator.maybePop(context),
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: blue,
-          ),
-          icon: const Icon(Icons.chevron_left_rounded, size: 24),
-        ),
-        const SizedBox(width: 10),
+        const BackCircleButton(),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 19,
-              height: 1.16,
-              fontWeight: FontWeight.w800,
-            ),
+          child: Semantics(
+            header: true,
+            child: Text(title, style: AppText.pageTitle),
           ),
         ),
-        const SizedBox(width: 48),
       ],
     ),
+  );
+}
+
+/// Tombol kembali bulat putih, sama di semua halaman turunan.
+class BackCircleButton extends StatelessWidget {
+  const BackCircleButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+    tooltip: 'Kembali',
+    onPressed: () => Navigator.maybePop(context),
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: blue,
+      fixedSize: const Size.square(44),
+      side: const BorderSide(color: ticketLine),
+    ),
+    icon: const Icon(Icons.chevron_left_rounded, size: 24),
   );
 }

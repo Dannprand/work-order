@@ -3,13 +3,16 @@ import 'package:image_picker/image_picker.dart';
 
 import '../request/request_page_shell.dart';
 import '../shared/helpdesk_controller.dart';
-import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
 import 'loan_model.dart';
 
 Widget _loanTag(Loan loan) => loan.isLate
-    ? const Tag('Terlambat', color: danger, tint: Color(0xfffdeaea))
+    ? const Tag('Terlambat', color: danger, tint: dangerTint)
     : Tag(loan.status.label, color: loan.status.color, tint: loan.status.tint);
+
+Widget _stockTag(LoanItem item) => item.stock == 0
+    ? const Tag('Stok habis', color: danger, tint: dangerTint)
+    : Tag('Tersedia ${item.stock}', color: success, tint: successTint);
 
 /// Kartu peminjaman: dipakai di Beranda dan daftar peminjaman.
 class LoanCard extends StatelessWidget {
@@ -19,106 +22,27 @@ class LoanCard extends StatelessWidget {
   final Loan loan;
 
   @override
-  Widget build(BuildContext context) => _ItemCard(
-    icon: loan.item.icon,
-    title: '${loan.item.name} (${loan.quantity})',
-    lines: [
-      '${formatDay(loan.from)} sampai ${formatDay(loan.until)}',
-      loan.location,
+  Widget build(BuildContext context) => RecordCard(
+    leading: LeadingIcon(loan.item.icon),
+    title: loan.item.name,
+    subtitle: 'Jumlah ${loan.quantity}',
+    status: _loanTag(loan),
+    details: [
+      Text(
+        formatDayRange(loan.from, loan.until),
+        style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
+      ),
+      Text(loan.location, style: AppText.meta),
     ],
-    tag: _loanTag(loan),
     onTap: () =>
         pushPage(context, LoanDetailPage(controller: controller, id: loan.id)),
   );
 }
 
-class _ItemCard extends StatelessWidget {
-  const _ItemCard({
-    required this.icon,
-    required this.title,
-    required this.lines,
-    required this.tag,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final List<String> lines;
-  final Widget tag;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _ItemIcon(icon),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: ink,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    for (final text in lines)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          text,
-                          style: const TextStyle(color: muted, fontSize: 11),
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    tag,
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _ItemIcon extends StatelessWidget {
-  const _ItemIcon(this.icon);
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 44,
-    decoration: const BoxDecoration(
-      color: Color(0xffe8f2ff),
-      shape: BoxShape.circle,
-    ),
-    child: Icon(icon, color: accentBlue, size: 22),
-  );
-}
-
+/// Kepala kartu detail: ikon barang, nama, dan chip status.
 Widget _heading(IconData icon, String title, Widget tag) => Row(
   children: [
-    _ItemIcon(icon),
+    LeadingIcon(icon, size: 48),
     const SizedBox(width: 12),
     Expanded(
       child: Column(
@@ -126,29 +50,18 @@ Widget _heading(IconData icon, String title, Widget tag) => Row(
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 16,
+            style: AppText.cardTitle.copyWith(
+              fontSize: 17,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           tag,
         ],
       ),
     ),
   ],
 );
-
-const _cardDivider = Divider(height: 28, thickness: 1, color: line);
-
-Widget _stockTag(LoanItem item) => item.stock == 0
-    ? const Tag('Stok habis', color: danger, tint: Color(0xfffdeaea))
-    : Tag(
-        'Tersedia ${item.stock}',
-        color: const Color(0xff166455),
-        tint: const Color(0xffdff5ed),
-      );
 
 class LoanCatalogPage extends StatelessWidget {
   const LoanCatalogPage({super.key, required this.controller, this.unit});
@@ -158,32 +71,43 @@ class LoanCatalogPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = loanItems.where((item) => unit == null || item.unit == unit);
+    final items = loanItems
+        .where((item) => unit == null || item.unit == unit)
+        .toList();
+    final units = items.map((item) => item.unit).toSet();
     return RequestPageShell(
       title: 'Pinjam barang',
       body: ListView(
         padding: pagePadding,
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () =>
-                  pushPage(context, MyLoansPage(controller: controller)),
-              icon: const Icon(Icons.history_rounded, size: 17),
-              label: const Text('Peminjaman saya'),
-            ),
-          ),
-          for (final item in items)
-            _ItemCard(
-              icon: item.icon,
-              title: item.name,
-              lines: [item.unit],
-              tag: _stockTag(item),
-              onTap: () => pushPage(
-                context,
-                LoanItemPage(controller: controller, item: item),
+          Panel(
+            children: [
+              PanelRow(
+                icon: Icons.history_rounded,
+                title: 'Peminjaman saya',
+                subtitle: 'Lihat status dan riwayat pinjaman',
+                onTap: () =>
+                    pushPage(context, MyLoansPage(controller: controller)),
               ),
-            ),
+            ],
+          ),
+          for (final group in units) ...[
+            SectionTitle(group),
+            for (final (index, item)
+                in items.where((item) => item.unit == group).indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
+              RecordCard(
+                leading: LeadingIcon(item.icon),
+                title: item.name,
+                subtitle: item.condition,
+                status: _stockTag(item),
+                onTap: () => pushPage(
+                  context,
+                  LoanItemPage(controller: controller, item: item),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -215,7 +139,7 @@ class LoanItemPage extends StatelessWidget {
                 InfoCard(
                   children: [
                     _heading(item.icon, item.name, _stockTag(item)),
-                    _cardDivider,
+                    cardDivider,
                     InfoRow('Kondisi', item.condition),
                     InfoRow('Dikelola oleh', item.unit),
                     InfoRow(
@@ -225,12 +149,20 @@ class LoanItemPage extends StatelessWidget {
                           : used
                                 .map(
                                   (loan) =>
-                                      '${formatDay(loan.from)} sampai ${formatDay(loan.until)} (${loan.quantity})',
+                                      '${formatDayRange(loan.from, loan.until)} (${loan.quantity})',
                                 )
                                 .join('\n'),
                     ),
                   ],
                 ),
+                if (item.stock == 0) ...[
+                  const SizedBox(height: 12),
+                  const InlineNotice(
+                    'Semua unit sedang dipinjam. Coba lagi setelah ada yang '
+                    'dikembalikan.',
+                    icon: Icons.info_outline_rounded,
+                  ),
+                ],
               ],
             ),
           ),
@@ -291,12 +223,10 @@ class _LoanFormPageState extends State<LoanFormPage> {
   }
 
   void _submit() {
-    if (!_form.currentState!.validate()) return;
+    final valid = _form.currentState!.validate();
     final range = _range;
-    if (range == null) {
-      setState(() => _dateMissing = true);
-      return;
-    }
+    if (range == null) setState(() => _dateMissing = true);
+    if (!valid || range == null) return;
     widget.controller.addLoan((
       item: widget.item,
       quantity: _quantity,
@@ -318,66 +248,84 @@ class _LoanFormPageState extends State<LoanFormPage> {
   Widget _required(TextEditingController controller, String label) =>
       TextFormField(
         controller: controller,
+        style: AppText.field,
+        textCapitalization: TextCapitalization.sentences,
         decoration: fieldStyle(label),
         validator: (value) =>
             (value?.trim().isEmpty ?? true) ? 'Bagian ini wajib diisi.' : null,
       );
 
+  Widget _quantityStepper() => InputDecorator(
+    decoration: fieldStyle(
+      'Jumlah',
+    ).copyWith(helperText: 'Tersedia ${widget.item.stock} unit'),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              '$_quantity unit',
+              style: AppText.field.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Kurangi jumlah',
+          onPressed: _quantity > 1 ? () => setState(() => _quantity--) : null,
+          color: accentBlue,
+          icon: const Icon(Icons.remove_circle_outline_rounded),
+        ),
+        IconButton(
+          tooltip: 'Tambah jumlah',
+          onPressed: _quantity < widget.item.stock
+              ? () => setState(() => _quantity++)
+              : null,
+          color: accentBlue,
+          icon: const Icon(Icons.add_circle_outline_rounded),
+        ),
+      ],
+    ),
+  );
+
+  Widget _dateField() => InkWell(
+    onTap: _pickRange,
+    borderRadius: BorderRadius.circular(AppRadius.field),
+    child: InputDecorator(
+      isEmpty: _range == null,
+      decoration: fieldStyle(
+        'Tanggal pinjam dan kembali',
+        suffixIcon: const Icon(Icons.event_outlined, color: accentBlue),
+      ).copyWith(
+        errorText: _dateMissing && _range == null
+            ? 'Pilih tanggal pinjam dan kembali.'
+            : null,
+      ),
+      child: Text(
+        _range == null ? '' : formatDayRange(_range!.start, _range!.end),
+        style: AppText.field,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Pinjam ${widget.item.name.toLowerCase()}',
+    subtitle: 'Dikelola oleh ${widget.item.unit}.',
     children: [
       Form(
         key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Jumlah (tersedia ${widget.item.stock})',
-                    style: const TextStyle(color: ink, fontSize: 13),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Kurangi jumlah',
-                  onPressed: _quantity > 1
-                      ? () => setState(() => _quantity--)
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                ),
-                Text('$_quantity'),
-                IconButton(
-                  tooltip: 'Tambah jumlah',
-                  onPressed: _quantity < widget.item.stock
-                      ? () => setState(() => _quantity++)
-                      : null,
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _pickRange,
-              style: secondaryButton(),
-              icon: const Icon(Icons.event_outlined, size: 18),
-              label: Text(
-                _range == null
-                    ? 'Pilih tanggal pinjam dan kembali'
-                    : '${formatDay(_range!.start)} sampai ${formatDay(_range!.end)}',
-              ),
-            ),
-            if (_dateMissing && _range == null)
-              const Text(
-                'Pilih tanggal pinjam dan kembali.',
-                style: TextStyle(color: danger, fontSize: 11),
-              ),
+            _quantityStepper(),
+            const SizedBox(height: 12),
+            _dateField(),
             const SizedBox(height: 12),
             _required(_purpose, 'Keperluan'),
             const SizedBox(height: 12),
             _required(_location, 'Lokasi pemakaian'),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             FilledButton(
               onPressed: _submit,
               style: primaryButton(),
@@ -412,8 +360,10 @@ class MyLoansPage extends StatelessWidget {
                 message: 'Barang yang Anda ajukan akan muncul di sini.',
               )
             else
-              for (final loan in loans)
+              for (final (index, loan) in loans.indexed) ...[
+                if (index > 0) const SizedBox(height: 8),
                 LoanCard(controller: controller, loan: loan),
+              ],
           ],
         ),
       );
@@ -489,18 +439,33 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
                   InfoCard(
                     children: [
                       _heading(loan.item.icon, loan.item.name, _loanTag(loan)),
-                      _cardDivider,
-                      InfoRow('Jumlah', '${loan.quantity}'),
+                      cardDivider,
+                      InfoRow('Jumlah', '${loan.quantity} unit'),
                       InfoRow('Peminjam', loan.borrower),
                       InfoRow(
                         'Tanggal',
-                        '${formatDay(loan.from)} sampai ${formatDay(loan.until)}',
+                        formatDayRange(loan.from, loan.until),
                       ),
                       InfoRow('Keperluan', loan.purpose),
                       InfoRow('Lokasi', loan.location),
                       if (loan.note != null) InfoRow('Catatan', loan.note!),
-                      if (needsPhoto) ...[
-                        _cardDivider,
+                    ],
+                  ),
+                  if (loan.isLate) ...[
+                    const SizedBox(height: 12),
+                    const InlineNotice(
+                      'Masa pinjam sudah lewat. Mohon segera kembalikan barang.',
+                      icon: Icons.warning_amber_rounded,
+                    ),
+                  ],
+                  if (needsPhoto) ...[
+                    const SizedBox(height: 12),
+                    FormSection(
+                      title: 'Foto kondisi barang',
+                      helper: loan.status == LoanStatus.approved
+                          ? 'Foto saat barang diterima.'
+                          : 'Foto saat barang dikembalikan.',
+                      children: [
                         OutlinedButton.icon(
                           onPressed: _takePhoto,
                           style: secondaryButton(),
@@ -516,18 +481,15 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
                         ),
                         if (_photo != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6),
+                            padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               'Foto terpilih: ${_photo!.name}',
-                              style: const TextStyle(
-                                color: muted,
-                                fontSize: 11,
-                              ),
+                              style: AppText.meta,
                             ),
                           ),
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ],
               ),
             ),

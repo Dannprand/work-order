@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
 
-import '../shared/branding.dart';
-import '../shared/helpdesk_page_frame.dart';
+import '../shared/ui.dart';
 import 'request_model.dart';
-
-const ticketLine = Color(0xffdeebf8);
 
 /// Warna pembeda perspektif: tugas untuk saya vs tiket saya.
 Color perspectiveColor(bool isAssignedTask) =>
-    isAssignedTask ? navy : const Color(0xff2f70b6);
+    isAssignedTask ? navy : accentBlue;
 
 class PersonAvatar extends StatelessWidget {
-  const PersonAvatar({super.key, required this.name, required this.color});
+  const PersonAvatar({
+    super.key,
+    required this.name,
+    required this.color,
+    this.radius = 19,
+  });
 
   final String name;
   final Color color;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -27,13 +30,13 @@ class PersonAvatar extends StatelessWidget {
         .join();
     return ExcludeSemantics(
       child: CircleAvatar(
-        radius: 19,
+        radius: radius,
         backgroundColor: color.withValues(alpha: 0.12),
         child: Text(
           initials,
           style: TextStyle(
             color: color,
-            fontSize: 12,
+            fontSize: radius * 0.66,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -41,12 +44,6 @@ class PersonAvatar extends StatelessWidget {
     );
   }
 }
-
-const ticketSurface = BoxDecoration(
-  color: Colors.white,
-  borderRadius: BorderRadius.all(Radius.circular(18)),
-  border: Border.fromBorderSide(BorderSide(color: ticketLine)),
-);
 
 String formatTicketDate(DateTime date) {
   const months = [
@@ -71,142 +68,71 @@ String formatTicketDate(DateTime date) {
   return '$day $month ${localDate.year}, $hour:$minute';
 }
 
-class RequestStatusIcon extends StatelessWidget {
-  const RequestStatusIcon({super.key, required this.status});
+/// Chip status tiket: warna dan teks selalu berpasangan.
+class StatusTag extends StatelessWidget {
+  const StatusTag(this.status, {super.key});
 
   final TicketStatus status;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 32,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: status.tint,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(status.icon, size: 17, color: status.color),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Tag(status.label, color: status.color, tint: status.tint);
 }
 
-class RequestRow extends StatelessWidget {
-  const RequestRow({
+/// Label orang dan departemen pada kartu, sama di Beranda dan daftar.
+///
+/// Tugas untuk saya: pengirim dan departemen asalnya.
+/// Tiket saya: petugas dan departemen tujuannya.
+({String person, String department}) ticketParties(
+  HelpdeskTicket ticket, {
+  required bool assignedView,
+}) => assignedView
+    ? (
+        person: 'Pengirim: ${ticket.requestedBy}',
+        department: 'Departemen asal: ${ticket.department}',
+      )
+    : (
+        person: 'Petugas: ${ticket.assignee}',
+        department: 'Departemen tujuan: ${ticket.department}',
+      );
+
+/// Kartu tiket dan tugas yang dipakai di Beranda dan halaman daftar.
+class TicketCard extends StatelessWidget {
+  const TicketCard({
     super.key,
     required this.ticket,
-    this.grouped = false,
-    this.showDetails = false,
-    this.assignedView = false,
+    required this.assignedView,
+    this.useCategoryTitle = false,
     this.onTap,
   });
 
   final HelpdeskTicket ticket;
-  final bool grouped;
-  final bool showDetails;
   final bool assignedView;
+
+  /// Ringkasan Beranda menonjolkan kategori komplain, bukan judul.
+  final bool useCategoryTitle;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ticket.title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: ink,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'WO-${ticket.id.toString().padLeft(4, '0')}',
-                    style: const TextStyle(fontSize: 11, color: muted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: ticket.status.tint,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                child: Text(
-                  ticket.status.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: ticket.status.color,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (showDetails) ...[
-          const SizedBox(height: 7),
-          Text(
-            assignedView
-                ? 'Diminta oleh ${ticket.requestedBy}'
-                : 'Petugas: ${ticket.assignee}',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: assignedView
-                  ? const Color(0xff174f95)
-                  : const Color(0xff135dca),
-            ),
-          ),
-          Text(
-            'Departemen: ${ticket.department}',
-            style: const TextStyle(fontSize: 12, color: muted),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            formatTicketDate(ticket.createdAt),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: muted,
-            ),
+    final parties = ticketParties(ticket, assignedView: assignedView);
+    return RecordCard(
+      cardKey: ValueKey('request-card-${ticket.id}'),
+      title: useCategoryTitle ? ticketCategory(ticket) : ticket.title,
+      subtitle: ticket.number,
+      status: StatusTag(ticket.status),
+      details: [
+        Text(
+          parties.person,
+          style: AppText.bodySmall.copyWith(
+            fontWeight: FontWeight.w600,
+            color: perspectiveColor(assignedView),
           ),
         ),
+        Text(parties.department, style: AppText.meta),
       ],
-    );
-
-    if (grouped) {
-      return Padding(padding: const EdgeInsets.all(12), child: content);
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      child: Material(
-        key: ValueKey('request-card-${ticket.id}'),
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xffe4e7ec)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: const EdgeInsets.all(10), child: content),
-        ),
-      ),
+      footer: formatTicketDate(ticket.createdAt),
+      onTap: onTap,
     );
   }
 }

@@ -131,6 +131,9 @@ class HelpdeskTicket {
   final Map<String, String> details;
   final List<TicketEvent> events;
 
+  /// Nomor work order yang tampil di seluruh aplikasi, misalnya WO-0003.
+  String get number => 'WO-${id.toString().padLeft(4, '0')}';
+
   /// Riwayat selalu diawali pembuatan tiket.
   List<TicketEvent> get history => [
     (title: 'Tiket dibuat', actor: requestedBy, at: createdAt, note: null),
@@ -251,7 +254,7 @@ final sampleAssignments = <HelpdeskTicket>[
 ];
 
 String ticketDescription(HelpdeskTicket ticket) =>
-    'WO-${ticket.id.toString().padLeft(4, '0')} · ${ticket.title}';
+    '${ticket.number} · ${ticket.title}';
 
 String ticketCategory(HelpdeskTicket ticket) {
   final chosen = ticket.category;

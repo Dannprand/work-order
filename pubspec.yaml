@@ -62,8 +62,8 @@ flutter:
     - assets/animations/Help desk - transparent.lottie
     - assets/fonts/OFL-PlusJakartaSans.txt
     - assets/images/epson.jpg
-    - assets/images/helpdesk-icon.png
-    - assets/images/helpdesk-white.png
+    - assets/images/helpdesk_logo.png
+    - assets/images/helpdesk_logo_icon.png
     - assets/images/hp.jpg
     - assets/images/thermal.jpg
   fonts:

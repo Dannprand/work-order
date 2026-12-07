@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../shared/helpdesk_controller.dart';
-import '../shared/helpdesk_page_frame.dart';
+import '../shared/ui.dart';
 import 'request_attachment_image.dart';
 import 'request_chat_page.dart';
 import 'request_model.dart';
@@ -81,108 +81,80 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
 
     return RequestPageShell(
       title: 'Detail',
-      body: Stack(
+      body: Column(
         children: [
-          Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    pageInset,
-                    0,
-                    pageInset,
-                    20,
-                  ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 20),
+              children: [
+                _TicketSlip(ticket: ticket, isAssignedTask: assigned),
+                const SizedBox(height: 14),
+                InfoCard(
                   children: [
-                    _TicketSlip(ticket: ticket, isAssignedTask: assigned),
-                    const SizedBox(height: 22),
-                    _Card(
-                      children: [
-                        const _SectionTitle('Deskripsi keluhan'),
-                        const SizedBox(height: 8),
-                        Text(
-                          ticket.description,
-                          style: const TextStyle(
-                            color: ink,
-                            fontSize: 14,
-                            height: 1.6,
-                          ),
-                        ),
-                        const _CardDivider(),
-                        _InfoRow('Layanan', ticketCategory(ticket)),
-                        if (ticket.location.isNotEmpty)
-                          _InfoRow('Lokasi', ticket.location),
-                        _InfoRow('Urgensi', ticket.urgency.label),
-                        for (final entry in ticket.details.entries)
-                          _InfoRow(entry.key, entry.value),
-                      ],
+                    const _CardHeading('Deskripsi keluhan'),
+                    const SizedBox(height: 8),
+                    Text(ticket.description, style: AppText.body),
+                    cardDivider,
+                    InfoRow('Layanan', ticketCategory(ticket)),
+                    if (ticket.location.isNotEmpty)
+                      InfoRow('Lokasi', ticket.location),
+                    InfoRow('Urgensi', ticket.urgency.label),
+                    for (final entry in ticket.details.entries)
+                      InfoRow(entry.key, entry.value),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                InfoCard(
+                  children: [
+                    const _CardHeading('Alur penanganan'),
+                    const SizedBox(height: 14),
+                    _PartyRow(
+                      label: assigned ? 'Pengirim' : 'Diajukan oleh',
+                      name: ticket.requestedBy,
+                      department: assigned ? ticket.department : null,
+                      departmentLabel: 'Departemen asal',
+                      accent: accent,
                     ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 2,
+                        height: 16,
+                        margin: const EdgeInsets.fromLTRB(18, 6, 0, 6),
+                        color: ticketLine,
+                      ),
+                    ),
+                    _PartyRow(
+                      label: assigned ? 'Petugas' : 'Petugas tujuan',
+                      name: ticket.assignee,
+                      department: assigned ? null : ticket.department,
+                      departmentLabel: 'Departemen tujuan',
+                      accent: accent,
+                    ),
+                    cardDivider,
+                    const _CardHeading('Riwayat tiket'),
                     const SizedBox(height: 12),
-                    _Card(
-                      children: [
-                        const _SectionTitle('Alur penanganan'),
-                        const SizedBox(height: 12),
-                        _PartyRow(
-                          label: assigned ? 'Pengirim' : 'Diajukan oleh',
-                          name: ticket.requestedBy,
-                          accent: accent,
-                        ),
-                        if (assigned)
-                          _PartyDepartment(
-                            label: 'Departemen asal',
-                            value: ticket.department,
-                          ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            width: 2,
-                            height: 18,
-                            margin: const EdgeInsets.fromLTRB(18, 4, 0, 4),
-                            color: ticketLine,
-                          ),
-                        ),
-                        _PartyRow(
-                          label: assigned ? 'Petugas' : 'Petugas tujuan',
-                          name: ticket.assignee,
-                          accent: accent,
-                        ),
-                        if (!assigned)
-                          _PartyDepartment(
-                            label: 'Departemen tujuan',
-                            value: ticket.department,
-                          ),
-                        const _CardDivider(),
-                        const _SectionTitle('Riwayat tiket'),
-                        const SizedBox(height: 10),
-                        TicketHistory(events: ticket.history),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
+                    TicketHistory(events: ticket.history),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                InfoCard(
+                  children: [
                     Row(
                       children: [
                         const Expanded(
-                          child: _SectionTitle('Lampiran dari pengirim'),
+                          child: _CardHeading('Lampiran dari pengirim'),
                         ),
-                        Text(
+                        Tag(
                           '${ticket.attachments.length} gambar',
-                          style: const TextStyle(
-                            color: muted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          color: muted,
+                          tint: mist,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     if (ticket.attachments.isEmpty)
-                      Container(
-                        decoration: requestDetailSurface,
-                        padding: const EdgeInsets.all(16),
-                        child: const Text(
-                          'Belum ada gambar terlampir.',
-                          style: TextStyle(color: muted, fontSize: 12),
-                        ),
-                      )
+                      Text('Belum ada gambar terlampir.', style: AppText.meta)
                     else
                       _SenderImage(
                         attachments: ticket.attachments,
@@ -195,39 +167,16 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                       ),
                   ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 70, 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TicketActions(
-                        controller: widget.controller,
-                        ticket: ticket,
-                        isAssignedTask: assigned,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-          Positioned(
-            right: 16,
-            bottom: 10,
-            child: IconButton.filled(
-              tooltip: 'Buka chat tiket',
-              onPressed: _openChat,
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: accent,
-                side: const BorderSide(color: ticketLine),
-                elevation: 4,
-                shadowColor: const Color(0x333d6b9e),
-                fixedSize: const Size.square(48),
-              ),
-              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 12),
+            child: TicketActions(
+              controller: widget.controller,
+              ticket: ticket,
+              isAssignedTask: assigned,
+              onChat: _openChat,
             ),
           ),
         ],
@@ -236,80 +185,14 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: requestDetailSurface,
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    ),
-  );
-}
-
-class _CardDivider extends StatelessWidget {
-  const _CardDivider();
-
-  @override
-  Widget build(BuildContext context) =>
-      const Divider(height: 28, thickness: 1, color: ticketLine);
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow(this.label, this.value);
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Text(
-            label,
-            style: const TextStyle(color: muted, fontSize: 12),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          flex: 3,
-          child: Text(
-            value,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+class _CardHeading extends StatelessWidget {
+  const _CardHeading(this.text);
 
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: const TextStyle(
-      color: ink,
-      fontSize: 14,
-      fontWeight: FontWeight.w800,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Semantics(header: true, child: Text(text, style: AppText.section));
 }
 
 /// Kepala lembar work order: nomor, judul, dan posisi status.
@@ -323,7 +206,7 @@ class _TicketSlip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: perspectiveColor(isAssignedTask),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.overview),
     ),
     padding: const EdgeInsets.all(6),
     child: Column(
@@ -338,16 +221,17 @@ class _TicketSlip extends StatelessWidget {
                 isAssignedTask ? 'TUGAS UNTUK SAYA' : 'TIKET SAYA',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                'WO-${ticket.id.toString().padLeft(4, '0')}',
+                ticket.number,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 30,
+                  fontSize: 28,
                   height: 1,
                   fontWeight: FontWeight.w800,
                 ),
@@ -359,13 +243,13 @@ class _TicketSlip extends StatelessWidget {
                   color: Colors.white,
                   fontSize: 16,
                   height: 1.35,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 'Dibuat ${formatTicketDate(ticket.createdAt)}',
-                style: const TextStyle(color: Color(0xffdceeff), fontSize: 11),
+                style: const TextStyle(color: Colors.white, fontSize: 12),
               ),
             ],
           ),
@@ -396,15 +280,16 @@ class _StatusTrack extends StatelessWidget {
 
   Widget _label(TicketStatus shown, {required bool current}) => Row(
     children: [
-      Icon(shown.icon, size: 13, color: current ? status.color : muted),
+      Icon(shown.icon, size: 14, color: current ? status.color : muted),
       const SizedBox(width: 4),
       Flexible(
         child: Text(
           shown.label,
-          overflow: TextOverflow.ellipsis,
+          maxLines: 2,
           style: TextStyle(
             color: current ? status.color : muted,
-            fontSize: 11,
+            fontSize: 12,
+            height: 1.25,
             fontWeight: current ? FontWeight.w800 : FontWeight.w500,
           ),
         ),
@@ -419,7 +304,7 @@ class _StatusTrack extends StatelessWidget {
     child: Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(AppRadius.compact),
       ),
       padding: const EdgeInsets.all(12),
       // Ditolak dan dibatalkan keluar dari jalur, cukup satu keterangan.
@@ -456,19 +341,25 @@ class _StatusTrack extends StatelessWidget {
   );
 }
 
+/// Satu pihak dalam alur penanganan: peran, nama, dan departemennya.
 class _PartyRow extends StatelessWidget {
   const _PartyRow({
     required this.label,
     required this.name,
     required this.accent,
+    required this.departmentLabel,
+    this.department,
   });
 
   final String label;
   final String name;
   final Color accent;
+  final String departmentLabel;
+  final String? department;
 
   @override
   Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       PersonAvatar(name: name, color: accent),
       const SizedBox(width: 12),
@@ -476,41 +367,23 @@ class _PartyRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(color: muted, fontSize: 10)),
+            Text(label, style: AppText.caption),
             Text(
               name,
-              style: const TextStyle(
-                color: ink,
-                fontSize: 13,
+              style: AppText.bodySmall.copyWith(
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),
+            if (department != null) ...[
+              const SizedBox(height: 6),
+              Text(departmentLabel, style: AppText.caption),
+              Text(department!, style: AppText.bodySmall),
+            ],
           ],
         ),
       ),
     ],
-  );
-}
-
-class _PartyDepartment extends StatelessWidget {
-  const _PartyDepartment({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 50, top: 6),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(color: muted, fontSize: 10)),
-          Text(value, style: const TextStyle(color: ink, fontSize: 12)),
-        ],
-      ),
-    ),
   );
 }
 
@@ -539,7 +412,7 @@ class _SenderImage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           child: AspectRatio(
             aspectRatio: 4 / 3,
             child: GestureDetector(
@@ -552,7 +425,7 @@ class _SenderImage extends StatelessWidget {
                 onSwipe(horizontalDragDistance < 0 ? 1 : -1);
               },
               child: Material(
-                color: Colors.white,
+                color: mist,
                 child: InkWell(
                   key: const ValueKey('attachment-image'),
                   onTap: onTap,
@@ -580,19 +453,12 @@ class _SenderImage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Text(
-                attachment.description,
-                style: const TextStyle(color: ink, fontSize: 12, height: 1.45),
-              ),
+              child: Text(attachment.description, style: AppText.bodySmall),
             ),
             const SizedBox(width: 8),
             Text(
               '${selectedIndex + 1}/${attachments.length}',
-              style: const TextStyle(
-                color: muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+              style: AppText.caption.copyWith(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -607,8 +473,9 @@ class _SenderImage extends StatelessWidget {
                   button: true,
                   selected: index == selectedIndex,
                   label: 'Pilih lampiran ${index + 1}',
-                  child: GestureDetector(
+                  child: InkWell(
                     onTap: () => onSelect(index),
+                    borderRadius: BorderRadius.circular(12),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
                       width: 56,

@@ -6,8 +6,8 @@ import '../loan/loan_pages.dart';
 import '../request/request_attachment_image.dart';
 import '../request/request_model.dart';
 import '../request/request_page_shell.dart';
+import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
-import '../shared/helpdesk_page_frame.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
 import 'service_model.dart';
@@ -87,9 +87,18 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
       body: ListView(
         padding: pagePadding,
         children: [
+          Text(
+            widget.unit == null
+                ? 'Pilih layanan yang paling sesuai dengan keluhan Anda.'
+                : 'Layanan unit ${widget.unit!.name}.',
+            style: AppText.meta,
+          ),
+          const SizedBox(height: 12),
           TextField(
             onChanged: (value) => setState(() => _query = value),
-            decoration: fieldStyle('Cari layanan'),
+            style: AppText.field,
+            textInputAction: TextInputAction.search,
+            decoration: searchFieldStyle('Cari layanan, misalnya printer'),
           ),
           if (sections.isEmpty)
             const EmptyState(
@@ -105,7 +114,9 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
                   PanelRow(
                     icon: service.icon,
                     title: service.name,
-                    subtitle: service.description,
+                    subtitle: service.isLoan
+                        ? '${service.description} · peminjaman'
+                        : service.description,
                     onTap: () => _open(unit, service),
                   ),
               ],
@@ -215,24 +226,65 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     padding: const EdgeInsets.only(top: 12),
     child: field.options.isEmpty
         ? TextFormField(
+            style: AppText.field,
             decoration: fieldStyle(field.label),
             onSaved: (value) {
               final text = value?.trim() ?? '';
               if (text.isNotEmpty) _details[field.label] = text;
             },
           )
-        : DropdownButtonFormField<String>(
-            isExpanded: true,
-            decoration: fieldStyle(field.label),
-            items: [
-              for (final option in field.options)
-                DropdownMenuItem(value: option, child: Text(option)),
-            ],
-            onChanged: (_) {},
+        : AppDropdownField<String>(
+            label: field.label,
+            items: field.options,
+            itemLabel: (option) => option,
             onSaved: (value) {
               if (value != null) _details[field.label] = value;
             },
           ),
+  );
+
+  Widget _photoRow(int index, _PendingImage image) => Container(
+    key: ObjectKey(image),
+    margin: const EdgeInsets.only(top: 10),
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: fieldFill,
+      borderRadius: BorderRadius.circular(AppRadius.field),
+      border: Border.all(color: ticketLine),
+    ),
+    child: Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox.square(
+            dimension: 56,
+            child: RequestAttachmentImage(
+              attachment: TicketAttachment.file(
+                file: image.file,
+                description: '',
+              ),
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextFormField(
+            controller: image.description,
+            style: AppText.field,
+            decoration: fieldStyle(
+              'Keterangan foto ${index + 1}',
+            ).copyWith(fillColor: Colors.white),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Hapus gambar ${index + 1}',
+          onPressed: () => setState(() => _images.remove(image)),
+          color: danger,
+          icon: const Icon(Icons.delete_outline_rounded),
+        ),
+      ],
+    ),
   );
 
   @override
@@ -249,114 +301,122 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SectionTitle('Detail keluhan'),
-                  TextFormField(
-                    controller: _title,
-                    maxLength: 120,
-                    decoration: fieldStyle('Judul singkat'),
-                    validator: _required,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _description,
-                    minLines: 3,
-                    maxLines: 5,
-                    maxLength: 500,
-                    decoration: fieldStyle('Deskripsi'),
-                    validator: _required,
-                  ),
-                  for (final field in widget.service.fields) _extraField(field),
-                  const SectionTitle('Lokasi'),
-                  DropdownButtonFormField<String>(
-                    initialValue: _building,
-                    isExpanded: true,
-                    decoration: fieldStyle('Gedung'),
-                    items: [
-                      for (final building in buildings)
-                        DropdownMenuItem(
-                          value: building,
-                          child: Text(building),
-                        ),
-                    ],
-                    onChanged: (value) => _building = value ?? _building,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _room,
-                    decoration: fieldStyle('Lantai dan ruangan'),
-                    validator: _required,
-                  ),
-                  const SectionTitle('Urgensi'),
-                  SegmentedButton<Urgency>(
-                    segments: [
-                      for (final urgency in Urgency.values)
-                        ButtonSegment(
-                          value: urgency,
-                          label: Text(urgency.label),
-                        ),
-                    ],
-                    selected: {_urgency},
-                    onSelectionChanged: (value) =>
-                        setState(() => _urgency = value.first),
-                  ),
-                  const SectionTitle('Foto (opsional)'),
                   Row(
                     children: [
+                      LeadingIcon(widget.service.icon, size: 36),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _pick(camera: true),
-                          style: secondaryButton(),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Kamera'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('pick-request-images'),
-                          onPressed: () => _pick(camera: false),
-                          style: secondaryButton(),
-                          icon: const Icon(Icons.photo_library_outlined),
-                          label: const Text('Galeri'),
+                        child: Text(
+                          'Tiket akan dikirim ke unit ${widget.unit.name}.',
+                          style: AppText.meta,
                         ),
                       ),
                     ],
                   ),
-                  for (final (index, image) in _images.indexed)
-                    Padding(
-                      key: ObjectKey(image),
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Row(
+                  const SizedBox(height: 14),
+                  FormSection(
+                    step: 1,
+                    title: 'Detail keluhan',
+                    helper: 'Jelaskan masalah dengan singkat dan jelas.',
+                    children: [
+                      TextFormField(
+                        controller: _title,
+                        maxLength: 120,
+                        style: AppText.field,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: fieldStyle('Judul singkat'),
+                        validator: _required,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _description,
+                        minLines: 3,
+                        maxLines: 5,
+                        maxLength: 500,
+                        style: AppText.field,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: fieldStyle('Deskripsi'),
+                        validator: _required,
+                      ),
+                      for (final field in widget.service.fields)
+                        _extraField(field),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FormSection(
+                    step: 2,
+                    title: 'Lokasi',
+                    helper: 'Tempat petugas perlu datang.',
+                    children: [
+                      AppDropdownField<String>(
+                        label: 'Gedung',
+                        initialValue: _building,
+                        items: buildings,
+                        itemLabel: (building) => building,
+                        onChanged: (value) => _building = value ?? _building,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _room,
+                        style: AppText.field,
+                        decoration: fieldStyle('Lantai dan ruangan'),
+                        validator: _required,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FormSection(
+                    step: 3,
+                    title: 'Urgensi',
+                    helper: 'Pilih Mendesak bila mengganggu layanan pasien.',
+                    children: [
+                      SegmentedButton<Urgency>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final urgency in Urgency.values)
+                            ButtonSegment(
+                              value: urgency,
+                              label: Text(urgency.label),
+                            ),
+                        ],
+                        selected: {_urgency},
+                        onSelectionChanged: (value) =>
+                            setState(() => _urgency = value.first),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FormSection(
+                    step: 4,
+                    title: 'Foto (opsional)',
+                    helper: 'Foto membantu petugas memahami masalah.',
+                    children: [
+                      Row(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: SizedBox.square(
-                              dimension: 56,
-                              child: RequestAttachmentImage(
-                                attachment: TicketAttachment.file(
-                                  file: image.file,
-                                  description: '',
-                                ),
-                                fit: BoxFit.cover,
-                              ),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _pick(camera: true),
+                              style: secondaryButton(),
+                              icon: const Icon(Icons.photo_camera_outlined),
+                              label: const Text('Kamera'),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: TextFormField(
-                              controller: image.description,
-                              decoration: fieldStyle('Keterangan foto'),
+                            child: OutlinedButton.icon(
+                              key: const ValueKey('pick-request-images'),
+                              onPressed: () => _pick(camera: false),
+                              style: secondaryButton(),
+                              icon: const Icon(Icons.photo_library_outlined),
+                              label: const Text('Galeri'),
                             ),
-                          ),
-                          IconButton(
-                            tooltip: 'Hapus gambar ${index + 1}',
-                            onPressed: () =>
-                                setState(() => _images.remove(image)),
-                            icon: const Icon(Icons.delete_outline_rounded),
                           ),
                         ],
                       ),
-                    ),
+                      for (final (index, image) in _images.indexed)
+                        _photoRow(index, image),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -390,26 +450,37 @@ class _ReviewPage extends StatelessWidget {
           child: ListView(
             padding: pagePadding,
             children: [
-              Panel(
+              Text(
+                'Periksa kembali sebelum mengirim. Anda dapat kembali untuk '
+                'mengubah isian.',
+                style: AppText.meta,
+              ),
+              const SizedBox(height: 12),
+              InfoCard(
                 children: [
-                  PanelRow(title: 'Unit tujuan', subtitle: request.department),
-                  PanelRow(title: 'Layanan', subtitle: request.category),
-                  PanelRow(title: 'Judul', subtitle: request.title),
-                  PanelRow(title: 'Deskripsi', subtitle: request.description),
+                  const Text('Tujuan', style: AppText.section),
+                  const SizedBox(height: 6),
+                  InfoRow('Unit tujuan', request.department),
+                  InfoRow('Layanan', request.category),
+                  cardDivider,
+                  const Text('Keluhan', style: AppText.section),
+                  const SizedBox(height: 6),
+                  InfoRow('Judul', request.title),
+                  InfoRow('Deskripsi', request.description),
                   for (final entry in request.details.entries)
-                    PanelRow(title: entry.key, subtitle: entry.value),
-                  PanelRow(title: 'Lokasi', subtitle: request.location),
-                  PanelRow(title: 'Urgensi', subtitle: request.urgency.label),
-                  PanelRow(
-                    title: 'Foto',
-                    subtitle: '${request.attachments.length} gambar',
-                  ),
+                    InfoRow(entry.key, entry.value),
+                  cardDivider,
+                  const Text('Lokasi dan urgensi', style: AppText.section),
+                  const SizedBox(height: 6),
+                  InfoRow('Lokasi', request.location),
+                  InfoRow('Urgensi', request.urgency.label),
+                  InfoRow('Foto', '${request.attachments.length} gambar'),
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
+              const InlineNotice(
                 'Setelah dikirim, unit tujuan akan menunjuk petugas.',
-                style: TextStyle(color: muted, fontSize: 12),
+                icon: Icons.info_outline_rounded,
               ),
             ],
           ),
@@ -435,30 +506,96 @@ class _SuccessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
-    body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: EmptyState(
-                icon: Icons.check_circle_outline_rounded,
-                title: 'Tiket terkirim',
-                message:
-                    'Nomor tiket WO-${ticket.id.toString().padLeft(4, '0')}. Unit ${ticket.department} akan menunjuk petugas.',
-              ),
+    body: DecoratedBox(
+      decoration: helpdeskBackground,
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(pageInset),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                        decoration: cardSurface,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const LeadingIcon(
+                              Icons.check_rounded,
+                              size: 64,
+                              color: success,
+                              tint: successTint,
+                            ),
+                            const SizedBox(height: 16),
+                            Semantics(
+                              header: true,
+                              liveRegion: true,
+                              child: const Text(
+                                'Tiket terkirim',
+                                style: AppText.intro,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Unit ${ticket.department} akan menunjuk petugas.',
+                              textAlign: TextAlign.center,
+                              style: AppText.meta,
+                            ),
+                            const SizedBox(height: 18),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: fieldFill,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.field,
+                                ),
+                                border: Border.all(color: ticketLine),
+                              ),
+                              child: Column(
+                                children: [
+                                  const Text('Nomor tiket', style: AppText.caption),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    ticket.number,
+                                    style: const TextStyle(
+                                      color: ink,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    ticket.title,
+                                    textAlign: TextAlign.center,
+                                    style: AppText.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                BottomBar(
+                  children: [
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: primaryButton(),
+                      child: const Text('Lihat tiket saya'),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          BottomBar(
-            children: [
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                style: primaryButton(),
-                child: const Text('Lihat tiket saya'),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     ),
   );

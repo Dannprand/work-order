@@ -2,21 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../shared/branding.dart';
-import '../shared/helpdesk_controller.dart';
-import '../shared/helpdesk_page_frame.dart';
-import '../services/service_model.dart';
-import '../services/service_pages.dart';
-import '../shared/ui.dart' show Tag, pushPage;
+import '../loan/loan_model.dart';
+import '../loan/loan_pages.dart';
 import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
 import '../request/request_widgets.dart';
-import '../loan/loan_model.dart';
-import '../loan/loan_pages.dart';
+import '../services/service_model.dart';
+import '../services/service_pages.dart';
+import '../shared/helpdesk_controller.dart';
+import '../shared/helpdesk_page_frame.dart';
+import '../shared/ui.dart';
 
 const _latestAssignmentLimit = 6;
 const _myTicketLimit = 3;
-const _hairline = Color(0xffd3e3f5);
 
 String _todayDateLabel() {
   const weekdays = [
@@ -64,6 +62,16 @@ class HomePage extends StatelessWidget {
         onCreated: () => onNavigate(1),
       );
 
+  void _openTicket(BuildContext context, HelpdeskTicket ticket, bool task) =>
+      pushPage(
+        context,
+        RequestDetailPage(
+          controller: controller,
+          ticket: ticket,
+          isAssignedTask: task,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: controller,
@@ -94,16 +102,19 @@ class HomePage extends StatelessWidget {
         onNavigate: onNavigate,
         onCreateTicket: () => _createTicket(context),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 72),
+          padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 84),
           children: [
-            const _SectionLabel(label: 'Butuh bantuan dari unit mana?'),
-            const SizedBox(height: 8),
+            // 1. Aksi utama: membuat tiket ke unit tujuan.
+            const SectionHeader(
+              title: 'Butuh bantuan dari unit mana?',
+              subtitle: 'Pilih unit untuk membuat tiket baru',
+            ),
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final (index, unit) in serviceUnits.indexed) ...[
-                    if (index > 0) const SizedBox(width: 8),
+                    if (index > 0) const SizedBox(width: 10),
                     Expanded(
                       child: _UnitTile(
                         unit: unit,
@@ -114,64 +125,15 @@ class HomePage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 22),
-            _SectionHeader(
-              color: perspectiveColor(false),
-              title: 'Tiket saya',
-              subtitle: '${myRunning.length} pengajuan masih berjalan',
-              actionLabel: 'Semua tiket',
-              onAction: () => onNavigate(1),
-            ),
-            const SizedBox(height: 8),
-            if (myRunning.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'Tidak ada tiket yang berjalan.',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
-              ),
-            for (final (index, ticket)
-                in myRunning.take(_myTicketLimit).indexed) ...[
-              if (index > 0) const SizedBox(height: 8),
-              _MyTicketRow(
-                ticket: ticket,
-                onTap: () => pushPage(
-                  context,
-                  RequestDetailPage(
-                    controller: controller,
-                    ticket: ticket,
-                    isAssignedTask: false,
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 22),
-            _SectionHeader(
-              color: const Color(0xff1f7a5c),
-              title: 'Peminjaman barang',
-              subtitle: '${myLoans.length} peminjaman berlangsung',
-              actionLabel: 'Pinjam barang',
-              onAction: () =>
-                  pushPage(context, LoanCatalogPage(controller: controller)),
-            ),
-            const SizedBox(height: 8),
-            if (myLoans.isEmpty)
-              const Text(
-                'Belum ada barang yang Anda pinjam.',
-                style: TextStyle(color: muted, fontSize: 12),
-              ),
-            for (final loan in myLoans.take(_myTicketLimit))
-              LoanCard(controller: controller, loan: loan),
-            const SizedBox(height: 14),
-            _SectionHeader(
-              color: perspectiveColor(true),
+
+            // 2. Pekerjaan yang harus saya kerjakan.
+            const SizedBox(height: 26),
+            SectionHeader(
               title: 'Tugas saya',
               subtitle: 'Pekerjaan yang harus Anda kerjakan',
               actionLabel: hasMoreAssignments ? 'Lihat semua' : null,
               onAction: () => onNavigate(2),
             ),
-            const SizedBox(height: 10),
             _Overview(
               total: controller.assignedTickets.length,
               open: counts[TicketStatus.open]!,
@@ -180,253 +142,80 @@ class HomePage extends StatelessWidget {
               onStatus: (status) => onNavigate(2, filter: status),
             ),
             const SizedBox(height: 16),
-            const _SectionLabel(label: 'Tugas terbaru'),
-            const SizedBox(height: 4),
-            Column(
-              key: const ValueKey('latest-assignment-list'),
-              children: [
-                for (final (index, ticket) in latestAssignments.indexed) ...[
-                  if (index > 0) const SizedBox(height: 8),
-                  _LatestAssignmentCard(
-                    ticket: ticket,
-                    onTap: () => pushPage(
-                      context,
-                      RequestDetailPage(
-                        controller: controller,
-                        ticket: ticket,
-                        isAssignedTask: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Tugas terbaru',
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
+            if (latestAssignments.isEmpty)
+              const InlineNotice('Belum ada tugas untuk Anda.')
+            else
+              Column(
+                key: const ValueKey('latest-assignment-list'),
+                children: [
+                  for (final (index, ticket) in latestAssignments.indexed) ...[
+                    if (index > 0) const SizedBox(height: 8),
+                    TicketCard(
+                      ticket: ticket,
+                      assignedView: true,
+                      useCategoryTitle: true,
+                      onTap: () => _openTicket(context, ticket, true),
+                    ),
+                  ],
+                ],
+              ),
+
+            // 3. Tiket yang saya ajukan.
+            const SizedBox(height: 26),
+            SectionHeader(
+              title: 'Tiket saya',
+              subtitle: '${myRunning.length} pengajuan masih berjalan',
+              actionLabel: 'Semua tiket',
+              onAction: () => onNavigate(1),
+            ),
+            if (myRunning.isEmpty)
+              const InlineNotice(
+                'Tidak ada tiket yang berjalan.',
+                icon: Icons.inbox_outlined,
+              ),
+            for (final (index, ticket)
+                in myRunning.take(_myTicketLimit).indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
+              TicketCard(
+                ticket: ticket,
+                assignedView: false,
+                onTap: () => _openTicket(context, ticket, false),
+              ),
+            ],
+
+            // 4. Barang yang sedang saya pinjam.
+            const SizedBox(height: 26),
+            SectionHeader(
+              title: 'Peminjaman barang',
+              subtitle: '${myLoans.length} peminjaman berlangsung',
+              actionLabel: 'Pinjam barang',
+              onAction: () =>
+                  pushPage(context, LoanCatalogPage(controller: controller)),
+            ),
+            if (myLoans.isEmpty)
+              const InlineNotice(
+                'Belum ada barang yang Anda pinjam.',
+                icon: Icons.inventory_2_outlined,
+              ),
+            for (final (index, loan) in myLoans.take(_myTicketLimit).indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
+              LoanCard(controller: controller, loan: loan),
+            ],
           ],
         ),
       );
     },
-  );
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.onAction,
-    this.actionLabel,
-  });
-
-  final Color color;
-  final String title;
-  final String subtitle;
-  final String? actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      // Garis kecil berwarna cukup untuk membedakan kedua bagian.
-      Container(
-        width: 3,
-        height: 30,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-      const SizedBox(width: 9),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
-          ],
-        ),
-      ),
-      if (actionLabel != null)
-        TextButton(
-          onPressed: onAction,
-          style: TextButton.styleFrom(foregroundColor: blue),
-          child: Text(actionLabel!, style: const TextStyle(fontSize: 11)),
-        ),
-    ],
-  );
-}
-
-class _MyTicketRow extends StatelessWidget {
-  const _MyTicketRow({required this.ticket, required this.onTap});
-
-  final HelpdeskTicket ticket;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => _TapCard(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  ticket.title,
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'Diajukan ${formatTicketDate(ticket.createdAt)}',
-                  style: const TextStyle(color: muted, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Tag(
-            ticket.status.label,
-            color: ticket.status.color,
-            tint: ticket.status.tint,
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _LatestAssignmentCard extends StatelessWidget {
-  const _LatestAssignmentCard({required this.ticket, required this.onTap});
-
-  final HelpdeskTicket ticket;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _TapCard(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        ticketCategory(ticket),
-                        style: const TextStyle(
-                          color: ink,
-                          fontSize: 13,
-                          height: 1.25,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'WO-${ticket.id.toString().padLeft(4, '0')}',
-                        style: const TextStyle(
-                          color: muted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: ticket.status.tint,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    child: Text(
-                      ticket.status.label,
-                      style: TextStyle(
-                        color: ticket.status.color,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Pengadu: ${ticket.requestedBy}',
-              style: const TextStyle(
-                color: ink,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'Departemen: ${ticket.department}',
-              style: const TextStyle(color: muted, fontSize: 11),
-            ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                formatTicketDate(ticket.createdAt),
-                textAlign: TextAlign.right,
-                style: const TextStyle(
-                  color: muted,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Kartu putih bergaris tipis: tanda bahwa isinya bisa diketuk.
-class _TapCard extends StatelessWidget {
-  const _TapCard({required this.onTap, required this.child});
-
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: ticketLine),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(onTap: onTap, child: child),
   );
 }
 
@@ -453,10 +242,11 @@ class _Overview extends StatelessWidget {
 
     return Container(
       key: const ValueKey('assigned-task-overview'),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.overview),
+        border: Border.all(color: ticketLine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,22 +264,21 @@ class _Overview extends StatelessWidget {
                           const TextSpan(text: 'Total tugas, '),
                           TextSpan(
                             text: _todayDateLabel(),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              color: ink,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: muted,
-                      ),
+                      style: AppText.meta,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       '$total',
                       style: const TextStyle(
                         fontSize: 38,
-                        height: 0.95,
+                        height: 1,
                         fontWeight: FontWeight.w800,
                         color: ink,
                       ),
@@ -528,9 +317,9 @@ class _Overview extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: _hairline),
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: ticketLine),
+          const SizedBox(height: 4),
           Row(
             children: [
               for (final (status, count, color) in [
@@ -634,7 +423,9 @@ class _OverviewPieChartState extends State<_OverviewPieChart>
       onTapUp: _handleTap,
       child: Semantics(
         button: true,
-        label: 'Grafik status tugas interaktif',
+        label:
+            'Grafik status tugas: ${widget.open} terbuka, '
+            '${widget.active} diproses, ${widget.completed} selesai',
         child: RotationTransition(
           turns: _turns,
           child: CustomPaint(
@@ -691,6 +482,22 @@ class _OverviewPieChartPainter extends CustomPainter {
       );
       startAngle += sweepAngle;
     }
+    // Garis putih tipis memisahkan potongan agar mudah dibedakan.
+    if (values.where((value) => value > 0).length > 1) {
+      final separator = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 2;
+      var angle = -math.pi / 2;
+      for (final value in values) {
+        if (value == 0) continue;
+        canvas.drawLine(
+          center,
+          center + Offset(math.cos(angle), math.sin(angle)) * radius,
+          separator,
+        );
+        angle += 2 * math.pi * value / total;
+      }
+    }
   }
 
   @override
@@ -714,42 +521,55 @@ class _StatusCount extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    key: ValueKey('home-status-${status.name}'),
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(10),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$count',
-            style: const TextStyle(
-              color: ink,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Row(
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '$count tugas ${status.label.toLowerCase()}, lihat daftar',
+    excludeSemantics: true,
+    child: InkWell(
+      key: ValueKey('home-status-${status.name}'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  status.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 11),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  color: ink,
+                  fontSize: 18,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
                 ),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      status.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.meta,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     ),
   );
@@ -765,9 +585,9 @@ class _UnitTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     key: ValueKey('home-unit-${unit.name}'),
     color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: const BorderSide(color: ticketLine),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.compact)),
+      side: BorderSide(color: ticketLine),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -776,16 +596,16 @@ class _UnitTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Icon(unit.icon, color: blue, size: 20),
-            const SizedBox(width: 8),
+            LeadingIcon(unit.icon, size: 36),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 unit.name,
                 maxLines: 2,
                 style: const TextStyle(
                   color: ink,
-                  fontSize: 12,
-                  height: 1.25,
+                  fontSize: 13,
+                  height: 1.3,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -793,22 +613,6 @@ class _UnitTile extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    label,
-    style: const TextStyle(
-      color: ink,
-      fontSize: 13,
-      fontWeight: FontWeight.w800,
     ),
   );
 }

@@ -146,5 +146,35 @@ final sampleLoans = [
   ),
 ];
 
+const _monthNames = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+/// Tanggal dengan format yang sama seperti tiket, misalnya 07 Desember 2026.
 String formatDay(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    '${date.day.toString().padLeft(2, '0')} ${_monthNames[date.month - 1]} ${date.year}';
+
+/// Rentang tanggal ringkas: 07–08 Desember 2026, atau
+/// 28 November – 01 Desember 2026 bila beda bulan.
+String formatDayRange(DateTime from, DateTime until) {
+  String day(DateTime date) => date.day.toString().padLeft(2, '0');
+  if (DateUtils.isSameDay(from, until)) return formatDay(from);
+  if (from.year == until.year && from.month == until.month) {
+    return '${day(from)}–${formatDay(until)}';
+  }
+  if (from.year == until.year) {
+    return '${day(from)} ${_monthNames[from.month - 1]} – ${formatDay(until)}';
+  }
+  return '${formatDay(from)} – ${formatDay(until)}';
+}
