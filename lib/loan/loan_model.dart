@@ -130,7 +130,7 @@ final sampleLoans = [
     until: DateTime(2026, 12, 8),
     purpose: 'Rapat koordinasi bulanan',
     location: 'Ruang rapat lantai 3',
-    borrower: 'Nadia Putri',
+    borrower: 'Kartika Putri',
     status: LoanStatus.waiting,
   ),
   Loan(

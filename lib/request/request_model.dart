@@ -222,7 +222,7 @@ final sampleAssignments = <HelpdeskTicket>[
     status: TicketStatus.active,
     department: 'Sumber Daya Manusia',
     assignee: 'Staf Helpdesk',
-    requestedBy: 'Nadia Putri',
+    requestedBy: 'Kartika Putri',
     createdAt: DateTime(2026, 12, 2, 8, 5),
     attachments: sampleTicketAttachments,
   ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
-import '../more/more_pages.dart';
 import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
 
@@ -19,7 +18,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   // Akun sementara untuk mockup lokal.
   static const _demoEmail = 'demo@example.com';
-  static const _demoPassword = '123456!';
+  static const _demoPassword = '1';
 
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
@@ -156,15 +155,6 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
         const SizedBox(height: 22),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
-            ),
-            child: const Text('Lupa kata sandi?'),
-          ),
-        ),
         FilledButton(
           onPressed: _submit,
           style: FilledButton.styleFrom(

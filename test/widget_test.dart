@@ -410,7 +410,7 @@ void main() {
     expect(find.text('Tugas Saya'), findsOneWidget);
     expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
     expect(find.text('02 Desember 2026, 08:05'), findsOneWidget);
-    expect(find.text('Diminta oleh Nadia Putri'), findsOneWidget);
+    expect(find.text('Diminta oleh Kartika Putri'), findsOneWidget);
     final taskCard = find.byKey(const ValueKey('request-card-104'));
     expect(
       find.descendant(of: taskCard, matching: find.byType(Icon)),
@@ -442,7 +442,7 @@ void main() {
     await tester.tap(find.text('Terapkan'));
     await tester.pumpAndSettle();
     final taskSearch = find.byKey(const ValueKey('request-search-field'));
-    await tester.enterText(taskSearch, 'Nadia Putri');
+    await tester.enterText(taskSearch, 'Kartika Putri');
     await tester.pumpAndSettle();
     expect(find.text('Siapkan akses aplikasi untuk staf baru'), findsOneWidget);
     expect(find.text('Periksa koneksi komputer ruang rapat'), findsNothing);
@@ -505,7 +505,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('chat-contact-card')),
-        matching: find.text('Nadia Putri'),
+        matching: find.text('Kartika Putri'),
       ),
       findsOneWidget,
     );
@@ -667,7 +667,7 @@ void main() {
     await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.first, 'demo@example.com');
-    await tester.enterText(fields.last, '123456!');
+    await tester.enterText(fields.last, '1');
     final submit = find.text('Masuk');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
@@ -807,7 +807,6 @@ void main() {
       const NotificationSettingsPage(),
       const AboutHelpdeskPage(),
       const StatePreviewPage(),
-      const ForgotPasswordPage(),
       RequestDetailPage(
         controller: controller,
         ticket: controller.findTicket(3)!,
