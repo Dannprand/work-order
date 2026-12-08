@@ -11,7 +11,7 @@ import 'shared/branding.dart';
 import 'shared/helpdesk_controller.dart';
 import 'shared/page_transitions.dart';
 import 'shared/processing_loading.dart';
-import 'shared/ui.dart' show cutShape;
+import 'shared/ui.dart' show panelShape;
 import 'request/request_model.dart';
 import 'request/request_page.dart';
 
@@ -45,7 +45,7 @@ class MyApp extends StatelessWidget {
       );
     },
     theme: ThemeData(
-      // Tema Cobalt (lihat `DESIGN.md`) berlaku untuk seluruh aplikasi,
+      // Tema Dusk (lihat `DESIGN.md`) berlaku untuk seluruh aplikasi,
       // termasuk Splash dan Login.
       fontFamily: appFont,
       colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue),
@@ -76,7 +76,7 @@ class MyApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: fieldFill,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.field),
         ),
@@ -87,15 +87,16 @@ class MyApp extends StatelessWidget {
           textStyle: const WidgetStatePropertyAll(
             TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
-          side: const WidgetStatePropertyAll(BorderSide(color: ticketLine)),
+          // Segmented control seperti baki: pilihan aktif adalah kartu
+          // terang di atas baki abu-abu, bukan blok berwarna.
+          side: const WidgetStatePropertyAll(BorderSide.none),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? softBlue
-                : fieldFill,
+                ? fieldFill
+                : paperRaised,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.selected) ? accentBlue : muted,
+            (states) => states.contains(WidgetState.selected) ? ink : muted,
           ),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -105,9 +106,9 @@ class MyApp extends StatelessWidget {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: fieldFill,
         surfaceTintColor: Colors.transparent,
-        shape: cutShape(),
+        shape: panelShape(),
         titleTextStyle: AppText.intro,
         contentTextStyle: AppText.body,
       ),

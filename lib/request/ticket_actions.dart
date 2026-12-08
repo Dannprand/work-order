@@ -313,8 +313,8 @@ class TicketHistory extends StatelessWidget {
                             ),
                             decoration: ShapeDecoration(
                               color: fieldFill,
-                              shape: cutShape(
-                                cut: AppCut.small,
+                              shape: panelShape(
+                                cut: AppCorner.small,
                                 side: const BorderSide(color: ticketLine),
                               ),
                             ),

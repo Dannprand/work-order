@@ -197,8 +197,9 @@ class _CardHeading extends StatelessWidget {
       Semantics(header: true, child: Text(text, style: AppText.section));
 }
 
-/// Kepala lembar work order: satu-satunya permukaan grafit di layar ini.
-/// Urutannya sama dengan kartu tiket: judul, nomor WO, status, tanggal.
+/// Kepala lembar work order: kartu putih terpusat seperti kartu nilai
+/// Affirm. Nomor WO menjadi angka fokus; urutan tetap label, judul, nomor
+/// WO, status, tanggal.
 class _TicketSlip extends StatelessWidget {
   const _TicketSlip({required this.ticket, required this.isAssignedTask});
 
@@ -207,49 +208,60 @@ class _TicketSlip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: ShapeDecoration(color: graphite, shape: cutShape()),
-    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+    decoration: cardSurface,
+    padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           isAssignedTask ? 'Tugas untuk saya' : 'Tiket saya',
-          style: AppText.label.copyWith(color: graphiteMuted),
+          style: AppText.label,
         ),
         const SizedBox(height: 8),
         Text(
           ticket.title,
-          style: AppText.intro.copyWith(color: graphiteInk),
+          textAlign: TextAlign.center,
+          style: AppText.intro,
+        ),
+        const SizedBox(height: 10),
+        Text(ticket.number, style: AppText.code.copyWith(fontSize: 22)),
+        const SizedBox(height: 14),
+        // Status sebagai pil berwarna dengan ikon dan teks, seperti pil
+        // keterangan di bawah angka pada Affirm.
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: ticket.status.tint,
+            shape: const StadiumBorder(),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    ticket.status.icon,
+                    size: 16,
+                    color: ticket.status.color,
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    ticket.status.label,
+                    style: AppText.bodySmall.copyWith(
+                      color: ticket.status.color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         Text(
-          ticket.number,
-          style: AppText.code.copyWith(color: graphiteInk, fontSize: 15),
-        ),
-        const SizedBox(height: 12),
-        // Warna status tidak cukup kontras di atas grafit, jadi status di
-        // sini dibaca dari ikon dan teks terang.
-        Row(
-          spacing: 6,
-          children: [
-            ExcludeSemantics(
-              child: Icon(ticket.status.icon, size: 16, color: graphiteInk),
-            ),
-            Flexible(
-              child: Text(
-                ticket.status.label,
-                style: AppText.bodySmall.copyWith(
-                  color: graphiteInk,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
           'Dibuat ${formatTicketDate(ticket.createdAt)}',
-          style: AppText.meta.copyWith(color: graphiteMuted),
+          style: AppText.meta,
         ),
       ],
     ),
@@ -588,8 +600,8 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
     final size = MediaQuery.sizeOf(context);
 
     return Scaffold(
-      // Penampil foto memakai grafit agar gambar menjadi satu-satunya fokus.
-      backgroundColor: graphite,
+      // Penampil foto memakai slate agar gambar menjadi satu-satunya fokus.
+      backgroundColor: slate,
       body: SafeArea(
         child: Column(
           children: [
@@ -600,14 +612,14 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
                   IconButton(
                     tooltip: 'Tutup lampiran',
                     onPressed: () => Navigator.pop(context, _selectedIndex),
-                    icon: const Icon(Icons.close_rounded, color: graphiteInk),
+                    icon: const Icon(Icons.close_rounded, color: slateInk),
                   ),
                   Expanded(
                     child: Text(
                       '${_selectedIndex + 1} / ${widget.attachments.length} gambar',
                       textAlign: TextAlign.center,
                       style: AppText.bodySmall.copyWith(
-                        color: graphiteInk,
+                        color: slateInk,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -655,7 +667,7 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
                   Text(
                     attachment.description,
                     textAlign: TextAlign.center,
-                    style: AppText.bodySmall.copyWith(color: graphiteInk),
+                    style: AppText.bodySmall.copyWith(color: slateInk),
                   ),
                 ],
               ),

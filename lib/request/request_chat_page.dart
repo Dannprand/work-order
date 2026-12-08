@@ -75,111 +75,139 @@ class _RequestChatPageState extends State<RequestChatPage> {
     }
   }
 
-  /// Satu baris ringkas: lawan bicara, perannya, tiket, dan statusnya.
+  /// Lawan bicara di atas, lalu tiket yang dibicarakan di baki berwarna
+  /// muda di dalam kartu, seperti baris penawaran pada Affirm.
   Widget _contactCard() => Container(
     key: const ValueKey('chat-contact-card'),
     margin: const EdgeInsets.symmetric(horizontal: pageInset),
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    padding: const EdgeInsets.all(12),
     decoration: cardSurface,
-    child: Row(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PersonAvatar(name: _otherUser, color: _ticketColor),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _otherUser,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w600),
+        Row(
+          children: [
+            PersonAvatar(name: _otherUser, color: _ticketColor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _otherUser,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.cardTitle.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    widget.isAssignedTask
+                        ? 'Pengirim tiket'
+                        : 'Petugas penanganan',
+                    style: AppText.caption,
+                  ),
+                ],
               ),
-              Text(
-                widget.isAssignedTask ? 'Pengirim tiket' : 'Petugas penanganan',
-                style: AppText.caption,
-              ),
-              const SizedBox(height: 2),
-              Text(widget.ticket.number, style: AppText.code),
-              Text(
-                widget.ticket.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.caption,
-              ),
-            ],
+            ),
+            const SizedBox(width: 8),
+            StatusTag(widget.ticket.status),
+          ],
+        ),
+        const SizedBox(height: 10),
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: _ticketColor.withValues(alpha: 0.07),
+            shape: panelShape(cut: AppCorner.small),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+            child: Row(
+              children: [
+                LeadingIcon(
+                  Icons.confirmation_number_outlined,
+                  size: 32,
+                  color: _ticketColor,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.ticket.number, style: AppText.code),
+                      Text(
+                        widget.ticket.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(width: 8),
-        StatusTag(widget.ticket.status),
       ],
     ),
   );
 
+  // Kolom pesan berbentuk pil dan tombol kirim bulat, seperti tombol dan
+  // isian pil pada referensi; tanpa bayangan.
   Widget _composer() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-    // Panel bergaris tipis, bukan pil melayang: kedalaman Cobalt datang dari
-    // kertas dan garis, bukan bayangan.
-    child: DecoratedBox(
-      decoration: cardSurface,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _messageController,
-                minLines: 1,
-                maxLines: 4,
-                textAlignVertical: TextAlignVertical.center,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.send,
-                // onEditingComplete menjaga keyboard tetap terbuka.
-                onEditingComplete: _sendMessage,
-                style: AppText.field.copyWith(height: 1.4),
-                decoration: InputDecoration(
-                  hintText: 'Tulis pesan',
-                  hintStyle: AppText.bodySmall.copyWith(color: muted),
-                  isDense: true,
-                  filled: true,
-                  fillColor: fieldFill,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 10,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.field),
-                    borderSide: const BorderSide(color: muted),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.field),
-                    borderSide: const BorderSide(color: muted),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.field),
-                    borderSide: BorderSide(color: _ticketColor, width: 2),
-                  ),
-                ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _messageController,
+            minLines: 1,
+            maxLines: 4,
+            textAlignVertical: TextAlignVertical.center,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.send,
+            // onEditingComplete menjaga keyboard tetap terbuka.
+            onEditingComplete: _sendMessage,
+            style: AppText.field.copyWith(height: 1.4),
+            decoration: InputDecoration(
+              hintText: 'Tulis pesan',
+              hintStyle: AppText.bodySmall.copyWith(color: muted),
+              isDense: true,
+              filled: true,
+              fillColor: fieldFill,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 13,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(color: ruleStrong),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(color: ruleStrong),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide(color: _ticketColor, width: 2),
               ),
             ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              tooltip: 'Kirim pesan',
-              onPressed: _sendMessage,
-              style: IconButton.styleFrom(
-                backgroundColor: _ticketColor,
-                foregroundColor: Colors.white,
-                fixedSize: const Size(44, 44),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.field),
-                ),
-              ),
-              icon: const Icon(Icons.send_rounded, size: 18),
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(width: 8),
+        IconButton.filled(
+          tooltip: 'Kirim pesan',
+          onPressed: _sendMessage,
+          style: IconButton.styleFrom(
+            backgroundColor: _ticketColor,
+            foregroundColor: Colors.white,
+            fixedSize: const Size(48, 48),
+            shape: const CircleBorder(),
+          ),
+          icon: const Icon(Icons.send_rounded, size: 18),
+        ),
+      ],
     ),
   );
 
@@ -233,10 +261,20 @@ class _ChatDateDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
+    // Pil kecil di tengah, seperti penanda tanggal pada aplikasi pesan.
     child: Center(
-      child: Text(
-        label,
-        style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+      child: DecoratedBox(
+        decoration: const ShapeDecoration(
+          color: paperRaised,
+          shape: StadiumBorder(),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Text(
+            label,
+            style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
       ),
     ),
   );

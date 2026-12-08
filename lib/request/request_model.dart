@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../shared/design_system.dart';
+
 class TicketAttachment {
   const TicketAttachment.asset({
     required String assetPath,
@@ -39,12 +41,12 @@ const sampleTicketAttachments = <TicketAttachment>[
 ];
 
 enum TicketStatus {
-  open('Terbuka', Icons.inbox_outlined, Color(0xff1654b4), Color(0xffe8f2ff)),
+  open('Terbuka', Icons.inbox_outlined, apricotInk, apricotTint),
   active(
     'Diproses',
     Icons.schedule_rounded,
-    Color(0xff885517),
-    Color(0xfffff2da),
+    blue,
+    softBlue,
   ),
   done('Selesai', Icons.check_rounded, Color(0xff166455), Color(0xffdff5ed)),
   waitingApproval(

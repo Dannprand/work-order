@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../shared/ui.dart';
 import 'request_model.dart';
+import 'request_widgets.dart';
 
 /// Ikhtisar halaman daftar: perspektif (tiket saya atau tugas untuk saya),
 /// total sebagai angka fokus, dan sebaran status dengan legenda bertulisan.
 ///
-/// Panel kertas bergaris tipis, bukan blok berwarna: Cobalt memakai warna
+/// Panel kertas bergaris tipis, bukan blok berwarna: Dusk memakai warna
 /// penuh hanya sebagai sinyal, dan sebaran tetap terbaca lewat teks.
 class RequestSummary extends StatelessWidget {
   const RequestSummary({
@@ -52,7 +53,7 @@ class RequestSummary extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('$total', style: AppText.figure),
+                    CountUp(total, style: AppText.figure),
                     const SizedBox(height: 4),
                     Text(
                       isAssigned ? 'Total tugas' : 'Total tiket',
@@ -70,25 +71,7 @@ class RequestSummary extends StatelessWidget {
               style: AppText.meta,
             )
           else ...[
-            ExcludeSemantics(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppCut.corner),
-                child: SizedBox(
-                  height: 6,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 3,
-                    children: [
-                      for (final status in present)
-                        Expanded(
-                          flex: counts[status]!,
-                          child: ColoredBox(color: status.color),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            StatusSpread(counts: counts),
             const SizedBox(height: 10),
             Wrap(
               spacing: 14,

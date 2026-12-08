@@ -170,8 +170,8 @@ class _NotificationCard extends StatelessWidget {
         : const Duration(milliseconds: 220);
     final unread = !item.read;
     final kind = _kindOf(item.title);
-    // Belum dibaca: garis cobalt. Sudah dibaca: garis tipis biasa.
-    final shape = cutShape(
+    // Belum dibaca: garis biru. Sudah dibaca: garis tipis biasa.
+    final shape = panelShape(
       side: BorderSide(
         color: unread ? blue : ticketLine,
         width: unread ? 1.4 : 1,

@@ -169,7 +169,7 @@ void main() {
     );
     expect(
       (activeFilter.decoration! as BoxDecoration).color,
-      const Color(0xff0040bb),
+      const Color(0xff2c337b),
     );
     await tester.tap(
       find.descendant(
@@ -184,7 +184,7 @@ void main() {
     );
 
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(navigation.indicatorShape, isA<CircleBorder>());
+    expect(navigation.indicatorColor, Colors.transparent);
     expect(navigation.destinations, hasLength(4));
     expect(
       find.descendant(
@@ -214,8 +214,9 @@ void main() {
     final requestCard = find.byKey(const ValueKey('request-card-3'));
     expectOnlyStatusIcons(requestCard);
     final requestCardShape =
-        tester.widget<Material>(requestCard).shape! as BeveledRectangleBorder;
-    expect(requestCardShape.side.color, const Color(0xffdadee4));
+        tester.widget<Material>(requestCard).shape! as RoundedRectangleBorder;
+    expect(requestCardShape.side, BorderSide.none);
+    expect(requestCardShape.borderRadius, const BorderRadius.all(Radius.circular(18)));
 
     final requestSearch = find.byKey(const ValueKey('request-search-field'));
     await tester.enterText(requestSearch, 'Budi Santoso');
@@ -238,7 +239,7 @@ void main() {
                   .decoration!
               as BoxDecoration)
           .color,
-      const Color(0xff0462d3),
+      const Color(0xff3e4999),
     );
     expect(find.text('Penggantian keyboard'), findsOneWidget);
     expect(find.text('Printer administrasi offline'), findsNothing);
@@ -257,7 +258,7 @@ void main() {
                   .decoration!
               as BoxDecoration)
           .color,
-      const Color(0xff0462d3),
+      const Color(0xff3e4999),
     );
     expect(find.text('Printer administrasi offline'), findsOneWidget);
     expect(find.text('Pemeriksaan AC ruang tunggu'), findsNothing);
@@ -373,7 +374,7 @@ void main() {
     );
     expect(
       (requestBubble.decoration! as BoxDecoration).color,
-      const Color(0xff0462d3),
+      const Color(0xff3e4999),
     );
     await tester.enterText(find.byType(TextField), 'Saya akan cek sekarang.');
     await tester.tap(find.byTooltip('Kirim pesan'));
@@ -439,8 +440,9 @@ void main() {
     final taskCard = find.byKey(const ValueKey('request-card-104'));
     expectOnlyStatusIcons(taskCard);
     final taskCardShape =
-        tester.widget<Material>(taskCard).shape! as BeveledRectangleBorder;
-    expect(taskCardShape.side.color, const Color(0xffdadee4));
+        tester.widget<Material>(taskCard).shape! as RoundedRectangleBorder;
+    expect(taskCardShape.side, BorderSide.none);
+    expect(taskCardShape.borderRadius, const BorderRadius.all(Radius.circular(18)));
     expect(find.text('Lampu ruang tunggu'), findsNothing);
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
@@ -455,7 +457,7 @@ void main() {
                   .decoration!
               as BoxDecoration)
           .color,
-      const Color(0xff0040bb),
+      const Color(0xff2c337b),
     );
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
@@ -536,7 +538,7 @@ void main() {
     );
     expect(
       (taskBubble.decoration! as BoxDecoration).color,
-      const Color(0xff0040bb),
+      const Color(0xff2c337b),
     );
   });
 
@@ -694,7 +696,7 @@ void main() {
     );
     expect(
       (editSheet.decoration! as BoxDecoration).borderRadius,
-      const BorderRadius.vertical(top: Radius.circular(16)),
+      const BorderRadius.vertical(top: Radius.circular(20)),
     );
     await tester.enterText(find.byType(TextFormField), 'Sari Putri');
     await tester.tap(find.text('Simpan'));

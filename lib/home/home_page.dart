@@ -101,6 +101,17 @@ class HomePage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 24),
           children: [
+            // 0. Ringkasan tugas: angka besar langsung di latar, seperti
+            // nilai total pada Binance, lalu hitungan status di kartu putih.
+            _Overview(
+              counts: counts,
+              total: controller.assignedTickets.length,
+              open: counts[TicketStatus.open]!,
+              active: counts[TicketStatus.active]!,
+              completed: counts[TicketStatus.done]!,
+              onStatus: (status) => onNavigate(2, filter: status),
+            ),
+            const SizedBox(height: 28),
             // 1. Aksi utama: membuat tiket ke unit tujuan.
             const SectionHeader(
               title: 'Butuh bantuan dari unit mana?',
@@ -124,20 +135,12 @@ class HomePage extends StatelessWidget {
             ),
 
             // 2. Pekerjaan yang harus saya kerjakan.
-            const SizedBox(height: 26),
+            const SizedBox(height: 28),
             SectionHeader(
               title: 'Tugas saya',
               actionLabel: hasMoreAssignments ? 'Semua tugas' : null,
               onAction: () => onNavigate(2),
             ),
-            _Overview(
-              total: controller.assignedTickets.length,
-              open: counts[TicketStatus.open]!,
-              active: counts[TicketStatus.active]!,
-              completed: counts[TicketStatus.done]!,
-              onStatus: (status) => onNavigate(2, filter: status),
-            ),
-            const SizedBox(height: 16),
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
               child: Text('Tugas terbaru', style: AppText.label),
@@ -208,10 +211,11 @@ class HomePage extends StatelessWidget {
   );
 }
 
-/// Ringkasan tugas: total sebagai angka fokus, lalu tiga status yang dapat
-/// diketuk untuk membuka daftar tugas yang sudah tersaring.
+/// Ringkasan tugas: total sebagai angka fokus di atas latar (tanpa panel),
+/// lalu tiga status yang dapat diketuk untuk membuka daftar tersaring.
 class _Overview extends StatelessWidget {
   const _Overview({
+    required this.counts,
     required this.total,
     required this.open,
     required this.active,
@@ -220,58 +224,65 @@ class _Overview extends StatelessWidget {
   });
 
   final ValueChanged<TicketStatus> onStatus;
+  final Map<TicketStatus, int> counts;
   final int total;
   final int open;
   final int active;
   final int completed;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Column(
     key: const ValueKey('assigned-task-overview'),
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-    decoration: cardSurface,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text.rich(
-          key: const ValueKey('assigned-task-date-heading'),
-          TextSpan(
-            children: [
-              const TextSpan(text: 'Total tugas, '),
-              TextSpan(
-                text: _todayDateLabel(),
-                style: const TextStyle(
-                  color: ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          style: AppText.meta,
-        ),
-        const SizedBox(height: 8),
-        Text('$total', style: AppText.figure),
-        const SizedBox(height: 14),
-        const Divider(height: 1, color: ticketLine),
-        const SizedBox(height: 4),
-        Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text.rich(
+        key: const ValueKey('assigned-task-date-heading'),
+        TextSpan(
           children: [
-            for (final (status, count) in [
-              (TicketStatus.open, open),
-              (TicketStatus.active, active),
-              (TicketStatus.done, completed),
-            ])
-              Expanded(
-                child: _StatusCount(
-                  status: status,
-                  count: count,
-                  onTap: () => onStatus(status),
-                ),
-              ),
+            const TextSpan(text: 'Total tugas, '),
+            TextSpan(
+              text: _todayDateLabel(),
+              style: const TextStyle(color: ink, fontWeight: FontWeight.w600),
+            ),
           ],
         ),
-      ],
-    ),
+        style: AppText.meta,
+      ),
+      const SizedBox(height: 6),
+      CountUp(total, style: AppText.figure.copyWith(fontSize: 48)),
+      const SizedBox(height: 14),
+      // Sebaran semua status tugas; angkanya ada di kartu di bawahnya.
+      StatusSpread(counts: counts),
+      const SizedBox(height: 14),
+      DecoratedBox(
+        decoration: cardSurface,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Row(
+            children: [
+              for (final (index, (status, count)) in [
+                (TicketStatus.open, open),
+                (TicketStatus.active, active),
+                (TicketStatus.done, completed),
+              ].indexed) ...[
+                if (index > 0)
+                  const SizedBox(
+                    height: 36,
+                    child: VerticalDivider(width: 1, color: ticketLine),
+                  ),
+                Expanded(
+                  child: _StatusCount(
+                    status: status,
+                    count: count,
+                    onTap: () => onStatus(status),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ],
   );
 }
 
@@ -294,17 +305,17 @@ class _StatusCount extends StatelessWidget {
     child: InkWell(
       key: ValueKey('home-status-${status.name}'),
       onTap: onTap,
-      customBorder: cutShape(cut: AppCut.small),
+      customBorder: panelShape(cut: AppCorner.small),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('$count', style: AppText.count),
               const SizedBox(height: 2),
-              // Ikon status, bukan titik warna: status terbaca tanpa warna.
+              // Ikon status, bukan titik warna, selalu bersama labelnya.
               Row(
                 children: [
                   Icon(status.icon, size: 14, color: status.color),
@@ -341,22 +352,40 @@ class _UnitTile extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
+      // Kartu dua kolom seperti Binance: ikon berwarna di atas, nama unit,
+      // lalu ajakan singkat. Warna membedakan unit sekilas.
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Ikon unit polos, tanpa lingkaran: penanda jenis, bukan hiasan.
-            ExcludeSemantics(child: Icon(unit.icon, size: 22, color: blue)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                unit.name,
-                maxLines: 2,
-                style: AppText.bodySmall.copyWith(
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                ),
+            LeadingIcon(unit.icon, color: unitColor(unit)),
+            const SizedBox(height: 12),
+            Text(
+              unit.name,
+              maxLines: 2,
+              style: AppText.bodySmall.copyWith(
+                height: 1.3,
+                fontWeight: FontWeight.w600,
               ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Buat tiket',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.meta.copyWith(color: unitColor(unit)),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: unitColor(unit),
+                ),
+              ],
             ),
           ],
         ),

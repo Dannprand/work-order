@@ -73,8 +73,19 @@ class _LoginPageState extends State<LoginPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Center(child: _HelpdeskIllustration()),
-                          const SizedBox(height: 16),
+                          // Ilustrasi di panel biru muda, lalu sapaan besar
+                          // rata kiri dan formulir di kartu putih (Wise).
+                          DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: softBlue.withValues(alpha: 0.6),
+                              shape: panelShape(),
+                            ),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Center(child: _HelpdeskIllustration()),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
                           _buildForm(context),
                         ],
                       ),
@@ -101,7 +112,7 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _FormBrand(),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
         TextFormField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
@@ -188,19 +199,24 @@ class _FormBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
         'Login',
-        textAlign: TextAlign.center,
         style: TextStyle(
           fontFamily: appFont,
-          fontSize: 24,
+          fontSize: 30,
           fontWeight: FontWeight.w600,
           color: ink,
           // Tracking -0.015em: Manrope sudah rapat.
-          letterSpacing: -0.36,
+          letterSpacing: -0.45,
           height: 1.12,
         ),
+      ),
+      SizedBox(height: 6),
+      Text(
+        'Masuk dengan akun kerja untuk membuat dan mengikuti tiket.',
+        style: AppText.bodySmall,
       ),
     ],
   );

@@ -37,6 +37,8 @@ migrate_working_dir/
 .agent/
 .agents/
 .claude/
+docs/
+anti-slop/
 CLAUDE.md
 DESIGN.MD
 UI_CONTEXT.md

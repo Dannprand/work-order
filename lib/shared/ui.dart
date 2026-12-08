@@ -26,7 +26,8 @@ class SectionTitle extends StatelessWidget {
     padding: EdgeInsets.only(top: top, bottom: 10),
     child: Semantics(
       header: true,
-      child: Text(text, style: AppText.section),
+      // Judul bagian setingkat di bawah judul halaman, seperti Wise.
+      child: Text(text, style: AppText.section.copyWith(fontSize: 16)),
     ),
   );
 }
@@ -57,7 +58,9 @@ class SectionHeader extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(title, style: AppText.section),
+                // Judul bagian besar seperti Wise: bagian halaman terbaca
+                // dari ukuran judul, bukan dari kotak atau garis.
+                child: Text(title, style: AppText.intro),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
@@ -68,15 +71,22 @@ class SectionHeader extends StatelessWidget {
         ),
         if (actionLabel != null) ...[
           const SizedBox(width: 8),
-          TextButton(
+          // Tautan dengan chevron: memberi tahu bahwa teks ini membuka
+          // halaman lain, bukan sekadar keterangan.
+          TextButton.icon(
             onPressed: onAction,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            label: Text(actionLabel!),
             style: TextButton.styleFrom(
               foregroundColor: blue,
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              backgroundColor: softBlue.withValues(alpha: 0.5),
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              shape: const StadiumBorder(),
               textStyle: AppText.action,
             ),
-            child: Text(actionLabel!),
           ),
         ],
       ],
@@ -88,42 +98,22 @@ class SectionHeader extends StatelessWidget {
 // Permukaan dan baris
 // ---------------------------------------------------------------------------
 
-/// Sudut Cobalt: kiri atas dan kanan bawah dipotong, dua lainnya nyaris
-/// siku. Bentuk ini penanda identitas, jadi dipakai di semua kartu.
-const _cutCorners = BorderRadius.only(
-  topLeft: Radius.circular(AppCut.large),
-  topRight: Radius.circular(AppCut.corner),
-  bottomRight: Radius.circular(AppCut.large),
-  bottomLeft: Radius.circular(AppCut.corner),
+/// Kartu putih bersudut lembut di atas latar abu-abu kebiruan, tanpa garis
+/// tepi. Selisih warna kartu dan latar sudah cukup memisahkan keduanya.
+const cardShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
 );
 
-const _smallCutCorners = BorderRadius.only(
-  topLeft: Radius.circular(AppCut.small),
-  topRight: Radius.circular(AppCut.corner),
-  bottomRight: Radius.circular(AppCut.small),
-  bottomLeft: Radius.circular(AppCut.corner),
-);
+const cardSurface = ShapeDecoration(color: fieldFill, shape: cardShape);
 
-const cardShape = BeveledRectangleBorder(
-  borderRadius: _cutCorners,
-  side: BorderSide(color: ticketLine),
-);
-
-const cardSurface = ShapeDecoration(color: Colors.white, shape: cardShape);
-
-/// Sudut terpotong untuk permukaan selain kartu putih standar: panel berwarna,
-/// kotak di dalam panel (`AppCut.small`), chip, dan dialog.
-BeveledRectangleBorder cutShape({
-  double cut = AppCut.large,
+/// Sudut lembut untuk permukaan selain kartu standar: panel slate, kotak di
+/// dalam panel (`AppCorner.small`), chip, dan dialog.
+RoundedRectangleBorder panelShape({
+  double cut = AppCorner.large,
   BorderSide side = BorderSide.none,
-}) => BeveledRectangleBorder(
+}) => RoundedRectangleBorder(
   side: side,
-  borderRadius: BorderRadius.only(
-    topLeft: Radius.circular(cut),
-    topRight: const Radius.circular(AppCut.corner),
-    bottomRight: Radius.circular(cut),
-    bottomLeft: const Radius.circular(AppCut.corner),
-  ),
+  borderRadius: BorderRadius.circular(cut),
 );
 
 const cardDivider = Divider(height: 28, thickness: 1, color: ticketLine);
@@ -159,7 +149,7 @@ class Panel extends StatelessWidget {
 }
 
 /// Ikon polos penanda jenis item. Tanpa lingkaran berwarna: lingkaran ikon
-/// di setiap baris adalah pola template, dan Cobalt tidak memakainya.
+/// di setiap baris adalah pola template, dan Dusk tidak memakainya.
 /// Kotak `size` dipertahankan agar teks di sebelahnya tetap sejajar.
 class LeadingIcon extends StatelessWidget {
   const LeadingIcon(
@@ -173,12 +163,40 @@ class LeadingIcon extends StatelessWidget {
   final double size;
   final Color color;
 
+  // Ikon di lingkaran basuhan warnanya sendiri, seperti ikon penawaran di
+  // Affirm: memberi warna pada daftar tanpa blok berwarna penuh.
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox.square(
-      dimension: size,
-      child: Icon(icon, color: color, size: size * 0.6),
+    child: DecoratedBox(
+      decoration: ShapeDecoration(
+        color: color.withValues(alpha: 0.12),
+        shape: const CircleBorder(),
+      ),
+      child: SizedBox.square(
+        dimension: size,
+        child: Icon(icon, color: color, size: size * 0.5),
+      ),
     ),
+  );
+}
+
+/// Angka yang menghitung naik saat pertama tampil. Tanpa animasi bila
+/// pengguna mematikan animasi.
+class CountUp extends StatelessWidget {
+  const CountUp(this.value, {super.key, required this.style});
+
+  final int value;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: value.toDouble()),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 600),
+    curve: Curves.easeOutCubic,
+    builder: (context, current, child) =>
+        Text('${current.round()}', style: style),
   );
 }
 
@@ -189,6 +207,7 @@ class PanelRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon,
+    this.iconColor = accentBlue,
     this.trailing,
     this.onTap,
   });
@@ -196,6 +215,7 @@ class PanelRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
+  final Color iconColor;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -204,7 +224,9 @@ class PanelRow extends StatelessWidget {
     onTap: onTap,
     minTileHeight: 56,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-    leading: icon == null ? null : LeadingIcon(icon!, size: 36),
+    leading: icon == null
+        ? null
+        : LeadingIcon(icon!, size: 36, color: iconColor),
     title: Text(
       title,
       style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
@@ -223,7 +245,7 @@ class PanelRow extends StatelessWidget {
   );
 }
 
-/// Label berwarna lembut dengan sudut terpotong kecil. Selalu berisi teks agar
+/// Pil berwarna lembut seperti pil keterangan Affirm. Selalu berisi teks agar
 /// tidak bergantung warna saja.
 class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, required this.color, required this.tint});
@@ -234,12 +256,9 @@ class Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(
-      color: tint,
-      shape: const BeveledRectangleBorder(borderRadius: _smallCutCorners),
-    ),
+    decoration: ShapeDecoration(color: tint, shape: const StadiumBorder()),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       child: Text(text, style: AppText.chip.copyWith(color: color)),
     ),
   );
@@ -510,7 +529,7 @@ OutlineInputBorder _fieldBorder(Color color, [double width = 1]) =>
     );
 
 /// Gaya isian standar: sudut kecil, isi hampir putih, tepi `muted` agar batas
-/// isian terlihat (kontras 3:1 untuk komponen), fokus cobalt 2 px.
+/// isian terlihat (kontras 3:1 untuk komponen), fokus biru 2 px.
 InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
     InputDecoration(
       labelText: label,
@@ -600,75 +619,8 @@ class AppDropdownField<T> extends StatelessWidget {
 // Tombol
 // ---------------------------------------------------------------------------
 
-/// Tombol "keycap" Cobalt: tepi bawah 3 px yang hilang saat ditekan, sehingga
-/// tombol terasa turun. Tepi ini satu-satunya kedalaman pada tombol.
-class _KeycapBorder extends OutlinedBorder {
-  const _KeycapBorder({super.side, required this.edge, this.depth = 3});
-
-  final Color edge;
-  final double depth;
-
-  static const _radius = BorderRadius.all(Radius.circular(AppRadius.field));
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.only(bottom: depth);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRRect(_radius.toRRect(rect));
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRRect(_radius.toRRect(rect).deflate(side.strokeInset));
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    final shape = _radius.toRRect(rect);
-    if (depth > 0) {
-      canvas
-        ..save()
-        ..clipRRect(shape)
-        ..drawRect(
-          Rect.fromLTRB(
-            rect.left,
-            rect.bottom - depth,
-            rect.right,
-            rect.bottom,
-          ),
-          Paint()..color = edge,
-        )
-        ..restore();
-    }
-    if (side.style != BorderStyle.none) {
-      canvas.drawRRect(shape.deflate(side.strokeInset), side.toPaint());
-    }
-  }
-
-  @override
-  _KeycapBorder copyWith({BorderSide? side}) =>
-      _KeycapBorder(side: side ?? this.side, edge: edge, depth: depth);
-
-  @override
-  ShapeBorder scale(double t) =>
-      _KeycapBorder(side: side.scale(t), edge: edge, depth: depth * t);
-}
-
-/// Tepi tombol saat diam; hilang saat ditekan atau nonaktif.
-WidgetStateProperty<OutlinedBorder> _keycap(Color edge) =>
-    WidgetStateProperty.resolveWith(
-      (states) => _KeycapBorder(
-        edge: edge,
-        depth:
-            states.contains(WidgetState.pressed) ||
-                states.contains(WidgetState.disabled)
-            ? 0
-            : 3,
-      ),
-    );
-
-/// Tepi tombol berwarna diturunkan dari warnanya sendiri, sehingga tombol
-/// navy, cobalt, maupun merah tetap punya tepi yang serasi.
-Color _edgeOf(Color color) => Color.lerp(color, ink, 0.4)!;
+/// Tombol pil Dusk: datar, tanpa bayangan; kedalaman datang dari warna.
+const _pill = StadiumBorder();
 
 ButtonStyle _filled(Color color, Size minimumSize, EdgeInsets? padding) =>
     FilledButton.styleFrom(
@@ -679,7 +631,8 @@ ButtonStyle _filled(Color color, Size minimumSize, EdgeInsets? padding) =>
       minimumSize: minimumSize,
       padding: padding,
       textStyle: AppText.action.copyWith(fontSize: 14),
-    ).copyWith(shape: _keycap(_edgeOf(color)));
+      shape: _pill,
+    );
 
 ButtonStyle _outlined(Color color, Size minimumSize, EdgeInsets? padding) =>
     OutlinedButton.styleFrom(
@@ -689,7 +642,8 @@ ButtonStyle _outlined(Color color, Size minimumSize, EdgeInsets? padding) =>
       minimumSize: minimumSize,
       padding: padding,
       textStyle: AppText.action.copyWith(fontSize: 14),
-    ).copyWith(shape: _keycap(keyEdge));
+      shape: _pill,
+    );
 
 /// Aksi utama selebar wadah.
 ButtonStyle primaryButton([Color color = accentBlue]) =>
@@ -712,13 +666,14 @@ ButtonStyle compactOutlinedButton([Color color = accentBlue]) => _outlined(
   const EdgeInsets.symmetric(horizontal: 12),
 );
 
-/// Tombol ikon pendamping (misalnya chat) dengan bentuk keycap yang sama.
+/// Tombol ikon pendamping (misalnya chat), bulat seperti tombol pil.
 ButtonStyle iconKeyButton([Color color = accentBlue]) => IconButton.styleFrom(
   foregroundColor: color,
   backgroundColor: fieldFill,
   side: const BorderSide(color: ruleStrong),
   fixedSize: const Size.square(46),
-).copyWith(shape: _keycap(keyEdge));
+  shape: const CircleBorder(),
+);
 
 // ---------------------------------------------------------------------------
 // Lembar bawah

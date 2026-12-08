@@ -126,7 +126,7 @@ class HelpdeskPageFrame extends StatelessWidget {
   );
 
   Widget _navigationBar(BuildContext context) => DecoratedBox(
-    // Garis tipis, bukan bayangan: Cobalt memisahkan permukaan dengan
+    // Garis tipis, bukan bayangan: Dusk memisahkan permukaan dengan
     // hairline dan tingkat kertas.
     decoration: const BoxDecoration(
       color: Colors.white,
@@ -149,8 +149,9 @@ class HelpdeskPageFrame extends StatelessWidget {
           height: 64,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
-          indicatorColor: softBlue,
-          indicatorShape: const CircleBorder(),
+          // Tanpa indikator: tab aktif cukup ditandai ikon terisi dan
+          // label biru, seperti bilah navigasi pada referensi.
+          indicatorColor: Colors.transparent,
           selectedIndex: selectedTab,
           onDestinationSelected: onNavigate,
           destinations: const [

@@ -2,51 +2,56 @@ import 'package:flutter/material.dart';
 
 /// Satu sumber token visual Ciputra Hospital Helpdesk.
 ///
-/// Nilai mengikuti tema Cobalt di `DESIGN.md`. File lain cukup memakai
-/// konstanta di sini, jangan menulis ulang warna atau ukuran mentah.
+/// Nilai mengikuti tema Dusk versi terang di `DESIGN.md`. File lain cukup
+/// memakai konstanta di sini, jangan menulis ulang warna atau ukuran mentah.
 
 // ---------------------------------------------------------------------------
 // Warna
 // ---------------------------------------------------------------------------
 
-/// Teks utama (Cobalt `ink`).
-const ink = Color(0xff111825);
+/// Teks utama (Dusk `well-ink`).
+const ink = Color(0xff151820);
 
-/// Teks pendukung (Cobalt `muted`, kontras 5.8:1 pada `mist`).
-const muted = Color(0xff5d646e);
+/// Teks pendukung abu-abu dingin.
+const muted = Color(0xff545b69);
 
-/// Sinyal cobalt: satu aksi utama per layar, navigasi aktif, fokus.
-const blue = Color(0xff0462d3);
+/// Biru periwinkle dalam: satu aksi utama per layar, navigasi aktif, fokus
+/// (Dusk `accent-deep`, kontras 7.0:1 pada `mist`).
+const blue = Color(0xff3e4999);
 
-/// Aksi tiket memakai sinyal yang sama; Cobalt hanya punya satu aksen.
+/// Aksi tiket memakai sinyal yang sama.
 const accentBlue = blue;
 
-/// Konteks tugas yang ditugaskan kepada saya (Cobalt `accentDeep`).
-const navy = Color(0xff0040bb);
+/// Konteks tugas yang ditugaskan kepada saya: biru yang lebih dalam.
+const navy = Color(0xff2c337b);
 
-/// Kertas halaman dan scaffold (Cobalt `paper`).
-const mist = Color(0xfff8fbfe);
+/// Latar halaman: abu-abu kebiruan pucat (seperti Affirm), selaras dengan
+/// biru utama; kartu putih berdiri di atasnya tanpa garis.
+const mist = Color(0xfff1f3f7);
 
-/// Kertas tingkat dua untuk ujung gradasi latar (Cobalt `paper2`).
-const paperRaised = Color(0xffeff3f8);
+/// Latar tingkat dua: baki segmented control dan isian.
+const paperRaised = Color(0xffe6e9f0);
 
-/// Hairline kartu, pemisah, dan bingkai isian (Cobalt `rule`).
-const ticketLine = Color(0xffdadee4);
+/// Pemisah baris dan bingkai tipis (Dusk `well-rule`).
+const ticketLine = Color(0xffdce0e8);
 
-/// Isian formulir dan muka tombol sekunder (Cobalt `keyFace`).
-const fieldFill = Color(0xfffcfdff);
+/// Muka kartu dan tombol sekunder (Dusk `card`).
+const fieldFill = Color(0xffffffff);
 
-/// Basuhan cobalt untuk ikon dan pilihan aktif (Cobalt `accentWash`).
-const softBlue = Color(0xffe3f0ff);
+/// Basuhan periwinkle untuk pilihan aktif (Dusk `accent-soft`).
+const softBlue = Color(0xffd9e0fb);
 
-/// Kertas cekung untuk tombol nonaktif dan baki pilihan (Cobalt `paper3`).
-const paperSunken = Color(0xffe3e8ef);
+/// Tombol nonaktif dan baki yang lebih dalam.
+const paperSunken = Color(0xffdde1e9);
 
-/// Garis yang lebih tegas: pegangan lembar bawah (Cobalt `rule2`).
-const ruleStrong = Color(0xffc2c8cf);
+/// Garis yang lebih tegas: pegangan lembar bawah, border tombol sekunder.
+const ruleStrong = Color(0xffbfc6d1);
 
-/// Tepi bawah tombol sekunder (Cobalt `keyEdge`).
-const keyEdge = Color(0xffb7bec8);
+/// Sinyal kedua Dusk: apricot untuk yang terbuka atau menunggu. Teks memakai
+/// `apricotInk` (5.7:1 pada kartu); `apricot` hanya di atas slate.
+const apricot = Color(0xfff4ba87);
+const apricotInk = Color(0xff985521);
+const apricotTint = Color(0xfffcecd9);
 
 /// Aksi berisiko (tolak, batalkan, keluar).
 const danger = Color(0xffa63333);
@@ -63,23 +68,26 @@ const unreadDot = Color(0xffe5484d);
 const ratingStar = Color(0xffb57c0f);
 
 // ---------------------------------------------------------------------------
-// Grafit: satu-satunya permukaan gelap, paling banyak satu per layar
+// Slate: satu-satunya permukaan gelap, paling banyak satu per layar
 // ---------------------------------------------------------------------------
 
-/// Panel gelap, misalnya slip detail tiket (Cobalt `graphite`).
-const graphite = Color(0xff121823);
+/// Panel gelap: ringkasan Beranda dan slip detail tiket (Dusk `paper`).
+const slate = Color(0xff151820);
 
-/// Baris terpilih di atas grafit (Cobalt `graphite2`).
-const graphiteRaised = Color(0xff1e2532);
+/// Bagian terangkat di atas slate.
+const slateRaised = Color(0xff1f2330);
 
-/// Teks utama di atas grafit (kontras 14.4:1).
-const graphiteInk = Color(0xffe3e8ee);
+/// Teks utama di atas slate.
+const slateInk = Color(0xfff4f1ed);
 
-/// Teks pendukung di atas grafit (kontras 6.4:1).
-const graphiteMuted = Color(0xff939ca9);
+/// Teks pendukung di atas slate (kontras 7.1:1).
+const slateMuted = Color(0xff999fa9);
 
-/// Lapisan penghalang layar saat memproses (kertas Cobalt, nyaris pekat).
-const processingScrim = Color(0xeaf8fbfe);
+/// Periwinkle terang: sinyal biru di atas slate (9.1:1).
+const slateSignal = Color(0xffa0b0f4);
+
+/// Lapisan penghalang layar saat memproses (`mist`, nyaris pekat).
+const processingScrim = Color(0xeaf1f3f7);
 
 // ---------------------------------------------------------------------------
 // Tata letak dan bentuk
@@ -91,34 +99,33 @@ const pageInset = 22.0;
 /// Lebar maksimum isi halaman.
 const pageMaxWidth = 560.0;
 
-/// Cobalt memakai sudut kecil yang presisi; hierarki datang dari kertas dan
-/// hairline, bukan dari radius besar.
+/// Dusk memakai sudut lembut: kartu 18, bagian dalam 10, tombol pil.
 abstract final class AppRadius {
   /// Kartu isi biasa.
-  static const card = 8.0;
+  static const card = 18.0;
 
   /// Kartu ringkasan yang menonjol.
-  static const overview = 8.0;
+  static const overview = 18.0;
 
   /// Kartu ringkas di Beranda dan baris daftar.
-  static const compact = 8.0;
+  static const compact = 14.0;
 
-  /// Isian formulir dan tombol.
-  static const field = 6.0;
+  /// Isian formulir, chip, dan kotak di dalam kartu.
+  static const field = 10.0;
 
-  /// Sudut atas lembar bawah; lebih besar agar tepi lembar tetap terbaca.
-  static const sheet = 16.0;
+  /// Sudut atas lembar bawah.
+  static const sheet = 20.0;
 }
 
-/// Potongan sudut Cobalt: dua sudut berseberangan dipotong, dua lainnya kecil.
-abstract final class AppCut {
-  /// Kartu dan panel.
-  static const large = 16.0;
+/// Sudut panel yang tidak memakai `cardSurface`.
+abstract final class AppCorner {
+  /// Panel dan dialog.
+  static const large = 18.0;
 
-  /// Bagian kecil seperti label.
-  static const small = 8.0;
+  /// Kotak di dalam panel, chip, dan label.
+  static const small = 10.0;
 
-  /// Dua sudut yang tidak dipotong.
+  /// Batang tipis seperti bilah sebaran.
   static const corner = 4.0;
 }
 

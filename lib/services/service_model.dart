@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../shared/design_system.dart';
+
 /// Isian tambahan khusus satu layanan. Tanpa [options] berarti teks bebas.
 class ServiceField {
   const ServiceField(this.label, [this.options = const []]);
@@ -114,3 +116,8 @@ const serviceUnits = [
 ];
 
 const buildings = ['Gedung utama', 'Gedung rawat inap', 'Gedung penunjang'];
+
+/// Warna penanda unit, bergantian agar unit yang bersebelahan mudah
+/// dibedakan di Beranda dan katalog layanan. Bukan warna status.
+Color unitColor(ServiceUnit unit) =>
+    serviceUnits.indexOf(unit).isEven ? blue : success;

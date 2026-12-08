@@ -385,11 +385,12 @@ class _FilterChoiceChip extends StatelessWidget {
     label: Text(label),
     selected: selected,
     onSelected: (_) => onSelected(),
-    backgroundColor: fieldFill,
-    selectedColor: accentColor,
-    side: BorderSide(color: selected ? accentColor : ticketLine),
-    shape: cutShape(cut: AppCut.small),
-    labelStyle: AppText.action.copyWith(color: selected ? Colors.white : ink),
+    // Gaya baki: pilihan aktif kartu terang bertepi aksen, sisanya abu-abu.
+    backgroundColor: paperRaised,
+    selectedColor: fieldFill,
+    side: selected ? BorderSide(color: accentColor) : BorderSide.none,
+    shape: panelShape(cut: AppCorner.small),
+    labelStyle: AppText.action.copyWith(color: selected ? accentColor : muted),
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
   );
 }

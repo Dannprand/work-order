@@ -133,10 +133,13 @@ class LoanItemPage extends StatelessWidget {
             child: ListView(
               padding: pagePadding,
               children: [
+                _ItemHero(
+                  item: item,
+                  inUse: used.fold(0, (sum, loan) => sum + loan.quantity),
+                ),
+                const SizedBox(height: 12),
                 InfoCard(
                   children: [
-                    _heading(item.icon, item.name, _stockTag(item)),
-                    cardDivider,
                     InfoRow('Kondisi', item.condition),
                     InfoRow('Dikelola oleh', item.unit),
                     InfoRow(
@@ -496,4 +499,75 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
       );
     },
   );
+}
+
+/// Kepala detail barang seperti kartu nilai Affirm: ikon besar, jumlah
+/// tersedia sebagai angka fokus, lalu bilah ketersediaan dari data pinjaman.
+class _ItemHero extends StatelessWidget {
+  const _ItemHero({required this.item, required this.inUse});
+
+  final LoanItem item;
+  final int inUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = item.stock + inUse;
+    final color = item.stock == 0 ? danger : success;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+      decoration: cardSurface,
+      child: Column(
+        children: [
+          LeadingIcon(item.icon, size: 64),
+          const SizedBox(height: 12),
+          Text(item.name, textAlign: TextAlign.center, style: AppText.intro),
+          const SizedBox(height: 14),
+          Text('Tersedia', style: AppText.meta),
+          const SizedBox(height: 2),
+          CountUp(
+            item.stock,
+            style: AppText.figure.copyWith(fontSize: 44, color: color),
+          ),
+          // Angka sudah menyebut jumlah tersedia; pil hanya saat stok habis.
+          if (item.stock == 0) ...[
+            const SizedBox(height: 10),
+            _stockTag(item),
+          ],
+          if (total > 0) ...[
+            const SizedBox(height: 16),
+            ExcludeSemantics(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: item.stock / total),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) => ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: value,
+                    minHeight: 8,
+                    color: success,
+                    backgroundColor: paperRaised,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${item.stock} tersedia', style: AppText.meta),
+                ),
+                Text(
+                  '$inUse terpakai',
+                  style: AppText.meta,
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

@@ -113,6 +113,7 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
                 for (final service in services)
                   PanelRow(
                     icon: service.icon,
+                    iconColor: unitColor(unit),
                     title: service.name,
                     subtitle: service.isLoan
                         ? '${service.description} (peminjaman)'
@@ -249,8 +250,8 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     padding: const EdgeInsets.all(8),
     decoration: ShapeDecoration(
       color: fieldFill,
-      shape: cutShape(
-        cut: AppCut.small,
+      shape: panelShape(
+        cut: AppCorner.small,
         side: const BorderSide(color: ticketLine),
       ),
     ),
@@ -552,8 +553,8 @@ class _SuccessPage extends StatelessWidget {
                               padding: const EdgeInsets.all(14),
                               decoration: ShapeDecoration(
                                 color: fieldFill,
-                                shape: cutShape(
-                                  cut: AppCut.small,
+                                shape: panelShape(
+                                  cut: AppCorner.small,
                                   side: const BorderSide(color: ticketLine),
                                 ),
                               ),

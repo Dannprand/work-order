@@ -68,7 +68,7 @@ String formatTicketDate(DateTime date) {
   return '$day $month ${localDate.year}, $hour:$minute';
 }
 
-/// Status tiket sebagai teks plus satu ikon, tanpa chip berisi warna: Cobalt
+/// Status tiket sebagai teks plus satu ikon, tanpa chip berisi warna: Dusk
 /// memakai warna penuh hanya untuk sinyal, dan label tetap terbaca tanpa warna.
 class StatusTag extends StatelessWidget {
   const StatusTag(this.status, {super.key});
@@ -146,6 +146,56 @@ class TicketCard extends StatelessWidget {
       ],
       footer: formatTicketDate(ticket.createdAt),
       onTap: onTap,
+    );
+  }
+}
+
+/// Bilah sebaran status yang tumbuh dari kiri saat tampil, seperti bilah
+/// valuasi pada Binance. Hanya hiasan data: jumlahnya selalu ditulis juga
+/// di legenda atau hitungan di dekatnya.
+class StatusSpread extends StatelessWidget {
+  const StatusSpread({super.key, required this.counts, this.height = 8});
+
+  final Map<TicketStatus, int> counts;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final present = [
+      for (final status in TicketStatus.values)
+        if ((counts[status] ?? 0) > 0) status,
+    ];
+    if (present.isEmpty) return const SizedBox.shrink();
+    return ExcludeSemantics(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, child) => ClipRRect(
+          borderRadius: BorderRadius.circular(height),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            widthFactor: progress,
+            child: child,
+          ),
+        ),
+        child: SizedBox(
+          height: height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 3,
+            children: [
+              for (final status in present)
+                Expanded(
+                  flex: counts[status]!,
+                  child: ColoredBox(color: status.color),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -5,14 +5,13 @@ import 'design_system.dart';
 
 export 'design_system.dart';
 
-/// Latar semua halaman: gradasi kertas Cobalt yang nyaris datar,
-/// satu-satunya gradien yang diizinkan `DESIGN.md`.
+/// Latar semua halaman: abu-abu kebiruan `mist` yang rata. Tetap berbentuk gradien
+/// (dua warna sama) karena `BackgroundSlice` melukis potongannya.
 const helpdeskBackground = BoxDecoration(
   gradient: LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [paperRaised, mist, paperRaised],
-    stops: [0, 0.52, 1],
+    colors: [mist, mist],
   ),
 );
 

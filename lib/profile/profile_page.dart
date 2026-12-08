@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../loan/loan_model.dart';
 import '../loan/loan_pages.dart';
 import '../more/more_pages.dart';
 import '../request/request_model.dart';
@@ -55,6 +56,18 @@ class ProfilePage extends StatelessWidget {
             unit: attributes[ProfileAttribute.unit],
             role: attributes[ProfileAttribute.role],
           ),
+          const SizedBox(height: 18),
+          _Stats(
+            tickets: controller.requests.where((t) => t.isRunning).length,
+            tasks: controller.assignedTickets.where((t) => t.isRunning).length,
+            loans: controller.myLoans
+                .where(
+                  (loan) =>
+                      loan.status != LoanStatus.returned &&
+                      loan.status != LoanStatus.rejected,
+                )
+                .length,
+          ),
           const SectionTitle('Informasi pribadi'),
           Panel(
             children: [
@@ -79,23 +92,27 @@ class ProfilePage extends StatelessWidget {
             children: [
               PanelRow(
                 icon: Icons.inventory_2_outlined,
+                iconColor: success,
                 title: 'Peminjaman saya',
                 onTap: () =>
                     pushPage(context, MyLoansPage(controller: controller)),
               ),
               PanelRow(
                 icon: Icons.menu_book_outlined,
+                iconColor: apricotInk,
                 title: 'Panduan',
                 onTap: () => pushPage(context, const FaqPage()),
               ),
               PanelRow(
                 icon: Icons.notifications_none_rounded,
+                iconColor: navy,
                 title: 'Pengaturan notifikasi',
                 onTap: () =>
                     pushPage(context, const NotificationSettingsPage()),
               ),
               PanelRow(
                 icon: Icons.info_outline_rounded,
+                iconColor: muted,
                 title: 'Tentang aplikasi',
                 onTap: () => pushPage(context, const AboutHelpdeskPage()),
               ),
@@ -187,7 +204,9 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
   );
 }
 
-/// Kartu identitas. Unit dan jabatan ditetapkan admin, jadi hanya dibaca.
+/// Kepala profil seperti sapaan Wise: avatar dan nama besar langsung di
+/// latar, lalu unit dan jabatan sebagai pil. Unit dan jabatan ditetapkan
+/// admin, jadi hanya dibaca.
 class _Identity extends StatelessWidget {
   const _Identity({required this.name, this.unit, this.role});
 
@@ -203,58 +222,121 @@ class _Identity extends StatelessWidget {
       .map((part) => part[0].toUpperCase())
       .join();
 
-  Widget _fact(String label, String? value) => Expanded(
-    child: MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: AppText.meta),
-          const SizedBox(height: 2),
-          Text(
-            value == null || value.isEmpty ? 'Belum diisi' : value,
-            style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ],
+  Widget _pill(String label, String? value, IconData icon) => Semantics(
+    label: '$label: ${value == null || value.isEmpty ? 'Belum diisi' : value}',
+    excludeSemantics: true,
+    child: DecoratedBox(
+      decoration: const ShapeDecoration(
+        color: paperRaised,
+        shape: StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Icon(icon, size: 15, color: muted),
+            Flexible(
+              child: Text(
+                value == null || value.isEmpty ? 'Belum diisi' : value,
+                style: AppText.meta.copyWith(
+                  color: ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
 
   @override
-  // Panel kertas seperti kartu lain: cobalt hanya untuk sinyal, bukan blok.
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      CircleAvatar(
+        radius: 32,
+        backgroundColor: softBlue,
+        foregroundColor: blue,
+        child: ExcludeSemantics(
+          child: Text(
+            _initials,
+            style: AppText.intro.copyWith(color: blue),
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Text(
+        name,
+        style: AppText.figure.copyWith(fontSize: 26, height: 1.2),
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _pill('Unit kerja', unit, Icons.apartment_rounded),
+          _pill('Jabatan', role, Icons.badge_outlined),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Tiga angka aktivitas yang sedang berjalan, dari data controller.
+class _Stats extends StatelessWidget {
+  const _Stats({
+    required this.tickets,
+    required this.tasks,
+    required this.loans,
+  });
+
+  final int tickets;
+  final int tasks;
+  final int loans;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
     decoration: cardSurface,
-    child: Column(
-      children: [
-        Row(
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: softBlue,
-              foregroundColor: blue,
-              child: ExcludeSemantics(
-                child: Text(
-                  _initials,
-                  style: AppText.count.copyWith(color: blue),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          for (final (index, (label, value, icon, color)) in [
+            ('Tiket berjalan', tickets, Icons.outbox_rounded, blue),
+            ('Tugas aktif', tasks, Icons.assignment_rounded, navy),
+            ('Dipinjam', loans, Icons.inventory_2_rounded, success),
+          ].indexed) ...[
+            if (index > 0)
+              const SizedBox(
+                height: 40,
+                child: VerticalDivider(width: 1, color: ticketLine),
+              ),
+            Expanded(
+              child: MergeSemantics(
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 6,
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(icon, size: 16, color: color),
+                        ),
+                        CountUp(value, style: AppText.count),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(label, style: AppText.meta),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(name, style: AppText.pageTitle.copyWith(height: 1.25)),
-            ),
           ],
-        ),
-        cardDivider,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _fact('Unit kerja', unit),
-            const SizedBox(width: 12),
-            _fact('Jabatan', role),
-          ],
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
