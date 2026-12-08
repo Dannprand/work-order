@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../shared/design_system.dart';
 import 'request_model.dart';
 
 class RequestAttachmentImage extends StatefulWidget {
@@ -64,7 +65,7 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
                 child: child,
               ),
         errorBuilder: (context, error, stackTrace) => _placeholder(
-          const Icon(Icons.broken_image_outlined, color: Color(0xff718096)),
+          const Icon(Icons.broken_image_outlined, color: muted),
         ),
       );
     }
@@ -72,7 +73,7 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
     final bytes = _fileBytes;
     if (bytes == null) {
       return _placeholder(
-        const Icon(Icons.broken_image_outlined, color: Color(0xff718096)),
+        const Icon(Icons.broken_image_outlined, color: muted),
       );
     }
 
@@ -82,7 +83,7 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
         if (snapshot.hasError) {
           return _transition(
             _placeholder(
-              const Icon(Icons.broken_image_outlined, color: Color(0xff718096)),
+              const Icon(Icons.broken_image_outlined, color: muted),
             ),
           );
         }
@@ -123,7 +124,7 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
   Widget _placeholder(Widget child) => Container(
     width: widget.width,
     height: widget.height,
-    color: const Color(0xfff3f7fb),
+    color: paperRaised,
     alignment: Alignment.center,
     child: child,
   );
@@ -173,23 +174,15 @@ class _AttachmentImageSkeletonState extends State<_AttachmentImageSkeleton>
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
     builder: (context, child) {
-      // Sorotan masuk dari kiri dan keluar di kanan: loop tanpa lompatan.
-      final offset = _controller.value * 4 - 2;
+      // Denyut warna padat antara dua tingkat kertas: menandakan sedang
+      // memuat tanpa gradien (gradien hanya untuk latar halaman).
+      final pulse = 1 - (_controller.value * 2 - 1).abs();
       return Container(
         width: widget.width,
         height: widget.height,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          gradient: LinearGradient(
-            begin: Alignment(-1 + offset, 0),
-            end: Alignment(1 + offset, 0),
-            colors: const [
-              Color(0xffedf2f7),
-              Color(0xfff8fbff),
-              Color(0xffedf2f7),
-            ],
-            stops: const [0.1, 0.5, 0.9],
-          ),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          color: Color.lerp(paperRaised, paperSunken, pulse),
         ),
       );
     },

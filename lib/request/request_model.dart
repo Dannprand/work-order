@@ -254,7 +254,7 @@ final sampleAssignments = <HelpdeskTicket>[
 ];
 
 String ticketDescription(HelpdeskTicket ticket) =>
-    '${ticket.number} · ${ticket.title}';
+    '${ticket.number}: ${ticket.title}';
 
 String ticketCategory(HelpdeskTicket ticket) {
   final chosen = ticket.category;
@@ -291,3 +291,47 @@ String ticketCategory(HelpdeskTicket ticket) {
   }
   return 'Lainnya';
 }
+
+/// Satu pesan chat tiket. Belum ada backend, jadi pesan hanya hidup selama
+/// halaman chat terbuka.
+class ChatMessage {
+  const ChatMessage({
+    required this.sender,
+    required this.message,
+    required this.time,
+    this.isMine = false,
+    this.isNew = false,
+  });
+
+  final String sender;
+  final String message;
+  final String time;
+  final bool isMine;
+  final bool isNew;
+}
+
+/// Percakapan contoh untuk prototipe; dapat diubah karena pesan baru
+/// ditambahkan ke daftar ini.
+List<ChatMessage> sampleChatMessages({
+  required String me,
+  required String other,
+}) => [
+  ChatMessage(
+    sender: other,
+    message:
+        'Halo, saya sudah mengirimkan foto untuk tiket ini. Mohon kabari jika ada pembaruan.',
+    time: '09:14',
+  ),
+  ChatMessage(
+    sender: me,
+    message:
+        'Terima kasih, tiket sudah saya terima dan sedang saya tindak lanjuti.',
+    time: '09:18',
+    isMine: true,
+  ),
+  ChatMessage(
+    sender: other,
+    message: 'Baik, saya tunggu informasinya. Terima kasih.',
+    time: '09:20',
+  ),
+];

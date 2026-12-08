@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../loan/loan_model.dart';
@@ -100,9 +98,8 @@ class HomePage extends StatelessWidget {
         selectedTab: 0,
         controller: controller,
         onNavigate: onNavigate,
-        onCreateTicket: () => _createTicket(context),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 84),
+          padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 24),
           children: [
             // 1. Aksi utama: membuat tiket ke unit tujuan.
             const SectionHeader(
@@ -130,8 +127,7 @@ class HomePage extends StatelessWidget {
             const SizedBox(height: 26),
             SectionHeader(
               title: 'Tugas saya',
-              subtitle: 'Pekerjaan yang harus Anda kerjakan',
-              actionLabel: hasMoreAssignments ? 'Lihat semua' : null,
+              actionLabel: hasMoreAssignments ? 'Semua tugas' : null,
               onAction: () => onNavigate(2),
             ),
             _Overview(
@@ -144,14 +140,7 @@ class HomePage extends StatelessWidget {
             const SizedBox(height: 16),
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Tugas terbaru',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              child: Text('Tugas terbaru', style: AppText.label),
             ),
             if (latestAssignments.isEmpty)
               const InlineNotice('Belum ada tugas untuk Anda.')
@@ -219,6 +208,8 @@ class HomePage extends StatelessWidget {
   );
 }
 
+/// Ringkasan tugas: total sebagai angka fokus, lalu tiga status yang dapat
+/// diketuk untuk membuka daftar tugas yang sudah tersaring.
 class _Overview extends StatelessWidget {
   const _Overview({
     required this.total,
@@ -235,285 +226,64 @@ class _Overview extends StatelessWidget {
   final int completed;
 
   @override
-  Widget build(BuildContext context) {
-    final statusTotal = open + active + completed;
-    int percentageFor(int count) =>
-        statusTotal == 0 ? 0 : (count * 100 / statusTotal).round();
-
-    return Container(
-      key: const ValueKey('assigned-task-overview'),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
-      decoration: cardSurface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('assigned-task-overview'),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    decoration: cardSurface,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          key: const ValueKey('assigned-task-date-heading'),
+          TextSpan(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      key: const ValueKey('assigned-task-date-heading'),
-                      TextSpan(
-                        children: [
-                          const TextSpan(text: 'Total tugas, '),
-                          TextSpan(
-                            text: _todayDateLabel(),
-                            style: const TextStyle(
-                              color: ink,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      style: AppText.meta,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '$total',
-                      style: const TextStyle(
-                        fontSize: 38,
-                        height: 1,
-                        fontWeight: FontWeight.w800,
-                        color: ink,
-                      ),
-                    ),
-                  ],
+              const TextSpan(text: 'Total tugas, '),
+              TextSpan(
+                text: _todayDateLabel(),
+                style: const TextStyle(
+                  color: ink,
+                  fontWeight: FontWeight.w600,
                 ),
-              ),
-              const SizedBox(width: 12),
-              _OverviewPieChart(
-                open: open,
-                active: active,
-                completed: completed,
-                onStatusTap: (status) {
-                  final count = switch (status) {
-                    TicketStatus.open => open,
-                    TicketStatus.active => active,
-                    TicketStatus.done => completed,
-                    _ => 0,
-                  };
-                  showDialog<void>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: Text(status.label),
-                      content: Text(
-                        '${percentageFor(count)}% dari seluruh tugas',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('Tutup'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: ticketLine),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              for (final (status, count, color) in [
-                (TicketStatus.open, open, _openChartColor),
-                (TicketStatus.active, active, _activeChartColor),
-                (TicketStatus.done, completed, _completedChartColor),
-              ])
-                Expanded(
-                  child: _StatusCount(
-                    status: status,
-                    count: count,
-                    color: color,
-                    onTap: () => onStatus(status),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-const _openChartColor = Color(0xff6aa6f7);
-const _activeChartColor = Color(0xffffc66d);
-const _completedChartColor = Color(0xff68c6a8);
-
-class _OverviewPieChart extends StatefulWidget {
-  const _OverviewPieChart({
-    required this.open,
-    required this.active,
-    required this.completed,
-    required this.onStatusTap,
-  });
-
-  final int open;
-  final int active;
-  final int completed;
-  final ValueChanged<TicketStatus> onStatusTap;
-
-  @override
-  State<_OverviewPieChart> createState() => _OverviewPieChartState();
-}
-
-class _OverviewPieChartState extends State<_OverviewPieChart>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _rotationController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 850),
-  )..forward();
-  late final Animation<double> _turns = CurvedAnimation(
-    parent: _rotationController,
-    curve: Curves.easeOutCubic,
-  );
-
-  void _handleTap(TapUpDetails details) {
-    final total = widget.open + widget.active + widget.completed;
-    if (total == 0) return;
-
-    const dimension = 88.0;
-    final center = const Offset(dimension / 2, dimension / 2);
-    final offset = details.localPosition - center;
-    if (offset.distance > dimension / 2) return;
-
-    var angle =
-        math.atan2(offset.dy, offset.dx) +
-        math.pi / 2 -
-        _turns.value * 2 * math.pi;
-    angle = (angle % (2 * math.pi) + 2 * math.pi) % (2 * math.pi);
-
-    final slices = [
-      (TicketStatus.open, widget.open),
-      (TicketStatus.active, widget.active),
-      (TicketStatus.done, widget.completed),
-    ];
-    var sliceStart = 0.0;
-    for (final (status, count) in slices) {
-      if (count == 0) continue;
-
-      final sweep = 2 * math.pi * count / total;
-      if (angle >= sliceStart && angle < sliceStart + sweep) {
-        widget.onStatusTap(status);
-        return;
-      }
-      sliceStart += sweep;
-    }
-  }
-
-  @override
-  void dispose() {
-    _rotationController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    key: const ValueKey('overview-pie-chart'),
-    dimension: 88,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: _handleTap,
-      child: Semantics(
-        button: true,
-        label:
-            'Grafik status tugas: ${widget.open} terbuka, '
-            '${widget.active} diproses, ${widget.completed} selesai',
-        child: RotationTransition(
-          turns: _turns,
-          child: CustomPaint(
-            size: const Size.square(88),
-            painter: _OverviewPieChartPainter(
-              open: widget.open,
-              active: widget.active,
-              completed: widget.completed,
-            ),
-          ),
+          style: AppText.meta,
         ),
-      ),
+        const SizedBox(height: 8),
+        Text('$total', style: AppText.figure),
+        const SizedBox(height: 14),
+        const Divider(height: 1, color: ticketLine),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            for (final (status, count) in [
+              (TicketStatus.open, open),
+              (TicketStatus.active, active),
+              (TicketStatus.done, completed),
+            ])
+              Expanded(
+                child: _StatusCount(
+                  status: status,
+                  count: count,
+                  onTap: () => onStatus(status),
+                ),
+              ),
+          ],
+        ),
+      ],
     ),
   );
-}
-
-class _OverviewPieChartPainter extends CustomPainter {
-  const _OverviewPieChartPainter({
-    required this.open,
-    required this.active,
-    required this.completed,
-  });
-
-  final int open;
-  final int active;
-  final int completed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2;
-    final total = open + active + completed;
-    final bounds = Rect.fromCircle(center: center, radius: radius);
-
-    if (total == 0) {
-      canvas.drawCircle(center, radius, Paint()..color = ticketLine);
-      return;
-    }
-
-    final values = [open, active, completed];
-    const colors = [_openChartColor, _activeChartColor, _completedChartColor];
-    var startAngle = -math.pi / 2;
-    for (var index = 0; index < values.length; index++) {
-      final value = values[index];
-      if (value == 0) continue;
-
-      final sweepAngle = 2 * math.pi * value / total;
-      canvas.drawArc(
-        bounds,
-        startAngle,
-        sweepAngle,
-        true,
-        Paint()..color = colors[index],
-      );
-      startAngle += sweepAngle;
-    }
-    // Garis putih tipis memisahkan potongan agar mudah dibedakan.
-    if (values.where((value) => value > 0).length > 1) {
-      final separator = Paint()
-        ..color = Colors.white
-        ..strokeWidth = 2;
-      var angle = -math.pi / 2;
-      for (final value in values) {
-        if (value == 0) continue;
-        canvas.drawLine(
-          center,
-          center + Offset(math.cos(angle), math.sin(angle)) * radius,
-          separator,
-        );
-        angle += 2 * math.pi * value / total;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_OverviewPieChartPainter oldDelegate) =>
-      open != oldDelegate.open ||
-      active != oldDelegate.active ||
-      completed != oldDelegate.completed;
 }
 
 class _StatusCount extends StatelessWidget {
   const _StatusCount({
     required this.status,
     required this.count,
-    required this.color,
     required this.onTap,
   });
 
   final TicketStatus status;
   final int count;
-  final Color color;
   final VoidCallback onTap;
 
   @override
@@ -524,7 +294,7 @@ class _StatusCount extends StatelessWidget {
     child: InkWell(
       key: ValueKey('home-status-${status.name}'),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      customBorder: cutShape(cut: AppCut.small),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
@@ -532,27 +302,13 @@ class _StatusCount extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '$count',
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 18,
-                  height: 1.2,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              Text('$count', style: AppText.count),
               const SizedBox(height: 2),
+              // Ikon status, bukan titik warna: status terbaca tanpa warna.
               Row(
                 children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
+                  Icon(status.icon, size: 14, color: status.color),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       status.label,
@@ -589,17 +345,16 @@ class _UnitTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            LeadingIcon(unit.icon, size: 36),
+            // Ikon unit polos, tanpa lingkaran: penanda jenis, bukan hiasan.
+            ExcludeSemantics(child: Icon(unit.icon, size: 22, color: blue)),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 unit.name,
                 maxLines: 2,
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 13,
+                style: AppText.bodySmall.copyWith(
                   height: 1.3,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

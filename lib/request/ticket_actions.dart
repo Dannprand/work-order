@@ -267,9 +267,7 @@ class TicketHistory extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: index == 0 ? accentBlue : Colors.white,
                           border: Border.all(
-                            color: index == 0
-                                ? accentBlue
-                                : const Color(0xffb9cfe8),
+                            color: index == 0 ? accentBlue : ruleStrong,
                             width: 2,
                           ),
                         ),
@@ -297,12 +295,12 @@ class TicketHistory extends StatelessWidget {
                         Text(
                           event.title,
                           style: AppText.bodySmall.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${event.actor} · ${formatTicketDate(event.at)}',
+                          '${event.actor}, ${formatTicketDate(event.at)}',
                           style: AppText.meta,
                         ),
                         if (event.note != null) ...[
@@ -445,7 +443,7 @@ class _RatingSheetState extends State<_RatingSheet> {
                     ? Icons.star_rounded
                     : Icons.star_outline_rounded,
                 size: 34,
-                color: const Color(0xffc98a12),
+                color: ratingStar,
               ),
             ),
         ],
@@ -455,7 +453,7 @@ class _RatingSheetState extends State<_RatingSheet> {
         textAlign: TextAlign.center,
         style: AppText.meta.copyWith(
           color: _rating == 0 ? muted : ink,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
       const SizedBox(height: 16),

@@ -208,18 +208,11 @@ class _Identity extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(color: Color(0xffc7daf2), fontSize: 12),
-          ),
+          Text(label, style: AppText.meta),
           const SizedBox(height: 2),
           Text(
             value == null || value.isEmpty ? 'Belum diisi' : value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -227,42 +220,32 @@ class _Identity extends StatelessWidget {
   );
 
   @override
+  // Panel kertas seperti kartu lain: cobalt hanya untuk sinyal, bukan blok.
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(18),
-    decoration: ShapeDecoration(color: navy, shape: cutShape()),
+    decoration: cardSurface,
     child: Column(
       children: [
         Row(
           children: [
             CircleAvatar(
               radius: 28,
-              backgroundColor: Colors.white,
-              foregroundColor: navy,
+              backgroundColor: softBlue,
+              foregroundColor: blue,
               child: ExcludeSemantics(
                 child: Text(
                   _initials,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: AppText.count.copyWith(color: blue),
                 ),
               ),
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                name,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 19,
-                  height: 1.25,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              child: Text(name, style: AppText.pageTitle.copyWith(height: 1.25)),
             ),
           ],
         ),
-        const Divider(height: 30, color: Color(0x33ffffff)),
+        cardDivider,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

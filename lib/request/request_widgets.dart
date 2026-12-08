@@ -37,7 +37,7 @@ class PersonAvatar extends StatelessWidget {
           style: TextStyle(
             color: color,
             fontSize: radius * 0.66,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

@@ -46,7 +46,7 @@ class FaqPage extends StatelessWidget {
                 collapsedIconColor: muted,
                 title: Text(
                   question,
-                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(64, 0, 16, 16),
                 expandedAlignment: Alignment.centerLeft,
@@ -97,7 +97,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 activeTrackColor: accentBlue,
                 title: Text(
                   label,
-                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
                 ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -134,7 +134,8 @@ class AboutHelpdeskPage extends StatelessWidget {
             InfoRow('Versi', '1.0.0'),
           ],
         ),
-        const SectionTitle('Pengembang'),
+        // Alat bantu prototipe, bukan fitur untuk staf; diberi label jelas.
+        const SectionTitle('Khusus pengembang'),
         Panel(
           children: [
             PanelRow(

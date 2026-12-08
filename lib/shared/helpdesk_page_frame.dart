@@ -126,28 +126,22 @@ class HelpdeskPageFrame extends StatelessWidget {
   );
 
   Widget _navigationBar(BuildContext context) => DecoratedBox(
-    // Satu-satunya permukaan terangkat: memisahkan navigasi dari isi.
+    // Garis tipis, bukan bayangan: Cobalt memisahkan permukaan dengan
+    // hairline dan tingkat kertas.
     decoration: const BoxDecoration(
       color: Colors.white,
-      boxShadow: [
-        BoxShadow(
-          color: Color(0x14103469),
-          blurRadius: 12,
-          offset: Offset(0, -2),
-        ),
-      ],
+      border: Border(top: BorderSide(color: ticketLine)),
     ),
     child: SafeArea(
       top: false,
       child: NavigationBarTheme(
         data: NavigationBarThemeData(
           labelTextStyle: WidgetStateProperty.resolveWith(
-            (states) => TextStyle(
+            (states) => AppText.chip.copyWith(
               color: states.contains(WidgetState.selected) ? blue : muted,
-              fontSize: 11,
               fontWeight: states.contains(WidgetState.selected)
-                  ? FontWeight.w800
-                  : FontWeight.w600,
+                  ? FontWeight.w600
+                  : FontWeight.w500,
             ),
           ),
         ),

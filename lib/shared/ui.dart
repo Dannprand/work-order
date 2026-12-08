@@ -158,28 +158,26 @@ class Panel extends StatelessWidget {
   );
 }
 
-/// Ikon di lingkaran biru muda: penanda jenis item, bukan hiasan.
+/// Ikon polos penanda jenis item. Tanpa lingkaran berwarna: lingkaran ikon
+/// di setiap baris adalah pola template, dan Cobalt tidak memakainya.
+/// Kotak `size` dipertahankan agar teks di sebelahnya tetap sejajar.
 class LeadingIcon extends StatelessWidget {
   const LeadingIcon(
     this.icon, {
     super.key,
     this.size = 40,
     this.color = accentBlue,
-    this.tint = softBlue,
   });
 
   final IconData icon;
   final double size;
   final Color color;
-  final Color tint;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-      child: Icon(icon, color: color, size: size * 0.5),
+    child: SizedBox.square(
+      dimension: size,
+      child: Icon(icon, color: color, size: size * 0.6),
     ),
   );
 }
@@ -209,7 +207,7 @@ class PanelRow extends StatelessWidget {
     leading: icon == null ? null : LeadingIcon(icon!, size: 36),
     title: Text(
       title,
-      style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+      style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
     ),
     subtitle: subtitle == null
         ? null
@@ -310,7 +308,7 @@ class RecordCard extends StatelessWidget {
                                 style:
                                     subtitleStyle ??
                                     AppText.caption.copyWith(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                     ),
                               ),
                             ],
@@ -378,14 +376,14 @@ class InfoRow extends StatelessWidget {
         children: [
           Expanded(
             flex: 2,
-            child: Text(label, style: AppText.meta.copyWith(fontSize: 13)),
+            child: Text(label, style: AppText.bodySmall.copyWith(color: muted)),
           ),
           const SizedBox(width: 12),
           Expanded(
             flex: 3,
             child: Text(
               value,
-              style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+              style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -469,18 +467,13 @@ class FormSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (step != null) ...[
+              // Nomor langkah polos, sejajar dengan judul; tanpa lingkaran.
               ExcludeSemantics(
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: softBlue,
-                    shape: BoxShape.circle,
-                  ),
+                child: SizedBox(
+                  width: 20,
                   child: Text(
                     '$step',
-                    style: AppText.chip.copyWith(color: accentBlue),
+                    style: AppText.section.copyWith(color: accentBlue),
                   ),
                 ),
               ),
@@ -526,14 +519,13 @@ InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
       alignLabelWithHint: true,
       counterText: '',
       errorMaxLines: 2,
-      labelStyle: const TextStyle(fontSize: 13, color: muted),
-      floatingLabelStyle: const TextStyle(
-        fontSize: 13,
+      labelStyle: AppText.bodySmall.copyWith(color: muted),
+      floatingLabelStyle: AppText.bodySmall.copyWith(
         color: accentBlue,
         fontWeight: FontWeight.w600,
       ),
-      hintStyle: const TextStyle(fontSize: 13, color: muted),
-      errorStyle: const TextStyle(fontSize: 12, color: danger),
+      hintStyle: AppText.bodySmall.copyWith(color: muted),
+      errorStyle: AppText.meta.copyWith(color: danger),
       filled: true,
       fillColor: fieldFill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -551,7 +543,7 @@ InputDecoration searchFieldStyle(
   Color focusColor = accentBlue,
 }) => InputDecoration(
   hintText: hint,
-  hintStyle: const TextStyle(fontSize: 13, color: muted),
+  hintStyle: AppText.bodySmall.copyWith(color: muted),
   prefixIcon: const Icon(Icons.search_rounded, size: 20, color: muted),
   prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 46),
   suffixIcon: suffixIcon,
@@ -869,7 +861,7 @@ class EmptyState extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w800),
+          style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         Text(message, textAlign: TextAlign.center, style: AppText.meta),

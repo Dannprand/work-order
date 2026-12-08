@@ -31,7 +31,7 @@ class NotificationsPage extends StatelessWidget {
     // Warna padat agar daftar tidak tembus saat digulir di bawahnya.
     backgroundColor: WidgetStateColor.resolveWith(
       (states) => states.contains(WidgetState.scrolledUnder)
-          ? const Color(0xffd6e9fc)
+          ? paperRaised
           : Colors.transparent,
     ),
     surfaceTintColor: Colors.transparent,
@@ -193,16 +193,7 @@ class _NotificationCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AnimatedContainer(
-                    duration: duration,
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: kind.tint,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(kind.icon, size: 20, color: kind.color),
-                  ),
+                  LeadingIcon(kind.icon, color: kind.color),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -214,11 +205,12 @@ class _NotificationCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 item.title,
-                                style: AppText.cardTitle.copyWith(
-                                  fontSize: 14,
+                                style: AppText.section.copyWith(
+                                  // Belum dibaca: bobot judul penuh; sudah
+                                  // dibaca: satu tingkat lebih ringan.
                                   fontWeight: unread
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
                                 ),
                               ),
                             ),

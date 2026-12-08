@@ -149,11 +149,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(Badge), findsNothing);
-    final createButton = find.widgetWithText(FilledButton, 'Buat tiket');
-    final createButtonPosition = tester.getTopLeft(createButton);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -180));
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(createButton), createButtonPosition);
+    // Beranda membuat tiket lewat pilihan unit; tombol melayang hanya di
+    // tab Tiket agar tidak menutupi isi Beranda.
+    expect(find.widgetWithText(FilledButton, 'Buat tiket'), findsNothing);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('home-status-open')),
       120,
@@ -163,7 +161,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-status-open')));
     await tester.pumpAndSettle();
-    expect(find.text('Tugas Saya'), findsOneWidget);
+    expect(find.text('Tugas saya'), findsOneWidget);
     expect(find.text('WO-0103'), findsOneWidget);
     expect(find.text('WO-0104'), findsNothing);
     final activeFilter = tester.widget<Container>(
@@ -203,8 +201,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tiket Saya'), findsOneWidget);
-    expect(find.text('TIKET SAYA'), findsOneWidget);
+    expect(find.text('Tiket saya'), findsOneWidget);
+    expect(
+      find.text('Tiket yang saya ajukan ke petugas lain'),
+      findsOneWidget,
+    );
     final stickyHeader = tester.widget<SliverPersistentHeader>(
       find.byType(SliverPersistentHeader),
     );
@@ -268,7 +269,12 @@ void main() {
     await tester.tap(find.text('Terapkan'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Buat tiket'));
+    final createButton = find.widgetWithText(FilledButton, 'Buat tiket');
+    final createButtonPosition = tester.getTopLeft(createButton);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -180));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(createButton), createButtonPosition);
+    await tester.tap(createButton);
     await tester.pumpAndSettle();
     expect(find.text('Pilih layanan'), findsOneWidget);
     await tester.tap(find.text('Komputer dan printer'));
@@ -309,7 +315,7 @@ void main() {
     await tester.tap(find.text('Lampu ruang tunggu'));
     await tester.pumpAndSettle();
     expect(find.text('Detail'), findsOneWidget);
-    expect(find.text('TIKET SAYA'), findsOneWidget);
+    expect(find.text('Tiket saya'), findsOneWidget);
     expect(
       find.text('Lampu berkedip dan perlu diperiksa sebelum jam operasional.'),
       findsOneWidget,
@@ -399,7 +405,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Tiket Saya'), findsOneWidget);
+    expect(find.text('Tiket saya'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('notification-unread-indicator')),
       findsOneWidget,
@@ -423,8 +429,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tugas Saya'), findsOneWidget);
-    expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
+    expect(find.text('Tugas saya'), findsOneWidget);
+    expect(
+      find.text('Tiket dari departemen lain yang perlu saya kerjakan'),
+      findsOneWidget,
+    );
     expect(find.text('02 Desember 2026, 08:05'), findsOneWidget);
     expect(find.text('Pengirim: Kartika Putri'), findsOneWidget);
     final taskCard = find.byKey(const ValueKey('request-card-104'));
@@ -463,7 +472,7 @@ void main() {
     await tester.tap(find.text('Siapkan akses aplikasi untuk staf baru'));
     await tester.pumpAndSettle();
     expect(find.text('Detail'), findsOneWidget);
-    expect(find.text('TUGAS UNTUK SAYA'), findsOneWidget);
+    expect(find.text('Tugas untuk saya'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Pengirim'),
       200,
@@ -532,7 +541,7 @@ void main() {
   });
 
   testWidgets(
-    'Beranda merangkum enam tugas terbaru dan menampilkan Lihat semua jika ada lebih',
+    'Beranda merangkum enam tugas terbaru dan menampilkan Semua tugas jika ada lebih',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 1600);
@@ -554,18 +563,9 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 250));
-      final pieChart = find.byKey(const ValueKey('overview-pie-chart'));
-      final rotation = tester.widget<RotationTransition>(
-        find.descendant(
-          of: pieChart,
-          matching: find.byType(RotationTransition),
-        ),
-      );
-      expect(rotation.turns.value, greaterThan(0));
-      expect(rotation.turns.value, lessThan(1));
       await tester.pumpAndSettle();
 
-      expect(find.text('Lihat semua'), findsNothing);
+      expect(find.text('Semua tugas'), findsNothing);
       expect(find.text('Printer'), findsOneWidget);
       expect(find.text('Network'), findsOneWidget);
       expect(find.text('Aplikasi'), findsOneWidget);
@@ -595,18 +595,6 @@ void main() {
         find.descendant(of: overview, matching: find.text('3')),
         findsOneWidget,
       );
-      await tester.tapAt(tester.getCenter(pieChart) + const Offset(20, 0));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('Terbuka'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('33% dari seluruh tugas'), findsOneWidget);
-      await tester.tap(find.text('Tutup'));
-      await tester.pumpAndSettle();
       for (final status in ['Terbuka', 'Diproses', 'Selesai']) {
         expect(
           find.descendant(of: overview, matching: find.text(status)),
@@ -641,7 +629,7 @@ void main() {
       }
       expect(find.text('WO-0102'), findsNothing);
       expect(find.text('Tugas uji 1'), findsNothing);
-      expect(find.text('Lihat semua'), findsOneWidget);
+      expect(find.text('Semua tugas'), findsOneWidget);
       expect(
         find.descendant(of: overview, matching: find.text('7')),
         findsOneWidget,
@@ -661,7 +649,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Lihat semua'));
+      await tester.tap(find.text('Semua tugas'));
       expect(selectedDestination, 2);
     },
   );

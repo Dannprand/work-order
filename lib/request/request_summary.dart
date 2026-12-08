@@ -4,7 +4,10 @@ import '../shared/ui.dart';
 import 'request_model.dart';
 
 /// Ikhtisar halaman daftar: perspektif (tiket saya atau tugas untuk saya),
-/// total, dan sebaran status dengan legenda bertulisan.
+/// total sebagai angka fokus, dan sebaran status dengan legenda bertulisan.
+///
+/// Panel kertas bergaris tipis, bukan blok berwarna: Cobalt memakai warna
+/// penuh hanya sebagai sinyal, dan sebaran tetap terbaca lewat teks.
 class RequestSummary extends StatelessWidget {
   const RequestSummary({
     super.key,
@@ -19,140 +22,90 @@ class RequestSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isAssigned ? navy : accentBlue;
     final present = [
       for (final status in TicketStatus.values)
         if (counts[status]! > 0) status,
     ];
     return Container(
-      decoration: ShapeDecoration(color: accent, shape: cutShape()),
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: cardSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
-            child: Row(
-              children: [
-                Icon(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Judul halaman sudah menyebut "Tiket saya" atau "Tugas saya",
+              // jadi panel ini cukup menjelaskan perspektifnya.
+              Expanded(
+                child: Text(
                   isAssigned
-                      ? Icons.assignment_turned_in_rounded
-                      : Icons.outbox_rounded,
-                  color: Colors.white,
-                  size: 22,
+                      ? 'Tiket dari departemen lain yang perlu saya kerjakan'
+                      : 'Tiket yang saya ajukan ke petugas lain',
+                  style: AppText.bodySmall,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              const SizedBox(width: 12),
+              Semantics(
+                label: isAssigned ? 'Total tugas $total' : 'Total tiket $total',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('$total', style: AppText.figure),
+                    const SizedBox(height: 4),
+                    Text(
+                      isAssigned ? 'Total tugas' : 'Total tiket',
+                      style: AppText.caption,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (present.isEmpty)
+            Text(
+              isAssigned ? 'Belum ada tugas.' : 'Belum ada tiket.',
+              style: AppText.meta,
+            )
+          else ...[
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppCut.corner),
+                child: SizedBox(
+                  height: 6,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 3,
                     children: [
-                      Text(
-                        isAssigned ? 'TUGAS UNTUK SAYA' : 'TIKET SAYA',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
+                      for (final status in present)
+                        Expanded(
+                          flex: counts[status]!,
+                          child: ColoredBox(color: status.color),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isAssigned
-                            ? 'Tiket dari departemen lain yang perlu saya kerjakan'
-                            : 'Tiket yang saya ajukan ke petugas lain',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          height: 1.35,
-                        ),
-                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Semantics(
-                  label: isAssigned ? 'Total tugas $total' : 'Total tiket $total',
-                  excludeSemantics: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '$total',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 26,
-                          height: 1,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isAssigned ? 'Total tugas' : 'Total tiket',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 14,
+              runSpacing: 8,
+              children: [
+                for (final status in present)
+                  _LegendItem(status: status, count: counts[status]!),
               ],
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-            decoration: ShapeDecoration(
-              color: Colors.white,
-              shape: cutShape(cut: AppCut.small),
-            ),
-            child: present.isEmpty
-                ? Text(
-                    isAssigned ? 'Belum ada tugas.' : 'Belum ada tiket.',
-                    style: AppText.meta,
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ExcludeSemantics(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: SizedBox(
-                            height: 6,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 3,
-                              children: [
-                                for (final status in present)
-                                  Expanded(
-                                    flex: counts[status]!,
-                                    child: ColoredBox(color: status.color),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 14,
-                        runSpacing: 6,
-                        children: [
-                          for (final status in present)
-                            _LegendItem(
-                              status: status,
-                              count: counts[status]!,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-          ),
+          ],
         ],
       ),
     );
   }
 }
 
+/// Legenda bilah sebaran: ikon status (bukan titik warna), label, jumlah.
 class _LegendItem extends StatelessWidget {
   const _LegendItem({required this.status, required this.count});
 
@@ -164,20 +117,15 @@ class _LegendItem extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: status.color,
-            shape: BoxShape.circle,
-          ),
+        ExcludeSemantics(
+          child: Icon(status.icon, size: 14, color: status.color),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
         Text(status.label, style: AppText.meta),
         const SizedBox(width: 4),
         Text(
           '$count',
-          style: AppText.meta.copyWith(color: ink, fontWeight: FontWeight.w800),
+          style: AppText.meta.copyWith(color: ink, fontWeight: FontWeight.w600),
         ),
       ],
     ),

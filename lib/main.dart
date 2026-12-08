@@ -53,16 +53,16 @@ class MyApp extends StatelessWidget {
         titleLarge: TextStyle(
           fontSize: 19,
           height: 1.16,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
         ),
-        titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         bodyLarge: TextStyle(fontSize: 14),
         bodyMedium: TextStyle(fontSize: 12),
         bodySmall: TextStyle(fontSize: 11),
-        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        labelSmall: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
       ).apply(fontFamily: appFont),
       scaffoldBackgroundColor: mist,
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -85,7 +85,7 @@ class MyApp extends StatelessWidget {
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
           textStyle: const WidgetStatePropertyAll(
-            TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           side: const WidgetStatePropertyAll(BorderSide(color: ticketLine)),
           backgroundColor: WidgetStateProperty.resolveWith(

@@ -262,10 +262,10 @@ class _RequestListPageState extends State<_RequestListPage> {
         Expanded(
           child: Text(
             [
-              '$shown dari ${_tickets.length} ditampilkan',
-              ?_filter?.label,
-              ?_categoryFilter,
-            ].join(' · '),
+              '$shown dari ${_tickets.length} ditampilkan.',
+              if (_filter != null || _categoryFilter != null)
+                'Filter: ${[?_filter?.label, ?_categoryFilter].join(', ')}',
+            ].join(' '),
             style: AppText.meta,
           ),
         ),
@@ -273,7 +273,7 @@ class _RequestListPageState extends State<_RequestListPage> {
           onPressed: _resetFilters,
           style: TextButton.styleFrom(
             foregroundColor: _pageAccent,
-            minimumSize: const Size(0, 40),
+            minimumSize: const Size(0, 44),
             textStyle: AppText.action,
           ),
           child: const Text('Hapus filter'),
@@ -300,7 +300,7 @@ class _RequestListPageState extends State<_RequestListPage> {
       }).toList();
       final narrowed = _hasFilter || query.isNotEmpty;
       return HelpdeskPageFrame(
-        title: _isAssigned ? 'Tugas Saya' : 'Tiket Saya',
+        title: _isAssigned ? 'Tugas saya' : 'Tiket saya',
         selectedTab: _isAssigned ? 2 : 1,
         controller: widget.controller,
         onNavigate: widget.onNavigate,
@@ -389,11 +389,7 @@ class _FilterChoiceChip extends StatelessWidget {
     selectedColor: accentColor,
     side: BorderSide(color: selected ? accentColor : ticketLine),
     shape: cutShape(cut: AppCut.small),
-    labelStyle: TextStyle(
-      color: selected ? Colors.white : ink,
-      fontSize: 13,
-      fontWeight: FontWeight.w700,
-    ),
+    labelStyle: AppText.action.copyWith(color: selected ? Colors.white : ink),
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
   );
 }

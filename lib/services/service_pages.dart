@@ -115,7 +115,7 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
                     icon: service.icon,
                     title: service.name,
                     subtitle: service.isLoan
-                        ? '${service.description} · peminjaman'
+                        ? '${service.description} (peminjaman)'
                         : service.description,
                     onTap: () => _open(unit, service),
                   ),
@@ -530,7 +530,6 @@ class _SuccessPage extends StatelessWidget {
                               Icons.check_rounded,
                               size: 64,
                               color: success,
-                              tint: successTint,
                             ),
                             const SizedBox(height: 16),
                             Semantics(
@@ -564,11 +563,11 @@ class _SuccessPage extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     ticket.number,
-                                    style: const TextStyle(
-                                      fontFamily: monoFont,
+                                    // Nomor WO adalah fokus halaman sukses.
+                                    style: AppText.code.copyWith(
                                       color: ink,
                                       fontSize: 22,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   const SizedBox(height: 4),

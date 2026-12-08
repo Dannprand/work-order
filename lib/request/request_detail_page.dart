@@ -88,7 +88,9 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 20),
               children: [
                 _TicketSlip(ticket: ticket, isAssignedTask: assigned),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                _StatusTrack(status: ticket.status),
+                const SizedBox(height: 16),
                 InfoCard(
                   children: [
                     const _CardHeading('Deskripsi keluhan'),
@@ -109,7 +111,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                     const _CardHeading('Alur penanganan'),
                     const SizedBox(height: 14),
                     _PartyRow(
-                      label: assigned ? 'Pengirim' : 'Diajukan oleh',
+                      label: 'Pengirim',
                       name: ticket.requestedBy,
                       department: assigned ? ticket.department : null,
                       departmentLabel: 'Departemen asal',
@@ -125,7 +127,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                       ),
                     ),
                     _PartyRow(
-                      label: assigned ? 'Petugas' : 'Petugas tujuan',
+                      label: 'Petugas',
                       name: ticket.assignee,
                       department: assigned ? null : ticket.department,
                       departmentLabel: 'Departemen tujuan',
@@ -195,7 +197,8 @@ class _CardHeading extends StatelessWidget {
       Semantics(header: true, child: Text(text, style: AppText.section));
 }
 
-/// Kepala lembar work order: nomor, judul, dan posisi status.
+/// Kepala lembar work order: satu-satunya permukaan grafit di layar ini.
+/// Urutannya sama dengan kartu tiket: judul, nomor WO, status, tanggal.
 class _TicketSlip extends StatelessWidget {
   const _TicketSlip({required this.ticket, required this.isAssignedTask});
 
@@ -204,58 +207,50 @@ class _TicketSlip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: ShapeDecoration(
-      color: perspectiveColor(isAssignedTask),
-      shape: cutShape(),
-    ),
-    padding: const EdgeInsets.all(6),
+    decoration: ShapeDecoration(color: graphite, shape: cutShape()),
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isAssignedTask ? 'TUGAS UNTUK SAYA' : 'TIKET SAYA',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                ticket.number,
-                style: const TextStyle(
-                  fontFamily: monoFont,
-                  color: Colors.white,
-                  fontSize: 28,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                ticket.title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  height: 1.35,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Dibuat ${formatTicketDate(ticket.createdAt)}',
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
+        Text(
+          isAssignedTask ? 'Tugas untuk saya' : 'Tiket saya',
+          style: AppText.label.copyWith(color: graphiteMuted),
         ),
-        _StatusTrack(status: ticket.status),
+        const SizedBox(height: 8),
+        Text(
+          ticket.title,
+          style: AppText.intro.copyWith(color: graphiteInk),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          ticket.number,
+          style: AppText.code.copyWith(color: graphiteInk, fontSize: 15),
+        ),
+        const SizedBox(height: 12),
+        // Warna status tidak cukup kontras di atas grafit, jadi status di
+        // sini dibaca dari ikon dan teks terang.
+        Row(
+          spacing: 6,
+          children: [
+            ExcludeSemantics(
+              child: Icon(ticket.status.icon, size: 16, color: graphiteInk),
+            ),
+            Flexible(
+              child: Text(
+                ticket.status.label,
+                style: AppText.bodySmall.copyWith(
+                  color: graphiteInk,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Dibuat ${formatTicketDate(ticket.createdAt)}',
+          style: AppText.meta.copyWith(color: graphiteMuted),
+        ),
       ],
     ),
   );
@@ -287,11 +282,10 @@ class _StatusTrack extends StatelessWidget {
         child: Text(
           shown.label,
           maxLines: 2,
-          style: TextStyle(
+          style: AppText.meta.copyWith(
             color: current ? status.color : muted,
-            fontSize: 12,
             height: 1.25,
-            fontWeight: current ? FontWeight.w800 : FontWeight.w500,
+            fontWeight: current ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
       ),
@@ -302,12 +296,9 @@ class _StatusTrack extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'Status tiket: ${status.label}',
     excludeSemantics: true,
-    child: Container(
-      decoration: ShapeDecoration(
-        color: Colors.white,
-        shape: cutShape(cut: AppCut.small),
-      ),
-      padding: const EdgeInsets.all(12),
+    // Linimasa berdiri di atas kertas halaman, tidak di dalam kartu lain.
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       // Ditolak dan dibatalkan keluar dari jalur, cukup satu keterangan.
       child: _current < 0
           ? _label(status, current: true)
@@ -371,9 +362,9 @@ class _PartyRow extends StatelessWidget {
             Text(label, style: AppText.caption),
             Text(
               name,
-              style: AppText.bodySmall.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+              style: AppText.body.copyWith(
+                height: 1.35,
+                fontWeight: FontWeight.w600,
               ),
             ),
             if (department != null) ...[
@@ -459,7 +450,7 @@ class _SenderImage extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               '${selectedIndex + 1}/${attachments.length}',
-              style: AppText.caption.copyWith(fontWeight: FontWeight.w700),
+              style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -597,7 +588,8 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
     final size = MediaQuery.sizeOf(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xff101a28),
+      // Penampil foto memakai grafit agar gambar menjadi satu-satunya fokus.
+      backgroundColor: graphite,
       body: SafeArea(
         child: Column(
           children: [
@@ -608,16 +600,15 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
                   IconButton(
                     tooltip: 'Tutup lampiran',
                     onPressed: () => Navigator.pop(context, _selectedIndex),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    icon: const Icon(Icons.close_rounded, color: graphiteInk),
                   ),
                   Expanded(
                     child: Text(
                       '${_selectedIndex + 1} / ${widget.attachments.length} gambar',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                      style: AppText.bodySmall.copyWith(
+                        color: graphiteInk,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -664,11 +655,7 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
                   Text(
                     attachment.description,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xffd0d9e5),
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
+                    style: AppText.bodySmall.copyWith(color: graphiteInk),
                   ),
                 ],
               ),

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'design_system.dart';
+
 typedef ProcessingOperation = FutureOr<void> Function();
 typedef ProcessingAction = Future<void> Function(ProcessingOperation operation);
 
@@ -65,7 +67,7 @@ class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
     key: const ValueKey('processing-loading-screen'),
     fit: StackFit.expand,
     children: [
-      const ModalBarrier(dismissible: false, color: Color(0xeaf4f8ff)),
+      const ModalBarrier(dismissible: false, color: processingScrim),
       Center(
         child: Semantics(
           container: true,
@@ -112,11 +114,11 @@ class _LoadingSpinnerPainter extends CustomPainter {
     final radius = size.shortestSide / 2 - 3;
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final trackPaint = Paint()
-      ..color = const Color(0xffdceeff)
+      ..color = softBlue
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
     final spinnerPaint = Paint()
-      ..color = const Color(0xff2f70b6)
+      ..color = blue
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;

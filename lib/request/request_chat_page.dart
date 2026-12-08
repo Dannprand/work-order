@@ -24,7 +24,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
   final _scrollController = ScrollController();
   late final String _currentUser;
   late final String _otherUser;
-  late final List<_MockChatMessage> _messages;
+  late final List<ChatMessage> _messages;
 
   Color get _ticketColor => perspectiveColor(widget.isAssignedTask);
 
@@ -37,24 +37,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
     _otherUser = widget.isAssignedTask
         ? widget.ticket.requestedBy
         : widget.ticket.assignee;
-    _messages = [
-      _MockChatMessage(
-        sender: _otherUser,
-        message: 'Halo, saya sudah mengirimkan foto untuk tiket ini. Mohon kabari jika ada pembaruan.',
-        time: '09:14',
-      ),
-      _MockChatMessage(
-        sender: _currentUser,
-        message: 'Terima kasih, tiket sudah saya terima dan sedang saya tindak lanjuti.',
-        time: '09:18',
-        isMine: true,
-      ),
-      _MockChatMessage(
-        sender: _otherUser,
-        message: 'Baik, saya tunggu informasinya. Terima kasih.',
-        time: '09:20',
-      ),
-    ];
+    _messages = sampleChatMessages(me: _currentUser, other: _otherUser);
   }
 
   @override
@@ -71,7 +54,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
     final now = DateTime.now();
     setState(() {
       _messages.add(
-        _MockChatMessage(
+        ChatMessage(
           sender: _currentUser,
           message: message,
           time:
@@ -110,26 +93,19 @@ class _RequestChatPageState extends State<RequestChatPage> {
                 _otherUser,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w800),
+                style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w600),
               ),
               Text(
                 widget.isAssignedTask ? 'Pengirim tiket' : 'Petugas penanganan',
                 style: AppText.caption,
               ),
               const SizedBox(height: 2),
-              Row(
-                children: [
-                  Text(widget.ticket.number, style: AppText.code),
-                  const Text(' · ', style: AppText.caption),
-                  Expanded(
-                    child: Text(
-                      widget.ticket.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.caption,
-                    ),
-                  ),
-                ],
+              Text(widget.ticket.number, style: AppText.code),
+              Text(
+                widget.ticket.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption,
               ),
             ],
           ),
@@ -142,13 +118,12 @@ class _RequestChatPageState extends State<RequestChatPage> {
 
   Widget _composer() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-    child: Material(
-      color: Colors.white,
-      elevation: 3,
-      shadowColor: const Color(0x333d6b9e),
-      borderRadius: BorderRadius.circular(28),
+    // Panel bergaris tipis, bukan pil melayang: kedalaman Cobalt datang dari
+    // kertas dan garis, bukan bayangan.
+    child: DecoratedBox(
+      decoration: cardSurface,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 5, 5, 5),
+        padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -165,7 +140,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
                 style: AppText.field.copyWith(height: 1.4),
                 decoration: InputDecoration(
                   hintText: 'Tulis pesan',
-                  hintStyle: const TextStyle(fontSize: 13, color: muted),
+                  hintStyle: AppText.bodySmall.copyWith(color: muted),
                   isDense: true,
                   filled: true,
                   fillColor: fieldFill,
@@ -174,16 +149,16 @@ class _RequestChatPageState extends State<RequestChatPage> {
                     vertical: 10,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: ticketLine),
+                    borderRadius: BorderRadius.circular(AppRadius.field),
+                    borderSide: const BorderSide(color: muted),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: ticketLine),
+                    borderRadius: BorderRadius.circular(AppRadius.field),
+                    borderSide: const BorderSide(color: muted),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: _ticketColor, width: 1.5),
+                    borderRadius: BorderRadius.circular(AppRadius.field),
+                    borderSide: BorderSide(color: _ticketColor, width: 2),
                   ),
                 ),
               ),
@@ -196,6 +171,9 @@ class _RequestChatPageState extends State<RequestChatPage> {
                 backgroundColor: _ticketColor,
                 foregroundColor: Colors.white,
                 fixedSize: const Size(44, 44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.field),
+                ),
               ),
               icon: const Icon(Icons.send_rounded, size: 18),
             ),
@@ -258,30 +236,10 @@ class _ChatDateDivider extends StatelessWidget {
     child: Center(
       child: Text(
         label,
-        style: const TextStyle(
-          color: muted,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
+        style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
       ),
     ),
   );
-}
-
-class _MockChatMessage {
-  const _MockChatMessage({
-    required this.sender,
-    required this.message,
-    required this.time,
-    this.isMine = false,
-    this.isNew = false,
-  });
-
-  final String sender;
-  final String message;
-  final String time;
-  final bool isMine;
-  final bool isNew;
 }
 
 class _ChatMessageBubble extends StatelessWidget {
@@ -292,7 +250,7 @@ class _ChatMessageBubble extends StatelessWidget {
     required this.startsGroup,
   });
 
-  final _MockChatMessage message;
+  final ChatMessage message;
   final Color outgoingColor;
   final bool startsGroup;
 
@@ -332,9 +290,8 @@ class _ChatMessageBubble extends StatelessWidget {
                 children: [
                   Text(
                     message.message,
-                    style: TextStyle(
+                    style: AppText.body.copyWith(
                       color: mine ? Colors.white : ink,
-                      fontSize: 14,
                       height: 1.45,
                     ),
                   ),
@@ -342,9 +299,8 @@ class _ChatMessageBubble extends StatelessWidget {
                   Text(
                     message.time,
                     textAlign: TextAlign.right,
-                    style: TextStyle(
+                    style: AppText.caption.copyWith(
                       color: mine ? Colors.white : muted,
-                      fontSize: 11,
                     ),
                   ),
                 ],

@@ -59,6 +59,28 @@ const successTint = Color(0xffdff5ed);
 /// Titik notifikasi belum dibaca.
 const unreadDot = Color(0xffe5484d);
 
+/// Bintang penilaian (kontras 3.6:1 sebagai grafik).
+const ratingStar = Color(0xffb57c0f);
+
+// ---------------------------------------------------------------------------
+// Grafit: satu-satunya permukaan gelap, paling banyak satu per layar
+// ---------------------------------------------------------------------------
+
+/// Panel gelap, misalnya slip detail tiket (Cobalt `graphite`).
+const graphite = Color(0xff121823);
+
+/// Baris terpilih di atas grafit (Cobalt `graphite2`).
+const graphiteRaised = Color(0xff1e2532);
+
+/// Teks utama di atas grafit (kontras 14.4:1).
+const graphiteInk = Color(0xffe3e8ee);
+
+/// Teks pendukung di atas grafit (kontras 6.4:1).
+const graphiteMuted = Color(0xff939ca9);
+
+/// Lapisan penghalang layar saat memproses (kertas Cobalt, nyaris pekat).
+const processingScrim = Color(0xeaf8fbfe);
+
 // ---------------------------------------------------------------------------
 // Tata letak dan bentuk
 // ---------------------------------------------------------------------------
@@ -201,6 +223,33 @@ abstract final class AppText {
     fontFamily: appFont,
     fontSize: 11,
     fontWeight: FontWeight.w500,
+  );
+
+  /// Angka ringkasan yang menjadi fokus layar, misalnya total tugas.
+  static const figure = TextStyle(
+    fontFamily: appFont,
+    color: ink,
+    fontSize: 32,
+    height: 1,
+    letterSpacing: -0.48,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Angka pendamping, misalnya jumlah per status.
+  static const count = TextStyle(
+    fontFamily: appFont,
+    color: ink,
+    fontSize: 18,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Label kecil di atas daftar atau angka.
+  static const label = TextStyle(
+    fontFamily: appFont,
+    color: muted,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
   );
 
   /// Nomor WO dan kode lain yang dibaca karakter per karakter.

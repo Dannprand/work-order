@@ -50,10 +50,7 @@ Widget _heading(IconData icon, String title, Widget tag) => Row(
         children: [
           Text(
             title,
-            style: AppText.cardTitle.copyWith(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-            ),
+            style: AppText.intro,
           ),
           const SizedBox(height: 6),
           tag,
@@ -266,7 +263,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
             liveRegion: true,
             child: Text(
               '$_quantity unit',
-              style: AppText.field.copyWith(fontWeight: FontWeight.w700),
+              style: AppText.field.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ),
