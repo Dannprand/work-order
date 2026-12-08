@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'design_system.dart';
 
@@ -104,98 +105,147 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    key: const ValueKey('animated-splash-screen'),
-    backgroundColor: mist,
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final graphicSize = math.min(
-            220.0,
-            math.max(168.0, constraints.maxWidth * 0.62),
-          );
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox.square(
-                      dimension: graphicSize,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: AnimatedBuilder(
-                              animation: _controller,
-                              builder: (context, child) => CustomPaint(
-                                painter: _SplashRipplePainter(
-                                  progress: _controller.value,
-                                ),
-                              ),
-                            ),
-                          ),
-                          FadeTransition(
-                            opacity: _iconOpacity,
-                            child: ScaleTransition(
-                              scale: _iconScale,
-                              child: Hero(
-                                tag: 'helpdesk-logo',
-                                child: Image.asset(
-                                  'assets/images/helpdesk_logo_icon.png',
-                                  key: const ValueKey('splash-logo'),
-                                  width: graphicSize * 0.52,
-                                  height: graphicSize * 0.52,
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    FadeTransition(
-                      opacity: _contentOpacity,
-                      child: SlideTransition(
-                        position: _contentOffset,
-                        child: Column(
-                          children: [
-                            const Text(
-                              'Ciputra Hospital Helpdesk',
-                              textAlign: TextAlign.center,
-                              style: AppText.intro,
-                            ),
-                            const SizedBox(height: 18),
-                            SizedBox(
-                              width: 76,
-                              child: AnimatedBuilder(
-                                animation: _controller,
-                                builder: (context, child) =>
-                                    LinearProgressIndicator(
-                                      value: _controller.value,
-                                      minHeight: 2,
-                                      borderRadius: BorderRadius.circular(2),
-                                      backgroundColor: softBlue,
-                                      color: blue,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    // Latar biru penuh sampai bilah status, sama seperti header aplikasi.
+    value: SystemUiOverlayStyle.light,
+    child: Scaffold(
+      key: const ValueKey('animated-splash-screen'),
+      backgroundColor: blue,
+      body: LayoutBuilder(
+        builder: (context, screen) {
+          final silhouetteSize =
+              math.max(screen.maxWidth, screen.maxHeight) * 0.62;
+          return DecoratedBox(
+            // Pengecualian khusus splash (DESIGN.md): gradien radial tipis
+            // dari `blue` ke `navy`, tetap dalam satu keluarga warna header.
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -0.15),
+                radius: 1.1,
+                colors: [blue, navy],
               ),
+            ),
+            child: Stack(
+              children: [
+                // Siluet logo besar yang nyaris transparan di pojok bawah.
+                Positioned(
+                  right: -silhouetteSize * 0.3,
+                  bottom: -silhouetteSize * 0.22,
+                  child: ExcludeSemantics(
+                    child: Image.asset(
+                      'assets/images/helpdesk_logo_icon.png',
+                      width: silhouetteSize,
+                      height: silhouetteSize,
+                      fit: BoxFit.contain,
+                      color: Colors.white.withValues(alpha: 0.05),
+                      colorBlendMode: BlendMode.srcIn,
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) =>
+                        _buildContent(constraints),
+                  ),
+                ),
+              ],
             ),
           );
         },
       ),
     ),
   );
+
+  Widget _buildContent(BoxConstraints constraints) {
+    final graphicSize = math.min(
+      220.0,
+      math.max(168.0, constraints.maxWidth * 0.62),
+    );
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.square(
+                dimension: graphicSize,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: AnimatedBuilder(
+                        animation: _controller,
+                        builder: (context, child) => CustomPaint(
+                          painter: _SplashRipplePainter(
+                            progress: _controller.value,
+                          ),
+                        ),
+                      ),
+                    ),
+                    FadeTransition(
+                      opacity: _iconOpacity,
+                      child: ScaleTransition(
+                        scale: _iconScale,
+                        // Ikon putih agar Hero mendarat mulus di logo putih
+                        // header Login.
+                        child: Hero(
+                          tag: 'helpdesk-logo',
+                          child: Image.asset(
+                            'assets/images/helpdesk_logo_icon.png',
+                            key: const ValueKey('splash-logo'),
+                            width: graphicSize * 0.44,
+                            height: graphicSize * 0.44,
+                            fit: BoxFit.contain,
+                            color: Colors.white,
+                            colorBlendMode: BlendMode.srcIn,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              FadeTransition(
+                opacity: _contentOpacity,
+                child: SlideTransition(
+                  position: _contentOffset,
+                  child: Column(
+                    children: [
+                      Text(
+                        'Ciputra Hospital Helpdesk',
+                        textAlign: TextAlign.center,
+                        style: AppText.intro.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: 76,
+                        child: AnimatedBuilder(
+                          animation: _controller,
+                          builder: (context, child) => LinearProgressIndicator(
+                            value: _controller.value,
+                            minHeight: 2,
+                            borderRadius: BorderRadius.circular(2),
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.22,
+                            ),
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SplashRipplePainter extends CustomPainter {
@@ -221,7 +271,7 @@ class _SplashRipplePainter extends CustomPainter {
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = blue.withValues(alpha: 0.2 * (1 - phase));
+        ..color = Colors.white.withValues(alpha: 0.28 * (1 - phase));
       canvas.drawCircle(center, baseRadius + phase * baseRadius * 0.78, paint);
     }
   }
