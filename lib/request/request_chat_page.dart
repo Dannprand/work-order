@@ -190,7 +190,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: BorderSide(color: _ticketColor, width: 2),
+                borderSide: BorderSide(color: _ticketColor, width: 1.5),
               ),
             ),
           ),

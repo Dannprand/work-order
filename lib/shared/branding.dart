@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import 'design_system.dart';
 
@@ -14,6 +15,68 @@ const helpdeskBackground = BoxDecoration(
     colors: [mist, mist],
   ),
 );
+
+/// Sudut atas lembar isi yang menumpuk ke header biru.
+const sheetRadius = BorderRadius.vertical(top: Radius.circular(28));
+
+/// Header biru bersama untuk Login dan semua halaman: warna penuh sampai
+/// bawah bilah status. Lengkungnya ada di [HeaderSheet] di bawahnya.
+/// Ikon bilah status dibuat terang agar terbaca di atas biru.
+class CurvedHeader extends StatelessWidget {
+  const CurvedHeader({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 12),
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light,
+    child: ColoredBox(
+      color: blue,
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Lembar isi di bawah [CurvedHeader]: sudut atas melengkung yang menumpuk
+/// ke bidang biru, seperti lembar formulir di atas header. Isi yang digulir
+/// terpotong mengikuti lengkungnya.
+class HeaderSheet extends StatelessWidget {
+  const HeaderSheet({super.key, required this.child});
+
+  final Widget child;
+
+  // Bilah status sudah ditangani header, jadi jarak atasnya dibuang agar
+  // SafeArea di dalam lembar (misalnya bilah navigasi) tidak menambah ruang
+  // kosong lagi.
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: blue,
+    child: ClipRRect(
+      borderRadius: sheetRadius,
+      child: ColoredBox(
+        color: mist,
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
 
 /// Latar untuk bilah yang menempel: melukis potongan gradasi halaman sesuai
 /// posisinya, sehingga menyatu tetapi tetap menutupi isi yang digulir.
@@ -55,9 +118,13 @@ class _BackgroundSlicePainter extends CustomPainter {
 }
 
 class AppLogo extends StatelessWidget {
-  const AppLogo({super.key, this.size = 38});
+  const AppLogo({super.key, this.size = 38, this.color});
 
   final double size;
+
+  /// Warna ikon polos, misalnya putih di atas header biru. Kosong berarti
+  /// warna asli logo.
+  final Color? color;
 
   @override
   // Logo PNG sudah transparan, jadi ditampilkan langsung di atas latar
@@ -69,6 +136,8 @@ class AppLogo extends StatelessWidget {
       child: Image.asset(
         'assets/images/helpdesk_logo_icon.png',
         fit: BoxFit.contain,
+        color: color,
+        colorBlendMode: color == null ? null : BlendMode.srcIn,
         filterQuality: FilterQuality.medium,
         excludeFromSemantics: true,
       ),

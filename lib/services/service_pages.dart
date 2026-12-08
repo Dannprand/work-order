@@ -87,12 +87,6 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
       body: ListView(
         padding: pagePadding,
         children: [
-          Text(
-            widget.unit == null
-                ? 'Pilih layanan yang paling sesuai dengan keluhan Anda.'
-                : 'Layanan unit ${widget.unit!.name}.',
-            style: AppText.meta,
-          ),
           const SizedBox(height: 12),
           TextField(
             onChanged: (value) => setState(() => _query = value),

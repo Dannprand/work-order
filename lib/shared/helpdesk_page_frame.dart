@@ -55,11 +55,12 @@ class HelpdeskPageFrame extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(pageInset, 18, pageInset - 6, 14),
+  // Header biru menekuk, sama dengan Login dan halaman turunan.
+  Widget _header(BuildContext context) => CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset - 6, 12),
     child: Row(
       children: [
-        const AppLogo(size: 34),
+        const AppLogo(size: 34, color: Colors.white),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -69,11 +70,14 @@ class HelpdeskPageFrame extends StatelessWidget {
                 'Ciputra Hospital Helpdesk',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: muted, fontSize: 10),
+                style: TextStyle(color: softBlue, fontSize: 10),
               ),
               Semantics(
                 header: true,
-                child: Text(title, style: AppText.pageTitle),
+                child: Text(
+                  title,
+                  style: AppText.pageTitle.copyWith(color: Colors.white),
+                ),
               ),
             ],
           ),
@@ -85,38 +89,37 @@ class HelpdeskPageFrame extends StatelessWidget {
             return Semantics(
               value: unread > 0 ? '$unread belum dibaca' : null,
               child: IconButton(
-              tooltip: 'Notifikasi',
-              onPressed: () => _openNotifications(context),
-              color: ink,
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(48),
-              ),
-              icon: SizedBox.square(
-                dimension: 26,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const Center(
-                      child: Icon(Icons.notifications_none_rounded, size: 25),
-                    ),
-                    if (unread > 0)
-                      Positioned(
-                        key: const ValueKey('notification-unread-indicator'),
-                        top: 1,
-                        right: 1,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: unreadDot,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
+                tooltip: 'Notifikasi',
+                onPressed: () => _openNotifications(context),
+                color: Colors.white,
+                style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+                icon: SizedBox.square(
+                  dimension: 26,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Center(
+                        child: Icon(Icons.notifications_none_rounded, size: 25),
+                      ),
+                      if (unread > 0)
+                        Positioned(
+                          key: const ValueKey('notification-unread-indicator'),
+                          top: 1,
+                          right: 1,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: unreadDot,
+                              shape: BoxShape.circle,
+                              // Cincin sewarna header agar titik terpisah dari ikon.
+                              border: Border.all(color: blue, width: 1.5),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               ),
             );
           },
@@ -146,7 +149,8 @@ class HelpdeskPageFrame extends StatelessWidget {
           ),
         ),
         child: NavigationBar(
-          height: 64,
+          height: 56,
+          labelPadding: EdgeInsets.zero,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           // Tanpa indikator: tab aktif cukup ditandai ikon terisi dan
@@ -189,57 +193,70 @@ class HelpdeskPageFrame extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
       decoration: helpdeskBackground,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: pageMaxWidth),
-                  child: Column(
-                    children: [
-                      _header(context),
-                      Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            body,
-                            if (onCreateTicket != null)
-                              Positioned(
-                                right: pageInset,
-                                bottom: 10,
-                                child: FilledButton.icon(
-                                  onPressed: onCreateTicket,
-                                  // Bayangan memisahkan tombol yang melayang
-                                  // dari daftar yang digulir di bawahnya.
-                                  style: compactButton().copyWith(
-                                    minimumSize: const WidgetStatePropertyAll(
-                                      Size(0, 48),
+      child: Column(
+        children: [
+          _header(context),
+          Expanded(
+            child: HeaderSheet(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              body,
+                              if (onCreateTicket != null)
+                                Positioned(
+                                  right: pageInset,
+                                  bottom: 10,
+                                  child: FilledButton.icon(
+                                    onPressed: onCreateTicket,
+                                    // Bayangan memisahkan tombol yang melayang
+                                    // dari daftar yang digulir di bawahnya.
+                                    style: compactButton().copyWith(
+                                      minimumSize: const WidgetStatePropertyAll(
+                                        Size(0, 48),
+                                      ),
+                                      padding: const WidgetStatePropertyAll(
+                                        EdgeInsets.symmetric(horizontal: 18),
+                                      ),
+                                      elevation: const WidgetStatePropertyAll(
+                                        2,
+                                      ),
+                                      shadowColor: WidgetStatePropertyAll(
+                                        ink.withValues(alpha: 0.25),
+                                      ),
                                     ),
-                                    padding: const WidgetStatePropertyAll(
-                                      EdgeInsets.symmetric(horizontal: 18),
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 20,
                                     ),
-                                    elevation: const WidgetStatePropertyAll(2),
-                                    shadowColor: WidgetStatePropertyAll(
-                                      ink.withValues(alpha: 0.25),
-                                    ),
+                                    label: const Text('Buat tiket'),
                                   ),
-                                  icon: const Icon(Icons.add_rounded, size: 20),
-                                  label: const Text('Buat tiket'),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            _navigationBar(context),
-          ],
-        ),
+          ),
+          // Sama dengan HeaderSheet: jarak bilah status tidak boleh masuk
+          // ke SafeArea bawaan NavigationBar.
+          MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: _navigationBar(context),
+          ),
+        ],
       ),
     ),
   );

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../request/request_model.dart';
 import '../request/request_page_shell.dart';
@@ -19,21 +20,24 @@ class NotificationsPage extends StatelessWidget {
   final ValueChanged<int?> onRead;
   final ValueChanged<int>? onOpen;
 
-  // Sama dengan header halaman lain: tombol bulat putih dan judul 19.
+  // Sama dengan header halaman lain: biru, menekuk di bawah, judul putih.
   Widget _appBar(BuildContext context) => SliverAppBar(
     key: const ValueKey('notifications-sliver-app-bar'),
-    primary: false,
     pinned: true,
     floating: true,
     automaticallyImplyLeading: false,
-    toolbarHeight: 82,
+    toolbarHeight: 78,
     titleSpacing: pageInset,
-    // Warna padat agar daftar tidak tembus saat digulir di bawahnya.
-    backgroundColor: WidgetStateColor.resolveWith(
-      (states) => states.contains(WidgetState.scrolledUnder)
-          ? paperRaised
-          : Colors.transparent,
+    backgroundColor: blue,
+    // Awal lembar isi yang melengkung, sama dengan halaman lain.
+    bottom: const PreferredSize(
+      preferredSize: Size.fromHeight(24),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: mist, borderRadius: sheetRadius),
+        child: SizedBox(height: 24, width: double.infinity),
+      ),
     ),
+    systemOverlayStyle: SystemUiOverlayStyle.light,
     surfaceTintColor: Colors.transparent,
     scrolledUnderElevation: 0,
     title: Row(
@@ -43,7 +47,10 @@ class NotificationsPage extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: const Text('Notifikasi', style: AppText.pageTitle),
+            child: Text(
+              'Notifikasi',
+              style: AppText.pageTitle.copyWith(color: Colors.white),
+            ),
           ),
         ),
       ],
@@ -51,7 +58,7 @@ class NotificationsPage extends StatelessWidget {
   );
 
   Widget _summary(int unread) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(pageInset, 6, pageInset, 12),
+    padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 12),
     sliver: SliverToBoxAdapter(
       child: Text(
         unread > 0 ? '$unread belum dibaca' : 'Semua sudah dibaca',
@@ -96,7 +103,9 @@ class NotificationsPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
       decoration: helpdeskBackground,
+      // Bagian atas tidak diberi SafeArea: header biru mengisi bilah status.
       child: SafeArea(
+        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: pageMaxWidth),

@@ -528,8 +528,9 @@ OutlineInputBorder _fieldBorder(Color color, [double width = 1]) =>
       borderSide: BorderSide(color: color, width: width),
     );
 
-/// Gaya isian standar: sudut kecil, isi hampir putih, tepi `muted` agar batas
-/// isian terlihat (kontras 3:1 untuk komponen), fokus biru 2 px.
+/// Gaya isian standar: sudut kecil, isi putih, tepi tipis `ruleStrong` 1 px
+/// agar ringan; fokus biru 1.5 px. Label tetap `muted` sehingga isian
+/// tetap mudah dikenali.
 InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
     InputDecoration(
       labelText: label,
@@ -548,11 +549,11 @@ InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
       filled: true,
       fillColor: fieldFill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      border: _fieldBorder(muted),
-      enabledBorder: _fieldBorder(muted),
-      focusedBorder: _fieldBorder(accentBlue, 2),
+      border: _fieldBorder(ruleStrong),
+      enabledBorder: _fieldBorder(ruleStrong),
+      focusedBorder: _fieldBorder(accentBlue, 1.5),
       errorBorder: _fieldBorder(danger),
-      focusedErrorBorder: _fieldBorder(danger, 2),
+      focusedErrorBorder: _fieldBorder(danger, 1.5),
     );
 
 /// Gaya kolom cari: ikon kaca pembesar dan petunjuk singkat.
@@ -570,9 +571,9 @@ InputDecoration searchFieldStyle(
   fillColor: Colors.white,
   isDense: true,
   contentPadding: const EdgeInsets.symmetric(vertical: 13),
-  border: _fieldBorder(muted),
-  enabledBorder: _fieldBorder(muted),
-  focusedBorder: _fieldBorder(focusColor, 2),
+  border: _fieldBorder(ruleStrong),
+  enabledBorder: _fieldBorder(ruleStrong),
+  focusedBorder: _fieldBorder(focusColor, 1.5),
 );
 
 /// Pilihan tarik-turun yang serupa dengan isian teks.

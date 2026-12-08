@@ -11,6 +11,7 @@ import 'package:helpdesk/main.dart';
 import 'package:helpdesk/request/request_model.dart';
 import 'package:helpdesk/request/request_widgets.dart';
 import 'package:helpdesk/shared/animated_splash_screen.dart';
+import 'package:helpdesk/shared/branding.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:lottie/lottie.dart';
 
@@ -75,6 +76,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('animated-splash-screen')), findsNothing);
+    expect(
+      tester.getSize(find.byType(CurvedHeader)).height,
+      closeTo(tester.getSize(find.byType(Scaffold)).height / 2, 1),
+    );
     expect(
       find.byWidgetPredicate(
         (widget) => widget is Hero && widget.tag == 'helpdesk-logo',
@@ -185,6 +190,8 @@ void main() {
 
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(navigation.indicatorColor, Colors.transparent);
+    expect(navigation.height, 56);
+    expect(tester.getSize(find.byType(NavigationBar)).height, 56);
     expect(navigation.destinations, hasLength(4));
     expect(
       find.descendant(

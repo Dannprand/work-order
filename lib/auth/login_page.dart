@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
@@ -45,59 +47,76 @@ class _LoginPageState extends State<LoginPage> {
     await ProcessingActions.run(context, () => widget.onSignIn(email));
   }
 
+  // Form langsung berada di atas lembar isi; hanya bidang input yang putih.
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        const DecoratedBox(decoration: helpdeskBackground),
-        SafeArea(
-          child: Column(
-            children: [
-              const Align(
-                alignment: Alignment.topLeft,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(24, 16, 24, 4),
-                  child: AppLogo(),
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 424),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 28,
-                        vertical: 16,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+    body: DecoratedBox(
+      decoration: helpdeskBackground,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final viewportHeight = constraints.maxHeight;
+          final headerHeight = math.max(220.0, viewportHeight * 0.5);
+          final sheetHeight = math.max(0.0, viewportHeight - headerHeight);
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: viewportHeight),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: headerHeight,
+                    // Logo menumpuk di pojok kiri atas ilustrasi agar tidak
+                    // memakan satu baris sendiri.
+                    child: const CurvedHeader(
+                      padding: EdgeInsets.fromLTRB(pageInset, 8, pageInset, 4),
+                      child: Stack(
                         children: [
-                          // Ilustrasi di panel biru muda, lalu sapaan besar
-                          // rata kiri dan formulir di kartu putih (Wise).
-                          DecoratedBox(
-                            decoration: ShapeDecoration(
-                              color: softBlue.withValues(alpha: 0.6),
-                              shape: panelShape(),
-                            ),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Center(child: _HelpdeskIllustration()),
-                            ),
-                          ),
-                          const SizedBox(height: 22),
-                          _buildForm(context),
+                          Center(child: _HelpdeskIllustration()),
+                          AppLogo(size: 34, color: Colors.white),
                         ],
                       ),
                     ),
                   ),
-                ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: sheetHeight),
+                    child: HeaderSheet(
+                      child: SafeArea(
+                        top: false,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 424),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                pageInset,
+                                24,
+                                pageInset,
+                                0,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    // Tanpa kartu, jadi cukup sedikit inset tambahan.
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: _buildForm(context),
+                                  ),
+                                  const _LoginFooter(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const _LoginFooter(),
-            ],
-          ),
-        ),
-      ],
+            ),
+          );
+        },
+      ),
     ),
   );
 
@@ -112,7 +131,7 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _FormBrand(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         TextFormField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
@@ -155,13 +174,10 @@ class _LoginPageState extends State<LoginPage> {
           const SizedBox(height: 8),
           Semantics(
             liveRegion: true,
-            child: Text(
-              error,
-              style: AppText.meta.copyWith(color: danger),
-            ),
+            child: Text(error, style: AppText.meta.copyWith(color: danger)),
           ),
         ],
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
         FilledButton(
           onPressed: _submit,
           style: primaryButton(),
@@ -186,8 +202,8 @@ class _HelpdeskIllustration extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Lottie.asset(
     'assets/animations/Help desk - transparent.lottie',
-    width: 208,
-    height: 208,
+    width: 150,
+    height: 150,
     fit: BoxFit.contain,
     repeat: true,
     animate: !MediaQuery.disableAnimationsOf(context),
@@ -198,26 +214,12 @@ class _FormBrand extends StatelessWidget {
   const _FormBrand();
 
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        'Login',
-        style: TextStyle(
-          fontFamily: appFont,
-          fontSize: 30,
-          fontWeight: FontWeight.w600,
-          color: ink,
-          // Tracking -0.015em: Manrope sudah rapat.
-          letterSpacing: -0.45,
-          height: 1.12,
-        ),
-      ),
-      SizedBox(height: 6),
-      Text(
-        'Masuk dengan akun kerja untuk membuat dan mengikuti tiket.',
-        style: AppText.bodySmall,
-      ),
+      Text('Login', style: AppText.figure.copyWith(fontSize: 26)),
+      const SizedBox(height: 4),
+      const Text('Ciputra Hospital Helpdesk', style: AppText.meta),
     ],
   );
 }
@@ -226,22 +228,12 @@ class _LoginFooter extends StatelessWidget {
   const _LoginFooter();
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(maxWidth: 404),
-    child: const Padding(
-      padding: EdgeInsets.fromLTRB(28, 0, 28, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Divider(height: 1, color: ticketLine),
-          SizedBox(height: 10),
-          Text(
-            'Version 1.0.0',
-            textAlign: TextAlign.center,
-            style: AppText.caption,
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: 16, bottom: 8),
+    child: Text(
+      'Version 1.0.0',
+      textAlign: TextAlign.center,
+      style: AppText.caption,
     ),
   );
 }
