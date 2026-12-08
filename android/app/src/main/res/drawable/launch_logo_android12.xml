@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ menskalakan ikon splash ke 240dp; inset mengecilkan logo agar
+     ukurannya mendekati logo di splash Flutter dan tidak melompat. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/launch_logo"
+    android:inset="16%" />
