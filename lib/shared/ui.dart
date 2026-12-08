@@ -88,15 +88,42 @@ class SectionHeader extends StatelessWidget {
 // Permukaan dan baris
 // ---------------------------------------------------------------------------
 
-const cardShape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
+/// Sudut Cobalt: kiri atas dan kanan bawah dipotong, dua lainnya nyaris
+/// siku. Bentuk ini penanda identitas, jadi dipakai di semua kartu.
+const _cutCorners = BorderRadius.only(
+  topLeft: Radius.circular(AppCut.large),
+  topRight: Radius.circular(AppCut.corner),
+  bottomRight: Radius.circular(AppCut.large),
+  bottomLeft: Radius.circular(AppCut.corner),
+);
+
+const _smallCutCorners = BorderRadius.only(
+  topLeft: Radius.circular(AppCut.small),
+  topRight: Radius.circular(AppCut.corner),
+  bottomRight: Radius.circular(AppCut.small),
+  bottomLeft: Radius.circular(AppCut.corner),
+);
+
+const cardShape = BeveledRectangleBorder(
+  borderRadius: _cutCorners,
   side: BorderSide(color: ticketLine),
 );
 
-const cardSurface = BoxDecoration(
-  color: Colors.white,
-  borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
-  border: Border.fromBorderSide(BorderSide(color: ticketLine)),
+const cardSurface = ShapeDecoration(color: Colors.white, shape: cardShape);
+
+/// Sudut terpotong untuk permukaan selain kartu putih standar: panel berwarna,
+/// kotak di dalam panel (`AppCut.small`), chip, dan dialog.
+BeveledRectangleBorder cutShape({
+  double cut = AppCut.large,
+  BorderSide side = BorderSide.none,
+}) => BeveledRectangleBorder(
+  side: side,
+  borderRadius: BorderRadius.only(
+    topLeft: Radius.circular(cut),
+    topRight: const Radius.circular(AppCut.corner),
+    bottomRight: Radius.circular(cut),
+    bottomLeft: const Radius.circular(AppCut.corner),
+  ),
 );
 
 const cardDivider = Divider(height: 28, thickness: 1, color: ticketLine);
@@ -198,7 +225,8 @@ class PanelRow extends StatelessWidget {
   );
 }
 
-/// Chip berwarna lembut. Selalu berisi teks agar tidak bergantung warna saja.
+/// Label berwarna lembut dengan sudut terpotong kecil. Selalu berisi teks agar
+/// tidak bergantung warna saja.
 class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, required this.color, required this.tint});
 
@@ -208,9 +236,9 @@ class Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
+    decoration: ShapeDecoration(
       color: tint,
-      borderRadius: BorderRadius.circular(20),
+      shape: const BeveledRectangleBorder(borderRadius: _smallCutCorners),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -233,12 +261,16 @@ class RecordCard extends StatelessWidget {
     this.status,
     this.details = const [],
     this.footer,
+    this.subtitleStyle,
     this.onTap,
   });
 
   final Key? cardKey;
   final String title;
   final String? subtitle;
+
+  /// Gaya khusus keterangan, misalnya mono untuk nomor WO.
+  final TextStyle? subtitleStyle;
   final Widget? leading;
   final Widget? status;
   final List<Widget> details;
@@ -249,10 +281,7 @@ class RecordCard extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     key: cardKey,
     color: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(AppRadius.compact)),
-      side: BorderSide(color: ticketLine),
-    ),
+    shape: cardShape,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -278,9 +307,11 @@ class RecordCard extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 subtitle!,
-                                style: AppText.caption.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                                style:
+                                    subtitleStyle ??
+                                    AppText.caption.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
                               ),
                             ],
                           ],
@@ -374,10 +405,9 @@ class InlineNotice extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    decoration: BoxDecoration(
+    decoration: ShapeDecoration(
       color: Colors.white.withValues(alpha: 0.7),
-      borderRadius: BorderRadius.circular(AppRadius.compact),
-      border: Border.all(color: ticketLine),
+      shape: cardShape,
     ),
     child: Row(
       children: [
@@ -486,7 +516,8 @@ OutlineInputBorder _fieldBorder(Color color, [double width = 1]) =>
       borderSide: BorderSide(color: color, width: width),
     );
 
-/// Gaya isian standar: sudut 14, isi hampir putih, garis tipis, fokus biru.
+/// Gaya isian standar: sudut kecil, isi hampir putih, tepi `muted` agar batas
+/// isian terlihat (kontras 3:1 untuk komponen), fokus cobalt 2 px.
 InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
     InputDecoration(
       labelText: label,
@@ -506,11 +537,11 @@ InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
       filled: true,
       fillColor: fieldFill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      border: _fieldBorder(ticketLine),
-      enabledBorder: _fieldBorder(ticketLine),
-      focusedBorder: _fieldBorder(accentBlue, 1.5),
+      border: _fieldBorder(muted),
+      enabledBorder: _fieldBorder(muted),
+      focusedBorder: _fieldBorder(accentBlue, 2),
       errorBorder: _fieldBorder(danger),
-      focusedErrorBorder: _fieldBorder(danger, 1.5),
+      focusedErrorBorder: _fieldBorder(danger, 2),
     );
 
 /// Gaya kolom cari: ikon kaca pembesar dan petunjuk singkat.
@@ -528,9 +559,9 @@ InputDecoration searchFieldStyle(
   fillColor: Colors.white,
   isDense: true,
   contentPadding: const EdgeInsets.symmetric(vertical: 13),
-  border: _fieldBorder(ticketLine),
-  enabledBorder: _fieldBorder(ticketLine),
-  focusedBorder: _fieldBorder(focusColor, 1.5),
+  border: _fieldBorder(muted),
+  enabledBorder: _fieldBorder(muted),
+  focusedBorder: _fieldBorder(focusColor, 2),
 );
 
 /// Pilihan tarik-turun yang serupa dengan isian teks.
@@ -577,52 +608,125 @@ class AppDropdownField<T> extends StatelessWidget {
 // Tombol
 // ---------------------------------------------------------------------------
 
-final _buttonShape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.circular(AppRadius.field),
-);
+/// Tombol "keycap" Cobalt: tepi bawah 3 px yang hilang saat ditekan, sehingga
+/// tombol terasa turun. Tepi ini satu-satunya kedalaman pada tombol.
+class _KeycapBorder extends OutlinedBorder {
+  const _KeycapBorder({super.side, required this.edge, this.depth = 3});
+
+  final Color edge;
+  final double depth;
+
+  static const _radius = BorderRadius.all(Radius.circular(AppRadius.field));
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.only(bottom: depth);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(_radius.toRRect(rect));
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(_radius.toRRect(rect).deflate(side.strokeInset));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final shape = _radius.toRRect(rect);
+    if (depth > 0) {
+      canvas
+        ..save()
+        ..clipRRect(shape)
+        ..drawRect(
+          Rect.fromLTRB(
+            rect.left,
+            rect.bottom - depth,
+            rect.right,
+            rect.bottom,
+          ),
+          Paint()..color = edge,
+        )
+        ..restore();
+    }
+    if (side.style != BorderStyle.none) {
+      canvas.drawRRect(shape.deflate(side.strokeInset), side.toPaint());
+    }
+  }
+
+  @override
+  _KeycapBorder copyWith({BorderSide? side}) =>
+      _KeycapBorder(side: side ?? this.side, edge: edge, depth: depth);
+
+  @override
+  ShapeBorder scale(double t) =>
+      _KeycapBorder(side: side.scale(t), edge: edge, depth: depth * t);
+}
+
+/// Tepi tombol saat diam; hilang saat ditekan atau nonaktif.
+WidgetStateProperty<OutlinedBorder> _keycap(Color edge) =>
+    WidgetStateProperty.resolveWith(
+      (states) => _KeycapBorder(
+        edge: edge,
+        depth:
+            states.contains(WidgetState.pressed) ||
+                states.contains(WidgetState.disabled)
+            ? 0
+            : 3,
+      ),
+    );
+
+/// Tepi tombol berwarna diturunkan dari warnanya sendiri, sehingga tombol
+/// navy, cobalt, maupun merah tetap punya tepi yang serasi.
+Color _edgeOf(Color color) => Color.lerp(color, ink, 0.4)!;
+
+ButtonStyle _filled(Color color, Size minimumSize, EdgeInsets? padding) =>
+    FilledButton.styleFrom(
+      backgroundColor: color,
+      foregroundColor: Colors.white,
+      disabledBackgroundColor: paperSunken,
+      disabledForegroundColor: muted,
+      minimumSize: minimumSize,
+      padding: padding,
+      textStyle: AppText.action.copyWith(fontSize: 14),
+    ).copyWith(shape: _keycap(_edgeOf(color)));
+
+ButtonStyle _outlined(Color color, Size minimumSize, EdgeInsets? padding) =>
+    OutlinedButton.styleFrom(
+      foregroundColor: color,
+      backgroundColor: fieldFill,
+      side: const BorderSide(color: ruleStrong),
+      minimumSize: minimumSize,
+      padding: padding,
+      textStyle: AppText.action.copyWith(fontSize: 14),
+    ).copyWith(shape: _keycap(keyEdge));
 
 /// Aksi utama selebar wadah.
-ButtonStyle primaryButton([Color color = accentBlue]) => FilledButton.styleFrom(
-  backgroundColor: color,
-  foregroundColor: Colors.white,
-  disabledBackgroundColor: const Color(0xffd5dfeb),
-  disabledForegroundColor: muted,
-  minimumSize: const Size.fromHeight(48),
-  shape: _buttonShape,
-  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-);
+ButtonStyle primaryButton([Color color = accentBlue]) =>
+    _filled(color, const Size.fromHeight(48), null);
 
-/// Aksi pendamping bergaris.
+/// Aksi pendamping.
 ButtonStyle secondaryButton([Color color = accentBlue]) =>
-    OutlinedButton.styleFrom(
-      foregroundColor: color,
-      backgroundColor: Colors.white,
-      side: BorderSide(color: color.withValues(alpha: 0.45)),
-      minimumSize: const Size.fromHeight(48),
-      shape: _buttonShape,
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-    );
+    _outlined(color, const Size.fromHeight(48), null);
 
 /// Tombol selebar teksnya, untuk bilah aksi.
-ButtonStyle compactButton([Color color = accentBlue]) => FilledButton.styleFrom(
-  backgroundColor: color,
-  foregroundColor: Colors.white,
-  minimumSize: const Size(0, 46),
-  padding: const EdgeInsets.symmetric(horizontal: 14),
-  shape: _buttonShape,
-  textStyle: AppText.action,
+ButtonStyle compactButton([Color color = accentBlue]) => _filled(
+  color,
+  const Size(0, 46),
+  const EdgeInsets.symmetric(horizontal: 14),
 );
 
-ButtonStyle compactOutlinedButton([Color color = accentBlue]) =>
-    OutlinedButton.styleFrom(
-      backgroundColor: Colors.white,
-      foregroundColor: color,
-      side: BorderSide(color: color.withValues(alpha: 0.45)),
-      minimumSize: const Size(0, 46),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      shape: _buttonShape,
-      textStyle: AppText.action,
-    );
+ButtonStyle compactOutlinedButton([Color color = accentBlue]) => _outlined(
+  color,
+  const Size(0, 46),
+  const EdgeInsets.symmetric(horizontal: 12),
+);
+
+/// Tombol ikon pendamping (misalnya chat) dengan bentuk keycap yang sama.
+ButtonStyle iconKeyButton([Color color = accentBlue]) => IconButton.styleFrom(
+  foregroundColor: color,
+  backgroundColor: fieldFill,
+  side: const BorderSide(color: ruleStrong),
+  fixedSize: const Size.square(46),
+).copyWith(shape: _keycap(keyEdge));
 
 // ---------------------------------------------------------------------------
 // Lembar bawah
@@ -673,7 +777,7 @@ class SheetFrame extends StatelessWidget {
                     height: 4,
                     margin: const EdgeInsets.only(right: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xffc9d9ec),
+                      color: ruleStrong,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),

@@ -204,9 +204,9 @@ class _TicketSlip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
+    decoration: ShapeDecoration(
       color: perspectiveColor(isAssignedTask),
-      borderRadius: BorderRadius.circular(AppRadius.overview),
+      shape: cutShape(),
     ),
     padding: const EdgeInsets.all(6),
     child: Column(
@@ -230,6 +230,7 @@ class _TicketSlip extends StatelessWidget {
               Text(
                 ticket.number,
                 style: const TextStyle(
+                  fontFamily: monoFont,
                   color: Colors.white,
                   fontSize: 28,
                   height: 1,
@@ -302,9 +303,9 @@ class _StatusTrack extends StatelessWidget {
     label: 'Status tiket: ${status.label}',
     excludeSemantics: true,
     child: Container(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.compact),
+        shape: cutShape(cut: AppCut.small),
       ),
       padding: const EdgeInsets.all(12),
       // Ditolak dan dibatalkan keluar dari jalur, cukup satu keterangan.

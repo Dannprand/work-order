@@ -3,8 +3,7 @@ import 'package:lottie/lottie.dart';
 
 import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
-
-const _loginInk = Color(0xff101c31);
+import '../shared/ui.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.onSignIn});
@@ -107,7 +106,7 @@ class _LoginPageState extends State<LoginPage> {
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
-          style: const TextStyle(fontSize: 14, color: _loginInk),
+          style: AppText.field,
           decoration: _fieldDecoration('Email', Icons.mail_outline),
           validator: (value) =>
               RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
@@ -121,7 +120,7 @@ class _LoginPageState extends State<LoginPage> {
           obscureText: _hidePassword,
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _submit(),
-          style: const TextStyle(fontSize: 14, color: _loginInk),
+          style: AppText.field,
           decoration: _fieldDecoration('Kata sandi', Icons.lock_outline)
               .copyWith(
                 suffixIcon: IconButton(
@@ -147,81 +146,40 @@ class _LoginPageState extends State<LoginPage> {
             liveRegion: true,
             child: Text(
               error,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-                fontSize: 12,
-              ),
+              style: AppText.meta.copyWith(color: danger),
             ),
           ),
         ],
         const SizedBox(height: 22),
         FilledButton(
           onPressed: _submit,
-          style: FilledButton.styleFrom(
-            backgroundColor: _loginInk,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(0, 52),
-            textStyle: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(child: Text('Masuk')),
-              SizedBox(width: 8),
-              Icon(Icons.arrow_forward_rounded, size: 17),
-            ],
-          ),
+          style: primaryButton(),
+          child: const Text('Masuk'),
         ),
       ],
     ),
   );
 }
 
-InputDecoration _fieldDecoration(String label, IconData icon) {
-  final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(26),
-    borderSide: const BorderSide(color: Color(0xffc1cada)),
-  );
-
-  return InputDecoration(
-    labelText: label,
-    labelStyle: const TextStyle(fontSize: 13, color: Color(0xff45566e)),
-    fillColor: const Color(0xebffffff),
-    prefixIcon: Icon(icon, size: 18),
-    prefixIconColor: const Color(0xff45566e),
-    suffixIconColor: const Color(0xff45566e),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    border: border,
-    enabledBorder: border,
-    focusedBorder: border.copyWith(
-      borderSide: const BorderSide(color: blue, width: 1.5),
-    ),
-    errorStyle: const TextStyle(fontSize: 12),
-    errorMaxLines: 2,
-  );
-}
+/// Isian Login memakai gaya isian standar ditambah ikon jenis isian.
+InputDecoration _fieldDecoration(String label, IconData icon) =>
+    fieldStyle(label).copyWith(
+      prefixIcon: Icon(icon, size: 18),
+      prefixIconColor: muted,
+      suffixIconColor: muted,
+    );
 
 class _HelpdeskIllustration extends StatelessWidget {
   const _HelpdeskIllustration();
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: RadialGradient(
-        radius: 0.52,
-        colors: [Color(0xffd6e4ff), Color(0x00d6e4ff)],
-      ),
-    ),
-    child: Lottie.asset(
-      'assets/animations/Help desk - transparent.lottie',
-      width: 208,
-      height: 208,
-      fit: BoxFit.contain,
-      repeat: true,
-      animate: !MediaQuery.disableAnimationsOf(context),
-    ),
+  Widget build(BuildContext context) => Lottie.asset(
+    'assets/animations/Help desk - transparent.lottie',
+    width: 208,
+    height: 208,
+    fit: BoxFit.contain,
+    repeat: true,
+    animate: !MediaQuery.disableAnimationsOf(context),
   );
 }
 
@@ -235,11 +193,12 @@ class _FormBrand extends StatelessWidget {
         'Login',
         textAlign: TextAlign.center,
         style: TextStyle(
+          fontFamily: appFont,
           fontSize: 24,
-          fontWeight: FontWeight.w800,
-          fontVariations: [FontVariation.weight(800)],
-          color: _loginInk,
-          letterSpacing: -0.5,
+          fontWeight: FontWeight.w600,
+          color: ink,
+          // Tracking -0.015em: Manrope sudah rapat.
+          letterSpacing: -0.36,
           height: 1.12,
         ),
       ),
@@ -258,12 +217,12 @@ class _LoginFooter extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Divider(height: 1, color: Color(0xffa8c8e8)),
+          Divider(height: 1, color: ticketLine),
           SizedBox(height: 10),
           Text(
             'Version 1.0.0',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: Color(0xff45566e)),
+            style: AppText.caption,
           ),
         ],
       ),

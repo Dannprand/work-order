@@ -119,13 +119,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
               const SizedBox(height: 2),
               Row(
                 children: [
-                  Text(
-                    widget.ticket.number,
-                    style: AppText.caption.copyWith(
-                      color: ink,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  Text(widget.ticket.number, style: AppText.code),
                   const Text(' · ', style: AppText.caption),
                   Expanded(
                     child: Text(

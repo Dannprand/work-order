@@ -25,10 +25,7 @@ class RequestSummary extends StatelessWidget {
         if (counts[status]! > 0) status,
     ];
     return Container(
-      decoration: BoxDecoration(
-        color: accent,
-        borderRadius: BorderRadius.circular(AppRadius.overview),
-      ),
+      decoration: ShapeDecoration(color: accent, shape: cutShape()),
       padding: const EdgeInsets.all(6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,9 +101,9 @@ class RequestSummary extends StatelessWidget {
           ),
           Container(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(AppRadius.compact),
+              shape: cutShape(cut: AppCut.small),
             ),
             child: present.isEmpty
                 ? Text(

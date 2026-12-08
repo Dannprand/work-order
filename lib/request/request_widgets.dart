@@ -68,15 +68,27 @@ String formatTicketDate(DateTime date) {
   return '$day $month ${localDate.year}, $hour:$minute';
 }
 
-/// Chip status tiket: warna dan teks selalu berpasangan.
+/// Status tiket sebagai teks plus satu ikon, tanpa chip berisi warna: Cobalt
+/// memakai warna penuh hanya untuk sinyal, dan label tetap terbaca tanpa warna.
 class StatusTag extends StatelessWidget {
   const StatusTag(this.status, {super.key});
 
   final TicketStatus status;
 
   @override
-  Widget build(BuildContext context) =>
-      Tag(status.label, color: status.color, tint: status.tint);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 4,
+    children: [
+      ExcludeSemantics(child: Icon(status.icon, size: 14, color: status.color)),
+      Flexible(
+        child: Text(
+          status.label,
+          style: AppText.chip.copyWith(color: status.color),
+        ),
+      ),
+    ],
+  );
 }
 
 /// Label orang dan departemen pada kartu, sama di Beranda dan daftar.
@@ -120,6 +132,7 @@ class TicketCard extends StatelessWidget {
       cardKey: ValueKey('request-card-${ticket.id}'),
       title: useCategoryTitle ? ticketCategory(ticket) : ticket.title,
       subtitle: ticket.number,
+      subtitleStyle: AppText.code,
       status: StatusTag(ticket.status),
       details: [
         Text(

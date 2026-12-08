@@ -243,11 +243,7 @@ class _Overview extends StatelessWidget {
     return Container(
       key: const ValueKey('assigned-task-overview'),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.overview),
-        border: Border.all(color: ticketLine),
-      ),
+      decoration: cardSurface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -585,10 +581,7 @@ class _UnitTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     key: ValueKey('home-unit-${unit.name}'),
     color: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(AppRadius.compact)),
-      side: BorderSide(color: ticketLine),
-    ),
+    shape: cardShape,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,

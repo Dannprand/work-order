@@ -227,15 +227,7 @@ class TicketActions extends StatelessWidget {
             IconButton.outlined(
               tooltip: 'Buka chat tiket',
               onPressed: onChat,
-              style: IconButton.styleFrom(
-                foregroundColor: _accent,
-                backgroundColor: Colors.white,
-                side: BorderSide(color: _accent.withValues(alpha: 0.45)),
-                fixedSize: const Size.square(46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.field),
-                ),
-              ),
+              style: iconKeyButton(_accent),
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
             ),
             const SizedBox(width: 8),
@@ -321,10 +313,12 @@ class TicketHistory extends StatelessWidget {
                               horizontal: 10,
                               vertical: 8,
                             ),
-                            decoration: BoxDecoration(
+                            decoration: ShapeDecoration(
                               color: fieldFill,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: ticketLine),
+                              shape: cutShape(
+                                cut: AppCut.small,
+                                side: const BorderSide(color: ticketLine),
+                              ),
                             ),
                             child: Text(event.note!, style: AppText.bodySmall),
                           ),

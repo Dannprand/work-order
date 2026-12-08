@@ -247,10 +247,12 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     key: ObjectKey(image),
     margin: const EdgeInsets.only(top: 10),
     padding: const EdgeInsets.all(8),
-    decoration: BoxDecoration(
+    decoration: ShapeDecoration(
       color: fieldFill,
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      border: Border.all(color: ticketLine),
+      shape: cutShape(
+        cut: AppCut.small,
+        side: const BorderSide(color: ticketLine),
+      ),
     ),
     child: Row(
       children: [
@@ -549,12 +551,12 @@ class _SuccessPage extends StatelessWidget {
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
+                              decoration: ShapeDecoration(
                                 color: fieldFill,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.field,
+                                shape: cutShape(
+                                  cut: AppCut.small,
+                                  side: const BorderSide(color: ticketLine),
                                 ),
-                                border: Border.all(color: ticketLine),
                               ),
                               child: Column(
                                 children: [
@@ -563,6 +565,7 @@ class _SuccessPage extends StatelessWidget {
                                   Text(
                                     ticket.number,
                                     style: const TextStyle(
+                                      fontFamily: monoFont,
                                       color: ink,
                                       fontSize: 22,
                                       fontWeight: FontWeight.w800,

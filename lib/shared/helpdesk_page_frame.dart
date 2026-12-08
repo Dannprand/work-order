@@ -5,6 +5,7 @@ import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
 import 'branding.dart';
 import 'helpdesk_controller.dart';
+import 'ui.dart' show compactButton;
 
 export 'design_system.dart';
 
@@ -215,22 +216,19 @@ class HelpdeskPageFrame extends StatelessWidget {
                                 bottom: 10,
                                 child: FilledButton.icon(
                                   onPressed: onCreateTicket,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: accentBlue,
-                                    foregroundColor: Colors.white,
-                                    side: BorderSide.none,
-                                    elevation: 2,
-                                    shadowColor: const Color(0x40103469),
-                                    minimumSize: const Size(0, 48),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 18,
+                                  // Bayangan memisahkan tombol yang melayang
+                                  // dari daftar yang digulir di bawahnya.
+                                  style: compactButton().copyWith(
+                                    minimumSize: const WidgetStatePropertyAll(
+                                      Size(0, 48),
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.field,
-                                      ),
+                                    padding: const WidgetStatePropertyAll(
+                                      EdgeInsets.symmetric(horizontal: 18),
                                     ),
-                                    textStyle: AppText.action,
+                                    elevation: const WidgetStatePropertyAll(2),
+                                    shadowColor: WidgetStatePropertyAll(
+                                      ink.withValues(alpha: 0.25),
+                                    ),
                                   ),
                                   icon: const Icon(Icons.add_rounded, size: 20),
                                   label: const Text('Buat tiket'),

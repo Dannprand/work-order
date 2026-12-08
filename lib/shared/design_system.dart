@@ -2,40 +2,51 @@ import 'package:flutter/material.dart';
 
 /// Satu sumber token visual Ciputra Hospital Helpdesk.
 ///
-/// Nilai mengikuti "Ciputra Helpdesk Flutter Design System" pada skill
-/// `mobile-app-design-standards`. File lain cukup memakai konstanta di sini,
-/// jangan menulis ulang warna atau ukuran mentah.
+/// Nilai mengikuti tema Cobalt di `DESIGN.md`. File lain cukup memakai
+/// konstanta di sini, jangan menulis ulang warna atau ukuran mentah.
 
 // ---------------------------------------------------------------------------
 // Warna
 // ---------------------------------------------------------------------------
 
-/// Teks utama.
-const ink = Color(0xff152c4a);
+/// Teks utama (Cobalt `ink`).
+const ink = Color(0xff111825);
 
-/// Teks pendukung (kontras 6.2:1 pada putih).
-const muted = Color(0xff4c6380);
+/// Teks pendukung (Cobalt `muted`, kontras 5.8:1 pada `mist`).
+const muted = Color(0xff5d646e);
 
-/// Biru utama aplikasi dan navigasi.
-const blue = Color(0xff135dca);
+/// Sinyal cobalt: satu aksi utama per layar, navigasi aktif, fokus.
+const blue = Color(0xff0462d3);
 
-/// Aksen halaman tiket dan aksi utama tiket.
-const accentBlue = Color(0xff2f70b6);
+/// Aksi tiket memakai sinyal yang sama; Cobalt hanya punya satu aksen.
+const accentBlue = blue;
 
-/// Aksen tugas yang ditugaskan kepada saya.
-const navy = Color(0xff103469);
+/// Konteks tugas yang ditugaskan kepada saya (Cobalt `accentDeep`).
+const navy = Color(0xff0040bb);
 
-/// Latar lembut (scaffold).
-const mist = Color(0xffeff5fb);
+/// Kertas halaman dan scaffold (Cobalt `paper`).
+const mist = Color(0xfff8fbfe);
 
-/// Garis tipis kartu, pemisah, dan bingkai isian.
-const ticketLine = Color(0xffdeebf8);
+/// Kertas tingkat dua untuk ujung gradasi latar (Cobalt `paper2`).
+const paperRaised = Color(0xffeff3f8);
 
-/// Isian formulir.
-const fieldFill = Color(0xfffbfdff);
+/// Hairline kartu, pemisah, dan bingkai isian (Cobalt `rule`).
+const ticketLine = Color(0xffdadee4);
 
-/// Permukaan biru muda untuk ikon dan pilihan aktif.
-const softBlue = Color(0xffe8f2ff);
+/// Isian formulir dan muka tombol sekunder (Cobalt `keyFace`).
+const fieldFill = Color(0xfffcfdff);
+
+/// Basuhan cobalt untuk ikon dan pilihan aktif (Cobalt `accentWash`).
+const softBlue = Color(0xffe3f0ff);
+
+/// Kertas cekung untuk tombol nonaktif dan baki pilihan (Cobalt `paper3`).
+const paperSunken = Color(0xffe3e8ef);
+
+/// Garis yang lebih tegas: pegangan lembar bawah (Cobalt `rule2`).
+const ruleStrong = Color(0xffc2c8cf);
+
+/// Tepi bawah tombol sekunder (Cobalt `keyEdge`).
+const keyEdge = Color(0xffb7bec8);
 
 /// Aksi berisiko (tolak, batalkan, keluar).
 const danger = Color(0xffa63333);
@@ -58,78 +69,152 @@ const pageInset = 22.0;
 /// Lebar maksimum isi halaman.
 const pageMaxWidth = 560.0;
 
+/// Cobalt memakai sudut kecil yang presisi; hierarki datang dari kertas dan
+/// hairline, bukan dari radius besar.
 abstract final class AppRadius {
   /// Kartu isi biasa.
-  static const card = 18.0;
+  static const card = 8.0;
 
   /// Kartu ringkasan yang menonjol.
-  static const overview = 22.0;
+  static const overview = 8.0;
 
   /// Kartu ringkas di Beranda dan baris daftar.
-  static const compact = 16.0;
+  static const compact = 8.0;
 
   /// Isian formulir dan tombol.
-  static const field = 14.0;
+  static const field = 6.0;
 
-  /// Sudut atas lembar bawah.
-  static const sheet = 24.0;
+  /// Sudut atas lembar bawah; lebih besar agar tepi lembar tetap terbaca.
+  static const sheet = 16.0;
+}
+
+/// Potongan sudut Cobalt: dua sudut berseberangan dipotong, dua lainnya kecil.
+abstract final class AppCut {
+  /// Kartu dan panel.
+  static const large = 16.0;
+
+  /// Bagian kecil seperti label.
+  static const small = 8.0;
+
+  /// Dua sudut yang tidak dipotong.
+  static const corner = 4.0;
 }
 
 // ---------------------------------------------------------------------------
-// Tipografi (Plus Jakarta Sans dari tema global)
+// Tipografi
 // ---------------------------------------------------------------------------
+
+/// Satu keluarga untuk judul dan isi: Manrope bersih dan halus, mudah dibaca
+/// di ukuran kecil, dan tetap tegas di judul pada bobot 600.
+const appFont = 'Manrope';
+
+/// Nilai mesin seperti nomor WO: setiap karakter mudah dibedakan (0/O, 1/l).
+/// Tidak dipakai untuk judul atau label.
+const monoFont = 'JetBrains Mono';
 
 abstract final class AppText {
   /// Judul halaman pada header bersama.
   static const pageTitle = TextStyle(
+    fontFamily: appFont,
     color: ink,
     fontSize: 19,
     height: 1.16,
-    fontWeight: FontWeight.w800,
+    // Tracking -0.015em: Manrope sudah rapat.
+    letterSpacing: -0.29,
+    fontWeight: FontWeight.w600,
   );
 
   /// Pembuka halaman atau formulir.
   static const intro = TextStyle(
+    fontFamily: appFont,
     color: ink,
     fontSize: 18,
     height: 1.25,
-    fontWeight: FontWeight.w800,
+    // Tracking -0.015em: Manrope sudah rapat.
+    letterSpacing: -0.27,
+    fontWeight: FontWeight.w600,
   );
 
   /// Judul bagian.
   static const section = TextStyle(
+    fontFamily: appFont,
     color: ink,
     fontSize: 14,
     height: 1.3,
-    fontWeight: FontWeight.w800,
+    // Tracking -0.015em: Manrope sudah rapat.
+    letterSpacing: -0.21,
+    fontWeight: FontWeight.w600,
   );
 
   /// Judul kartu.
   static const cardTitle = TextStyle(
+    fontFamily: appFont,
     color: ink,
     fontSize: 15,
     height: 1.3,
-    fontWeight: FontWeight.w700,
+    // Tracking -0.015em: Manrope sudah rapat.
+    letterSpacing: -0.23,
+    fontWeight: FontWeight.w500,
   );
 
   /// Isi bacaan panjang, misalnya deskripsi keluhan.
-  static const body = TextStyle(color: ink, fontSize: 14, height: 1.55);
+  static const body = TextStyle(
+    fontFamily: appFont,
+    color: ink,
+    fontSize: 14,
+    height: 1.55,
+  );
 
   /// Isi ringkas di dalam kartu.
-  static const bodySmall = TextStyle(color: ink, fontSize: 13, height: 1.45);
+  static const bodySmall = TextStyle(
+    fontFamily: appFont,
+    color: ink,
+    fontSize: 13,
+    height: 1.45,
+  );
 
   /// Keterangan pendukung.
-  static const meta = TextStyle(color: muted, fontSize: 12, height: 1.4);
+  static const meta = TextStyle(
+    fontFamily: appFont,
+    color: muted,
+    fontSize: 12,
+    height: 1.4,
+  );
 
   /// Label kecil, tanggal, dan nomor. Batas bawah ukuran teks aplikasi.
-  static const caption = TextStyle(color: muted, fontSize: 11, height: 1.35);
+  static const caption = TextStyle(
+    fontFamily: appFont,
+    color: muted,
+    fontSize: 11,
+    height: 1.35,
+  );
 
   /// Label tombol ringkas dan aksi teks.
-  static const action = TextStyle(fontSize: 13, fontWeight: FontWeight.w700);
+  static const action = TextStyle(
+    fontFamily: appFont,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+  );
 
   /// Isi chip status.
-  static const chip = TextStyle(fontSize: 11, fontWeight: FontWeight.w700);
+  static const chip = TextStyle(
+    fontFamily: appFont,
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// Nomor WO dan kode lain yang dibaca karakter per karakter.
+  static const code = TextStyle(
+    fontFamily: monoFont,
+    color: ink,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+  );
 
   /// Isi kolom formulir.
-  static const field = TextStyle(color: ink, fontSize: 14);
+  static const field = TextStyle(
+    fontFamily: appFont,
+    color: ink,
+    fontSize: 14,
+  );
 }

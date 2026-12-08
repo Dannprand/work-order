@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'design_system.dart';
+
 export 'design_system.dart';
 
+/// Latar semua halaman: gradasi kertas Cobalt yang nyaris datar,
+/// satu-satunya gradien yang diizinkan `DESIGN.md`.
 const helpdeskBackground = BoxDecoration(
   gradient: LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xffd6e9fc), Color(0xfff5faff), Color(0xffcfe6ff)],
+    colors: [paperRaised, mist, paperRaised],
     stops: [0, 0.52, 1],
   ),
 );

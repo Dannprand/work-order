@@ -170,26 +170,24 @@ class _NotificationCard extends StatelessWidget {
         : const Duration(milliseconds: 220);
     final unread = !item.read;
     final kind = _kindOf(item.title);
-    final radius = BorderRadius.circular(AppRadius.card);
+    // Belum dibaca: garis cobalt. Sudah dibaca: garis tipis biasa.
+    final shape = cutShape(
+      side: BorderSide(
+        color: unread ? blue : ticketLine,
+        width: unread ? 1.4 : 1,
+      ),
+    );
     return Semantics(
       label: unread ? 'Belum dibaca' : null,
       child: AnimatedContainer(
         duration: duration,
         curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: radius,
-          // Belum dibaca: garis biru. Sudah dibaca: garis tipis biasa.
-          border: Border.all(
-            color: unread ? const Color(0xff9cc2f0) : ticketLine,
-            width: unread ? 1.4 : 1,
-          ),
-        ),
+        decoration: ShapeDecoration(color: Colors.white, shape: shape),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
-            borderRadius: radius,
+            customBorder: shape,
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(

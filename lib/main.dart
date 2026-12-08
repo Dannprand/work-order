@@ -11,15 +11,19 @@ import 'shared/branding.dart';
 import 'shared/helpdesk_controller.dart';
 import 'shared/page_transitions.dart';
 import 'shared/processing_loading.dart';
+import 'shared/ui.dart' show cutShape;
 import 'request/request_model.dart';
 import 'request/request_page.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
-    final license = await rootBundle.loadString(
-      'assets/fonts/OFL-PlusJakartaSans.txt',
-    );
-    yield LicenseEntryWithLineBreaks(['Plus Jakarta Sans'], license);
+    for (final (family, file) in [
+      (appFont, 'OFL-Manrope.txt'),
+      (monoFont, 'OFL-JetBrainsMono.txt'),
+    ]) {
+      final license = await rootBundle.loadString('assets/fonts/$file');
+      yield LicenseEntryWithLineBreaks([family], license);
+    }
   });
   runApp(const MyApp());
 }
@@ -41,7 +45,9 @@ class MyApp extends StatelessWidget {
       );
     },
     theme: ThemeData(
-      fontFamily: 'Plus Jakarta Sans',
+      // Tema Cobalt (lihat `DESIGN.md`) berlaku untuk seluruh aplikasi,
+      // termasuk Splash dan Login.
+      fontFamily: appFont,
       colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue),
       textTheme: const TextTheme(
         titleLarge: TextStyle(
@@ -57,7 +63,7 @@ class MyApp extends StatelessWidget {
         labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
         labelSmall: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
-      ).apply(fontFamily: 'Plus Jakarta Sans'),
+      ).apply(fontFamily: appFont),
       scaffoldBackgroundColor: mist,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -71,10 +77,10 @@ class MyApp extends StatelessWidget {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
       ),
-      // Komponen di bawah hanya dipakai halaman setelah masuk; login dan
-      // splash tidak terpengaruh.
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
@@ -101,9 +107,7 @@ class MyApp extends StatelessWidget {
       dialogTheme: DialogThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.overview),
-        ),
+        shape: cutShape(),
         titleTextStyle: AppText.intro,
         contentTextStyle: AppText.body,
       ),

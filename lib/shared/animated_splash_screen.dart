@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'design_system.dart';
+
 class AnimatedSplashScreen extends StatefulWidget {
   const AnimatedSplashScreen({super.key, required this.nextPage});
 
@@ -104,7 +106,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     key: const ValueKey('animated-splash-screen'),
-    backgroundColor: const Color(0xffFFFFFF),
+    backgroundColor: mist,
     body: SafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -164,11 +166,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                             const Text(
                               'Ciputra Hospital Helpdesk',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Color(0xff152c4a),
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
+                              style: AppText.intro,
                             ),
                             const SizedBox(height: 18),
                             SizedBox(
@@ -180,8 +178,8 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                                       value: _controller.value,
                                       minHeight: 2,
                                       borderRadius: BorderRadius.circular(2),
-                                      backgroundColor: const Color(0xffe8f1fb),
-                                      color: const Color(0xff2f70b6),
+                                      backgroundColor: softBlue,
+                                      color: blue,
                                     ),
                               ),
                             ),
@@ -223,7 +221,7 @@ class _SplashRipplePainter extends CustomPainter {
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = const Color(0xff79b8f5).withValues(alpha: 0.3 * (1 - phase));
+        ..color = blue.withValues(alpha: 0.2 * (1 - phase));
       canvas.drawCircle(center, baseRadius + phase * baseRadius * 0.78, paint);
     }
   }

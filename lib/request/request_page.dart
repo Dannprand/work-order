@@ -388,7 +388,7 @@ class _FilterChoiceChip extends StatelessWidget {
     backgroundColor: fieldFill,
     selectedColor: accentColor,
     side: BorderSide(color: selected ? accentColor : ticketLine),
-    shape: const StadiumBorder(),
+    shape: cutShape(cut: AppCut.small),
     labelStyle: TextStyle(
       color: selected ? Colors.white : ink,
       fontSize: 13,

@@ -229,10 +229,7 @@ class _Identity extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: navy,
-      borderRadius: BorderRadius.circular(AppRadius.overview),
-    ),
+    decoration: ShapeDecoration(color: navy, shape: cutShape()),
     child: Column(
       children: [
         Row(
@@ -273,7 +270,7 @@ class _Identity extends StatelessWidget {
             const SizedBox(width: 12),
             _fact('Jabatan', role),
           ],
-        )
+        ),
       ],
     ),
   );
