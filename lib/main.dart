@@ -19,7 +19,7 @@ import 'request/request_page.dart';
 void main() {
   LicenseRegistry.addLicense(() async* {
     for (final (family, file) in [
-      (appFont, 'OFL-Manrope.txt'),
+      (appFont, 'OFL-Poppins.txt'),
       (monoFont, 'OFL-JetBrainsMono.txt'),
     ]) {
       final license = await rootBundle.loadString('assets/fonts/$file');

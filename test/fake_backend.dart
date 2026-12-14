@@ -79,7 +79,11 @@ class FakeBackend {
     'max_assignees': 2,
     'max_upload_kb': 2048,
     'facility_access': false,
-    'staff': [],
+    'staff': [
+      {'id': 1, 'name': 'Staf Helpdesk', 'department_id': 1},
+      {'id': 2, 'name': 'Rina Lestari', 'department_id': 1},
+      {'id': 5, 'name': 'Budi Santoso', 'department_id': 8},
+    ],
   };
 
   final tickets = <int, Map<String, dynamic>>{};
@@ -88,6 +92,15 @@ class FakeBackend {
 
   /// Nilai `before` setiap permintaan pesan, untuk memeriksa paging.
   final messageRequests = <int?>[];
+
+  /// Id unggahan yang dihapus lewat `DELETE attachments/{id}`.
+  final deletedUploads = <int>[];
+
+  /// Semua id unggahan, berurutan.
+  final uploads = <int>[];
+
+  /// Unggahan ke-N (mulai 1) ditolak server, untuk menguji pembersihan.
+  int? failUploadAt;
 
   /// Channel yang dimintakan tanda tangan lewat `/broadcasting/auth`.
   final authorizedChannels = <String>[];
@@ -590,6 +603,62 @@ class FakeBackend {
         };
         (messages[id] ??= []).add(message);
         return _json(message, 201);
+      case ('POST', 'tickets', 3) when segments[2] == 'transfer':
+        final ticket = tickets[id]!;
+        final from = body['from_user_id'] ?? 1;
+        if (from != 1 && role != 'super_admin') {
+          return _json({'message': 'This action is unauthorized.'}, 403);
+        }
+        final assignees = ticket['assignees'] as List;
+        if (assignees.any((a) => a['id'] == body['to_user_id'])) {
+          return _json({
+            'message': 'Already on this ticket.',
+            'errors': {
+              'to_user_id': ['Rekan ini sudah menangani tiket.'],
+            },
+          }, 422);
+        }
+        final to = (metadata['staff'] as List).firstWhere(
+          (s) => s['id'] == body['to_user_id'],
+        );
+        ticket['assignees'] = [
+          for (final a in assignees)
+            if (a['id'] == from) {'id': to['id'], 'name': to['name']} else a,
+        ];
+        (activities[id] ??= []).insert(0, {
+          'action': 'transferred',
+          'user': {'id': 1, 'name': 'Staf Helpdesk'},
+          'note': body['note'],
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        return _json(ticket);
+      case ('PATCH', 'tickets', 3) when segments[2] == 'priority':
+        final ticket = tickets[id]!;
+        final handles = (ticket['assignees'] as List).any((a) => a['id'] == 1);
+        if (!handles && role != 'super_admin') {
+          return _json({'message': 'This action is unauthorized.'}, 403);
+        }
+        if (!const [
+          'low',
+          'normal',
+          'high',
+          'urgent',
+        ].contains(body['priority'])) {
+          return _json({
+            'message': 'The selected priority is invalid.',
+            'errors': {
+              'priority': ['Prioritas tidak valid.'],
+            },
+          }, 422);
+        }
+        ticket['priority'] = body['priority'];
+        (activities[id] ??= []).insert(0, {
+          'action': 'priority',
+          'to': body['priority'],
+          'user': {'id': 1, 'name': 'Staf Helpdesk'},
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        return _json(ticket);
       case ('PATCH', 'tickets', 3) when segments[2] == 'assign':
         final ticket = tickets[id]!;
         ticket['assignees'] = [
@@ -807,7 +876,24 @@ class FakeBackend {
       case ('GET', 'facility-jobs', 3) when segments[2] == 'activities':
         return _json(_page(facilityActivities[id] ?? []));
       case ('POST', 'attachments', 1):
-        return _json({'id': _nextId++, 'original_name': 'foto.jpg'}, 201);
+        if (uploads.length + 1 == failUploadAt) {
+          failUploadAt = null;
+          return _json({
+            'message': 'The file failed to upload.',
+            'errors': {
+              'file': ['Berkas gagal diunggah.'],
+            },
+          }, 422);
+        }
+        final newId = _nextId++;
+        uploads.add(newId);
+        return _json({'id': newId, 'original_name': 'foto.jpg'}, 201);
+      case ('DELETE', 'attachments', 2):
+        if (!uploads.contains(id) || deletedUploads.contains(id)) {
+          return _json({'message': 'Not found.'}, 404);
+        }
+        deletedUploads.add(id);
+        return http.Response('', 204);
       case ('POST', 'assets', 1):
         if (assets.values.any((asset) => asset['code'] == body['code'])) {
           return _json({

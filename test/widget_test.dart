@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/api/token_store.dart';
@@ -11,6 +13,9 @@ import 'package:helpdesk/main.dart';
 import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
 import 'package:helpdesk/request/request_detail_page.dart';
+import 'package:helpdesk/request/request_model.dart';
+import 'package:helpdesk/request/ticket_manage_sheets.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:helpdesk/request/request_widgets.dart';
 import 'package:helpdesk/services/service_pages.dart';
 import 'package:helpdesk/shared/animated_splash_screen.dart';
@@ -378,6 +383,9 @@ void main() {
     );
     expect(find.text('Departemen tujuan: ICT'), findsAtLeastNWidgets(1));
 
+    // Header tersemat bisa menutupi kartu; geser kartu ke tengah dulu.
+    await tester.ensureVisible(find.text('Lampu ruang tunggu'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lampu ruang tunggu'));
     await tester.pumpAndSettle();
     expect(find.text('Detail'), findsOneWidget);
@@ -1332,6 +1340,147 @@ void main() {
     expect(find.text('Belum ada formulir'), findsOneWidget);
   });
 
+  group('Unggahan yang batal dikirim dihapus dari server', () {
+    TicketAttachment photo(String name) => TicketAttachment.file(
+      XFile.fromData(Uint8List.fromList([1, 2, 3]), name: name),
+    );
+    final photos = [photo('a.png'), photo('b.png')];
+
+    test('saat pengiriman progres ditolak', () async {
+      final backend = FakeBackend(departmentId: 8);
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+
+      // BF-0005 belum diambil siapa pun: server menolak progres (403).
+      final error = await controller.postFacilityUpdate(
+        controller.findTicket('facility-5')!,
+        note: 'Sudah dicek',
+        photos: photos,
+      );
+
+      expect(error, isNotNull);
+      expect(backend.uploads, hasLength(2));
+      expect(backend.deletedUploads, unorderedEquals(backend.uploads));
+    });
+
+    test('saat unggahan berikutnya gagal', () async {
+      final backend = FakeBackend(departmentId: 8)..failUploadAt = 2;
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+
+      final error = await controller.postFacilityUpdate(
+        controller.findTicket('facility-6')!,
+        note: 'Ganti kabel',
+        photos: photos,
+      );
+
+      expect(error, 'Berkas gagal diunggah.');
+      expect(backend.uploads, hasLength(1));
+      expect(backend.deletedUploads, backend.uploads);
+      expect(
+        backend.facilityActivities[6]!.where((a) => a['note'] == 'Ganti kabel'),
+        isEmpty,
+      );
+    });
+
+    test('tidak menghapus unggahan yang berhasil terkirim', () async {
+      final backend = FakeBackend(departmentId: 8);
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+
+      final error = await controller.postFacilityUpdate(
+        controller.findTicket('facility-6')!,
+        note: 'Ganti kabel',
+        photos: photos,
+      );
+
+      expect(error, isNull);
+      expect(backend.uploads, hasLength(2));
+      expect(backend.deletedUploads, isEmpty);
+    });
+  });
+
+  testWidgets('Petugas mengubah prioritas lalu mengalihkan tiket ke rekan', (
+    tester,
+  ) async {
+    _tallView(tester);
+    final backend = FakeBackend();
+    final controller = await _signedIn(backend);
+    addTearDown(controller.dispose);
+
+    // Tiket terbuka belum punya petugas: belum bisa dikelola.
+    await tester.pumpWidget(
+      _withProcessing(
+        RequestDetailPage(
+          controller: controller,
+          ticket: controller.findTicket('ticket-103')!,
+          isAssignedTask: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Kelola tiket'), findsNothing);
+
+    await _pushFrom(
+      tester,
+      RequestDetailPage(
+        controller: controller,
+        ticket: controller.findTicket('ticket-104')!,
+        isAssignedTask: true,
+      ),
+    );
+    await tester.tap(find.byTooltip('Kelola tiket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saat ini: Mendesak'), findsOneWidget);
+    await tester.tap(find.text('Ubah prioritas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('priority-high')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan prioritas'));
+    await _pumpProcessing(tester);
+    expect(backend.tickets[104]!['priority'], 'high');
+    expect(controller.findTicket('ticket-104')!.urgency, Urgency.high);
+    expect(find.text('Prioritas diubah: Tinggi.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Kelola tiket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saat ini: Tinggi'), findsOneWidget);
+    await tester.tap(find.text('Alihkan ke rekan'));
+    await tester.pumpAndSettle();
+    // Hanya rekan unit tiket (ICT) yang belum menangani yang ditawarkan.
+    expect(find.byKey(const ValueKey('transfer-person-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('transfer-person-5')), findsNothing);
+    expect(find.byKey(const ValueKey('transfer-person-1')), findsNothing);
+    final submit = find.widgetWithText(FilledButton, 'Alihkan tiket');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih rekan penerima.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('transfer-person-2')));
+    await tester.enterText(find.byType(TextField), 'Saya cuti mulai besok.');
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await _pumpProcessing(tester);
+
+    expect(backend.tickets[104]!['assignees'], [
+      {'id': 2, 'name': 'Rina Lestari'},
+    ]);
+    expect(backend.activities[104]!.first['note'], 'Saya cuti mulai besok.');
+    // Tempat saya sudah diserahkan: detail ditutup dan tiket hilang dari
+    // "Tugas saya".
+    expect(find.text('Halaman awal'), findsOneWidget);
+    expect(
+      find.text('Tiket WO-0104 dialihkan ke Rina Lestari.'),
+      findsOneWidget,
+    );
+    expect(
+      controller.assignedTickets.any((ticket) => ticket.key == 'ticket-104'),
+      isFalse,
+    );
+  });
+
   testWidgets('Halaman tambahan tampil tanpa overflow di layar kecil', (
     tester,
   ) async {
@@ -1391,6 +1540,18 @@ void main() {
       FacilityJobEditPage(
         controller: facility,
         job: facility.findTicket('facility-6')!,
+      ),
+      Scaffold(
+        body: TicketTransferSheet(
+          controller: controller,
+          ticket: controller.findTicket('ticket-104')!,
+        ),
+      ),
+      Scaffold(
+        body: TicketPrioritySheet(
+          controller: controller,
+          ticket: controller.findTicket('ticket-104')!,
+        ),
       ),
       RequestDetailPage(
         controller: facility,

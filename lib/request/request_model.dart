@@ -86,6 +86,10 @@ enum Urgency {
   final String label;
 }
 
+/// Staf dari `metadata.staff` atau petugas sebuah tiket. [unitId] null
+/// berarti unit kerjanya tidak diketahui.
+typedef StaffMember = ({int id, String name, int? unitId});
+
 /// Satu entri riwayat. [photos] berisi foto progres work order.
 typedef TicketEvent = ({
   String title,
@@ -109,6 +113,8 @@ class HelpdeskTicket {
     required this.attachments,
     this.serverNumber,
     this.assigneeIds = const [],
+    this.assignedStaff = const [],
+    this.unitId,
     this.category,
     this.location = '',
     this.urgency = Urgency.normal,
@@ -130,6 +136,12 @@ class HelpdeskTicket {
   final String department;
   final String assignee;
   final List<int> assigneeIds;
+
+  /// Petugas beserta namanya, untuk memilih tempat yang dialihkan.
+  final List<StaffMember> assignedStaff;
+
+  /// Unit tujuan tiket, untuk menyaring rekan penerima pengalihan.
+  final int? unitId;
   final String requestedBy;
   final DateTime createdAt;
   final List<TicketAttachment> attachments;

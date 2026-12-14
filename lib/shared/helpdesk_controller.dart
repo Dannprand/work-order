@@ -237,6 +237,8 @@ class HelpdeskController extends ChangeNotifier {
           department: parsed.department,
           assignee: parsed.assignee,
           assigneeIds: parsed.assigneeIds,
+          assignedStaff: parsed.assignedStaff,
+          unitId: parsed.unitId,
           requestedBy: parsed.requestedBy,
           createdAt: parsed.createdAt,
           attachments: parsed.attachments,
@@ -294,27 +296,93 @@ class HelpdeskController extends ChangeNotifier {
   Future<String?> reopenTicket(HelpdeskTicket ticket, String note) =>
       _act(ticket, api.setTicketStatus(ticket.id, 'in_progress', note: note));
 
-  /// Mengunggah satu foto dan mengembalikan id berkasnya.
-  /// Melempar [ApiException] bila terlalu besar atau gagal.
-  Future<int> _upload(
-    TicketAttachment attachment, {
+  /// Petugas yang sedang menangani, atau Super Admin, boleh mengalihkan
+  /// tiket dan mengubah prioritasnya.
+  bool managesTicket(HelpdeskTicket ticket) =>
+      !ticket.isFacility &&
+      !ticket.isLoan &&
+      ticket.status == TicketStatus.active &&
+      (isSuperAdmin || ticket.assigneeIds.contains(userId));
+
+  /// Rekan yang bisa menerima pengalihan: staf unit tiket yang belum ikut
+  /// menangani. Staf tanpa unit yang diketahui tetap ditawarkan.
+  List<StaffMember> colleaguesFor(HelpdeskTicket ticket) => [
+    for (final member in staffFromMetadata(_metadata))
+      if (member.id != userId &&
+          !ticket.assigneeIds.contains(member.id) &&
+          (member.unitId == null ||
+              ticket.unitId == null ||
+              member.unitId == ticket.unitId))
+        member,
+  ];
+
+  /// Menyerahkan tempat [from] (null = tempat saya) kepada [to]. Hanya
+  /// Super Admin yang boleh memindahkan tempat orang lain.
+  Future<String?> transferTicket(
+    HelpdeskTicket ticket, {
+    required StaffMember to,
+    StaffMember? from,
+    String? note,
+  }) => _act(
+    ticket,
+    api.transferTicket(
+      ticket.id,
+      toUserId: to.id,
+      fromUserId: from == null || from.id == userId ? null : from.id,
+      note: note,
+    ),
+  );
+
+  Future<String?> setTicketPriority(HelpdeskTicket ticket, Urgency urgency) =>
+      _act(ticket, api.setTicketPriority(ticket.id, urgencyToApi(urgency)));
+
+  /// Mengunggah [attachments] lalu menjalankan [send] dengan id berkasnya.
+  ///
+  /// Server menyimpan unggahan yang belum terpasang ke apa pun. Bila
+  /// unggahan berikutnya atau [send] gagal, berkas yang sudah terunggah
+  /// dihapus lagi; percobaan ulang akan mengunggah ulang.
+  /// Melempar [ApiException] bila gagal.
+  Future<T> _withUploads<T>(
+    List<TicketAttachment> attachments,
+    Future<T> Function(List<int> ids) send, {
     bool inline = false,
   }) async {
-    final bytes = await attachment.bytes();
-    if (bytes.length > maxUploadKb * 1024) {
-      throw ApiException(
-        null,
-        'Foto ${attachment.name} melebihi batas '
-        '${(maxUploadKb / 1024).toStringAsFixed(0)} MB.',
-      );
+    final files = [
+      for (final attachment in attachments)
+        (name: attachment.name, bytes: await attachment.bytes()),
+    ];
+    // Ukuran dicek semua dulu agar tidak ada yang terunggah sia-sia.
+    for (final file in files) {
+      if (file.bytes.length > maxUploadKb * 1024) {
+        throw ApiException(
+          null,
+          'Foto ${file.name} melebihi batas '
+          '${(maxUploadKb / 1024).toStringAsFixed(0)} MB.',
+        );
+      }
     }
-    final uploaded = await api.uploadFile(
-      bytes,
-      attachment.name,
-      inline: inline,
-    );
-    return (uploaded['id'] as num).toInt();
+    final ids = <int>[];
+    try {
+      for (final file in files) {
+        final uploaded = await api.uploadFile(
+          file.bytes,
+          file.name,
+          inline: inline,
+        );
+        ids.add((uploaded['id'] as num).toInt());
+      }
+      return await send(ids);
+    } catch (_) {
+      await _discardUploads(ids);
+      rethrow;
+    }
   }
+
+  /// Penghapusan tidak boleh menutupi galat aslinya; berkas yang sudah
+  /// terpasang memang ditolak server.
+  Future<void> _discardUploads(List<int> ids) => Future.wait([
+    for (final id in ids) api.deleteUpload(id).catchError((Object _) {}),
+  ]);
 
   /// Mengunggah foto lalu membuat tiket atau laporan work order.
   /// Melempar [ApiException] bila gagal.
@@ -323,12 +391,22 @@ class HelpdeskController extends ChangeNotifier {
     HelpService service,
     TicketRequest request,
   ) async {
-    final photoIds = [
-      for (final attachment in request.attachments)
-        await _upload(attachment, inline: service.isFacility),
-    ];
+    final created = await _withUploads(
+      request.attachments,
+      inline: service.isFacility,
+      (photoIds) => _submitRequest(unit, service, request, photoIds),
+    );
+    _markOwn(created.key);
+    await refresh();
+    return findTicket(created.key) ?? created;
+  }
 
-    final HelpdeskTicket created;
+  Future<HelpdeskTicket> _submitRequest(
+    ServiceUnit unit,
+    HelpService service,
+    TicketRequest request,
+    List<int> photoIds,
+  ) async {
     if (service.isFacility) {
       final json = await api.reportFacilityProblem(
         description: request.description,
@@ -336,26 +414,22 @@ class HelpdeskController extends ChangeNotifier {
         location: request.location.isEmpty ? null : request.location,
         floor: request.floor.isEmpty ? null : request.floor,
       );
-      created = facilityJobFromJson(
+      return facilityJobFromJson(
         json,
         api,
         assignedView: false,
         unitName: unit.name,
       );
-    } else {
-      final json = await api.createTicket(
-        unitId: unit.id,
-        categoryId: service.id,
-        title: request.title,
-        descriptionHtml: textToHtml(request.description),
-        fields: request.fields,
-        attachmentIds: photoIds,
-      );
-      created = ticketFromJson(json, api, assignedView: false);
     }
-    _markOwn(created.key);
-    await refresh();
-    return findTicket(created.key) ?? created;
+    final json = await api.createTicket(
+      unitId: unit.id,
+      categoryId: service.id,
+      title: request.title,
+      descriptionHtml: textToHtml(request.description),
+      fields: request.fields,
+      attachmentIds: photoIds,
+    );
+    return ticketFromJson(json, api, assignedView: false);
   }
 
   /// Pesan terbaru, atau yang lebih lama dari id [before].
@@ -467,13 +541,14 @@ class HelpdeskController extends ChangeNotifier {
 
   /// Serah terima: foto peminjam diunggah dulu, lalu status jadi Dipinjam.
   Future<String?> checkoutLoan(Loan loan, XFile photo, String? note) =>
-      _loanAct(loan, () async {
-        final photoId = await _upload(
-          TicketAttachment.file(photo),
+      _loanAct(
+        loan,
+        () => _withUploads(
+          [TicketAttachment.file(photo)],
           inline: true,
-        );
-        await api.checkoutLoan(loan.id, photoId: photoId, note: note);
-      });
+          (ids) => api.checkoutLoan(loan.id, photoId: ids.single, note: note),
+        ),
+      );
 
   Future<String?> returnLoan(
     Loan loan,
@@ -552,25 +627,19 @@ class HelpdeskController extends ChangeNotifier {
     required String note,
     String? status,
     List<TicketAttachment> photos = const [],
-  }) async {
-    final List<int> photoIds;
-    try {
-      photoIds = [
-        for (final photo in photos) await _upload(photo, inline: true),
-      ];
-    } on ApiException catch (e) {
-      return e.message;
-    }
-    return _act(
-      job,
-      api.postFacilityUpdate(
+  }) => _act(
+    job,
+    _withUploads(
+      photos,
+      inline: true,
+      (photoIds) => api.postFacilityUpdate(
         job.id,
         note: note,
         status: status,
         photoIds: photoIds,
       ),
-    );
-  }
+    ),
+  );
 
   /// Edit penuh oleh staf Building & Facility. Melempar [ApiException]
   /// agar galat validasi bisa ditampilkan per isian.

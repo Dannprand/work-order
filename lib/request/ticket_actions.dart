@@ -9,6 +9,7 @@ import '../shared/ui.dart';
 import 'request_attachment_image.dart';
 import 'request_model.dart';
 import 'request_widgets.dart';
+import 'ticket_manage_sheets.dart';
 
 typedef _ActionSpec = ({
   String label,
@@ -44,6 +45,63 @@ class TicketActions extends StatelessWidget {
       ticket.isFacility &&
       isAssignedTask &&
       (controller.isFacilityStaff || controller.isSuperAdmin);
+
+  /// Menu kelola tiket (alihkan, prioritas) untuk petugas yang menangani.
+  bool get _hasTicketMenu => isAssignedTask && controller.managesTicket(ticket);
+
+  Future<void> _ticketMenu(BuildContext context) async {
+    final choice = await showSheet<String>(
+      context,
+      SheetFrame(
+        title: 'Kelola ${ticket.number}',
+        children: [
+          Panel(
+            children: [
+              PanelRow(
+                icon: Icons.swap_horiz_rounded,
+                title: 'Alihkan ke rekan',
+                subtitle: 'Serahkan tempat di tiket ini kepada rekan',
+                onTap: () => Navigator.pop(context, 'transfer'),
+              ),
+              PanelRow(
+                icon: Icons.flag_outlined,
+                title: 'Ubah prioritas',
+                subtitle: 'Saat ini: ${ticket.urgency.label}',
+                onTap: () => Navigator.pop(context, 'priority'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case 'transfer':
+        final wasMine = ticket.assigneeIds.contains(controller.userId);
+        final receiver = await showSheet<String>(
+          context,
+          TicketTransferSheet(controller: controller, ticket: ticket),
+        );
+        if (receiver == null || !context.mounted) return;
+        showMessage(context, 'Tiket ${ticket.number} dialihkan ke $receiver.');
+        // Tempat saya sudah diserahkan: tiket bukan lagi tugas saya.
+        final stillMine =
+            controller
+                .findTicket(ticket.key)
+                ?.assigneeIds
+                .contains(controller.userId) ??
+            false;
+        if (wasMine && !stillMine) Navigator.pop(context);
+      case 'priority':
+        final urgency = await showSheet<Urgency>(
+          context,
+          TicketPrioritySheet(controller: controller, ticket: ticket),
+        );
+        if (urgency != null && context.mounted) {
+          showMessage(context, 'Prioritas diubah: ${urgency.label}.');
+        }
+    }
+  }
 
   Future<void> _run(
     BuildContext context,
@@ -390,6 +448,15 @@ class TicketActions extends StatelessWidget {
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
               ),
               const SizedBox(width: 8),
+              if (_hasTicketMenu) ...[
+                IconButton.outlined(
+                  tooltip: 'Kelola tiket',
+                  onPressed: () => _ticketMenu(context),
+                  style: iconKeyButton(_accent),
+                  icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                ),
+                const SizedBox(width: 8),
+              ],
             ] else if (_hasStaffMenu) ...[
               staffMenu,
               const SizedBox(width: 8),

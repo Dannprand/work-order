@@ -59,6 +59,34 @@ Urgency urgencyFromApi(Object? value) => switch (value) {
   _ => Urgency.normal,
 };
 
+/// Nilai `priority` untuk `PATCH tickets/{id}/priority`.
+String urgencyToApi(Urgency urgency) => switch (urgency) {
+  Urgency.low => 'low',
+  Urgency.normal => 'normal',
+  Urgency.high => 'high',
+  Urgency.urgent => 'urgent',
+  Urgency.development => 'development',
+};
+
+/// `metadata.staff`: orang yang bisa ditambahkan atau menerima pengalihan.
+/// Bentuknya belum pernah terlihat dari server; unit dibaca dari
+/// `department_id`, `department.id` atau `unit_id`.
+List<StaffMember> staffFromMetadata(Json metadata) => [
+  for (final person in _list(metadata['staff']))
+    if ((_int(person['id']), _name(person)) case (final id?, final name?))
+      (
+        id: id,
+        name: name,
+        unitId:
+            _int(person['department_id']) ??
+            switch (person['department']) {
+              final Map<String, dynamic> department => _int(department['id']),
+              _ => null,
+            } ??
+            _int(person['unit_id']),
+      ),
+];
+
 /// Teks polos dari `description_html`; server hanya menyimpan format aman.
 String htmlToText(String html) => html
     .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
@@ -159,6 +187,15 @@ HelpdeskTicket ticketFromJson(
         : _name(json['unit']) ?? '-',
     assignee: names.isEmpty ? unassigned : names.join(', '),
     assigneeIds: [for (final a in assignees) ?_int(a['id'])],
+    assignedStaff: [
+      for (final a in assignees)
+        if ((_int(a['id']), _name(a)) case (final id?, final name?))
+          (id: id, name: name, unitId: null),
+    ],
+    unitId: switch (json['unit']) {
+      final Map<String, dynamic> unit => _int(unit['id']),
+      _ => _int(json['unit_id']),
+    },
     requestedBy: _name(requester) ?? '-',
     createdAt: _date(json['created_at']),
     attachments: _images(json['attachments'], api),

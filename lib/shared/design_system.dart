@@ -133,9 +133,9 @@ abstract final class AppCorner {
 // Tipografi
 // ---------------------------------------------------------------------------
 
-/// Satu keluarga untuk judul dan isi: Manrope bersih dan halus, mudah dibaca
-/// di ukuran kecil, dan tetap tegas di judul pada bobot 600.
-const appFont = 'Manrope';
+/// Satu keluarga untuk judul dan isi: Poppins (pilihan pemilik produk),
+/// geometris dan jelas di ukuran kecil, tegas di judul pada bobot 600.
+const appFont = 'Poppins';
 
 /// Nilai mesin seperti nomor WO: setiap karakter mudah dibedakan (0/O, 1/l).
 /// Tidak dipakai untuk judul atau label.
@@ -148,7 +148,7 @@ abstract final class AppText {
     color: ink,
     fontSize: 19,
     height: 1.16,
-    // Tracking -0.015em: Manrope sudah rapat.
+    // Tracking -0.015em: Poppins lebar, judul dirapatkan sedikit.
     letterSpacing: -0.29,
     fontWeight: FontWeight.w600,
   );
@@ -159,7 +159,7 @@ abstract final class AppText {
     color: ink,
     fontSize: 18,
     height: 1.25,
-    // Tracking -0.015em: Manrope sudah rapat.
+    // Tracking -0.015em: Poppins lebar, judul dirapatkan sedikit.
     letterSpacing: -0.27,
     fontWeight: FontWeight.w600,
   );
@@ -170,7 +170,7 @@ abstract final class AppText {
     color: ink,
     fontSize: 14,
     height: 1.3,
-    // Tracking -0.015em: Manrope sudah rapat.
+    // Tracking -0.015em: Poppins lebar, judul dirapatkan sedikit.
     letterSpacing: -0.21,
     fontWeight: FontWeight.w600,
   );
@@ -181,7 +181,7 @@ abstract final class AppText {
     color: ink,
     fontSize: 15,
     height: 1.3,
-    // Tracking -0.015em: Manrope sudah rapat.
+    // Tracking -0.015em: Poppins lebar, judul dirapatkan sedikit.
     letterSpacing: -0.23,
     fontWeight: FontWeight.w500,
   );
