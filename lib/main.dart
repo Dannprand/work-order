@@ -175,7 +175,32 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   int _currentTab = 0;
   TicketStatus? _ticketFilter;
-  bool _isProcessing = false;
+
+  // Selama sesi tersimpan diperiksa, tampilkan overlay proses di atas latar
+  // kosong agar halaman Login tidak sempat muncul sekilas.
+  bool _restoring = true;
+  bool _isProcessing = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    Json? user;
+    try {
+      user = await _api.restoreSession();
+    } finally {
+      if (mounted) {
+        if (user != null) _signIn(user);
+        setState(() {
+          _restoring = false;
+          _isProcessing = false;
+        });
+      }
+    }
+  }
 
   Future<void> _runWithLoading(ProcessingOperation operation) async {
     if (_isProcessing) return;
@@ -286,7 +311,9 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   @override
   Widget build(BuildContext context) {
     final email = _email;
-    final Widget page = email == null
+    final Widget page = _restoring
+        ? const ColoredBox(color: mist)
+        : email == null
         ? LoginPage(api: _api, onSignIn: _signIn)
         : Navigator(
             key: _navigatorKey,

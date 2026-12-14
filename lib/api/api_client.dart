@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
+import 'token_store.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -39,20 +40,25 @@ class ApiFile {
 
 /// Klien REST Helpdesk API v1 (lihat `Helpdesk-mobile.postman_collection.json`).
 ///
-/// Token disimpan di memori. Lapisan sesi yang memutuskan apakah token
-/// disimpan permanen, lalu mengisinya kembali lewat [token].
+/// Token disimpan di [TokenStore] agar user tetap masuk setelah aplikasi
+/// ditutup; panggil [restoreSession] saat aplikasi dibuka.
 class ApiClient {
-  ApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
+  ApiClient({http.Client? httpClient, TokenStore? tokenStore})
+    : _http = httpClient ?? http.Client(),
+      _store = tokenStore ?? SecureTokenStore();
 
   final http.Client _http;
+  final TokenStore _store;
 
   /// Dipanggil saat server membalas 401 (token kedaluwarsa atau dicabut),
   /// supaya aplikasi bisa kembali ke halaman login.
   void Function()? onUnauthorized;
 
-  String? token;
+  String? _token;
 
-  bool get isSignedIn => token != null;
+  String? get token => _token;
+
+  bool get isSignedIn => _token != null;
 
   /// Header untuk memuat gambar langsung, misalnya
   /// `Image.network(api.fileUrl(id).toString(), headers: api.authHeaders)`.
@@ -68,15 +74,48 @@ class ApiClient {
 
   // ---------------------------------------------------------------- Auth
 
-  /// Login dengan NIK. Token otomatis tersimpan di [token].
+  /// Login dengan NIK. Token dan user disimpan untuk [restoreSession].
   Future<Json> login(String username, String password) async {
     final json = await post('login', {
       'username': username,
       'password': password,
       'device_name': ApiConfig.deviceName,
     });
-    token = json['token'] as String;
+    await _startSession(json);
     return json;
+  }
+
+  /// Memulihkan sesi tersimpan; mengembalikan user, atau `null` bila harus
+  /// login. Token diperiksa ke `GET /me`. Bila server tidak terjangkau,
+  /// user tersimpan dipakai agar aplikasi tetap bisa dibuka.
+  Future<Json?> restoreSession() async {
+    final StoredSession? stored;
+    try {
+      stored = await _store.read();
+    } on Exception {
+      // Penyimpanan rusak (mis. kunci Keystore berganti): mulai dari login.
+      await _store.clear().catchError((_) {});
+      return null;
+    }
+    if (stored == null) return null;
+
+    _token = stored.token;
+    try {
+      final json = await me();
+      // Respons bisa berupa user langsung atau dibungkus `data`/`user`.
+      final user = (json['user'] ?? json['data'] ?? json) as Json;
+      await _store.write(stored.token, user);
+      return user;
+    } on ApiException catch (e) {
+      // 401 sudah menghapus sesi di [_error].
+      if (e.isUnauthorized) return null;
+      return stored.user;
+    }
+  }
+
+  Future<void> _startSession(Json json) async {
+    _token = json['token'] as String;
+    await _store.write(_token!, json['user'] as Json);
   }
 
   Future<Json> sendRegisterCode({
@@ -102,7 +141,7 @@ class ApiClient {
       'password_confirmation': password,
       'device_name': ApiConfig.deviceName,
     });
-    token = json['token'] as String;
+    await _startSession(json);
     return json;
   }
 
@@ -136,14 +175,19 @@ class ApiClient {
     },
   });
 
-  /// Token lokal tetap dihapus meski server tidak terjangkau.
+  /// Sesi lokal tetap dihapus meski server tidak terjangkau.
   Future<void> logout() async {
-    if (token == null) return;
+    if (_token == null) return;
     try {
       await post('logout');
     } finally {
-      token = null;
+      await _endSession();
     }
+  }
+
+  Future<void> _endSession() async {
+    _token = null;
+    await _store.clear();
   }
 
   // ------------------------------------------------- Metadata & dashboard
@@ -566,7 +610,7 @@ class ApiClient {
   ApiException _error(http.Response response) {
     final status = response.statusCode;
     if (status == 401) {
-      token = null;
+      _endSession().ignore();
       onUnauthorized?.call();
     }
 

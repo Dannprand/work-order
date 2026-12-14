@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/api/api_client.dart';
+import 'package:helpdesk/api/token_store.dart';
 import 'package:helpdesk/home/home_page.dart';
 import 'package:helpdesk/loan/loan_model.dart';
 import 'package:helpdesk/loan/loan_pages.dart';
@@ -21,24 +22,44 @@ import 'package:http/testing.dart';
 import 'package:lottie/lottie.dart';
 
 const _testNik = '2026000';
+/// Bentuk `user` mengikuti respons login server sungguhan.
+const _testUser = {
+  'id': 1,
+  'name': 'Staf Helpdesk',
+  'username': _testNik,
+  'email': 'demo@example.com',
+  'email_verified_at': null,
+  'created_at': '2026-12-01T02:00:00.000000Z',
+  'updated_at': '2026-12-01T02:00:00.000000Z',
+  'department_id': 3,
+  'role': 'staff',
+  'is_active': true,
+  'notify_requests': true,
+  'dbuser_id': 624,
+  'department': {
+    'id': 3,
+    'name': 'Teknologi Informasi',
+    'accepts_tickets': true,
+    'created_at': '2026-12-01T02:00:00.000000Z',
+    'updated_at': '2026-12-01T02:00:00.000000Z',
+  },
+};
 
-/// Server palsu: hanya NIK [_testNik] dengan sandi `1` yang bisa masuk.
-ApiClient _fakeApi() => ApiClient(
+/// Server palsu: hanya NIK [_testNik] dengan sandi `1` yang bisa masuk, dan
+/// hanya token `test-token` yang dianggap masih berlaku.
+ApiClient _fakeApi({TokenStore? store}) => ApiClient(
+  tokenStore: store ?? MemoryTokenStore(),
   httpClient: MockClient((request) async {
+    if (request.url.path.endsWith('/api/v1/me')) {
+      return request.headers['Authorization'] == 'Bearer test-token'
+          ? http.Response(jsonEncode(_testUser), 200)
+          : http.Response(jsonEncode({'message': 'Unauthenticated.'}), 401);
+    }
     if (request.url.path.endsWith('/api/v1/login')) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (body['username'] == _testNik && body['password'] == '1') {
         return http.Response(
-          jsonEncode({
-            'token': 'test-token',
-            'user': {
-              'id': 1,
-              'username': _testNik,
-              'name': 'Staf Helpdesk',
-              'email': 'demo@example.com',
-              'role': 'staff',
-            },
-          }),
+          jsonEncode({'token': 'test-token', 'user': _testUser}),
           200,
         );
       }
@@ -66,6 +87,71 @@ Future<void> _pumpProcessing(WidgetTester tester) async {
 }
 
 void main() {
+  group('Sesi tersimpan', () {
+    Future<void> openApp(WidgetTester tester, TokenStore store) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(MyApp(api: _fakeApi(store: store)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Token yang masih berlaku langsung membuka beranda', (
+      tester,
+    ) async {
+      await openApp(
+        tester,
+        MemoryTokenStore((token: 'test-token', user: _testUser)),
+      );
+      expect(find.text('Masuk'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('home-unit-Teknologi Informasi')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Token kedaluwarsa dihapus dan kembali ke Login', (
+      tester,
+    ) async {
+      final store = MemoryTokenStore((token: 'expired', user: _testUser));
+      await openApp(tester, store);
+      expect(find.text('Masuk'), findsOneWidget);
+      expect(await store.read(), isNull);
+    });
+
+    testWidgets('Login menyimpan sesi dan Keluar menghapusnya', (tester) async {
+      final store = MemoryTokenStore();
+      await openApp(tester, store);
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, _testNik);
+      await tester.enterText(fields.last, '1');
+      await tester.ensureVisible(find.text('Masuk'));
+      await tester.tap(find.text('Masuk'));
+      await _pumpProcessing(tester);
+      expect((await store.read())?.token, 'test-token');
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Profil'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Keluar'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keluar'));
+      await _pumpProcessing(tester);
+      expect(find.text('Masuk'), findsOneWidget);
+      expect(await store.read(), isNull);
+    });
+  });
+
   testWidgets('Splash transitions to the next page', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
