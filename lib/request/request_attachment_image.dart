@@ -24,60 +24,22 @@ class RequestAttachmentImage extends StatefulWidget {
 }
 
 class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
-  Future<Uint8List>? _fileBytes;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadFile();
-  }
+  // Foto lokal dibaca dari berkas; gambar server diunduh dengan token.
+  // Keduanya disimpan di lampiran, jadi rebuild tidak mengunduh ulang.
+  late Future<Uint8List> _bytes = widget.attachment.bytes();
 
   @override
   void didUpdateWidget(RequestAttachmentImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.attachment.file != widget.attachment.file) {
-      _loadFile();
+    if (oldWidget.attachment != widget.attachment) {
+      _bytes = widget.attachment.bytes();
     }
-  }
-
-  void _loadFile() {
-    _fileBytes = widget.attachment.file?.readAsBytes();
   }
 
   @override
   Widget build(BuildContext context) {
-    final assetPath = widget.attachment.assetPath;
-    if (assetPath != null) {
-      return Image.asset(
-        assetPath,
-        width: widget.width,
-        height: widget.height,
-        fit: widget.fit,
-        gaplessPlayback: true,
-        // Fade saat decode selesai supaya gambar tidak muncul mendadak.
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
-            wasSynchronouslyLoaded
-            ? child
-            : AnimatedOpacity(
-                opacity: frame == null ? 0 : 1,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                child: child,
-              ),
-        errorBuilder: (context, error, stackTrace) =>
-            _placeholder(const Icon(Icons.broken_image_outlined, color: muted)),
-      );
-    }
-
-    final bytes = _fileBytes;
-    if (bytes == null) {
-      return _placeholder(
-        const Icon(Icons.broken_image_outlined, color: muted),
-      );
-    }
-
     return FutureBuilder<Uint8List>(
-      future: bytes,
+      future: _bytes,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return _transition(

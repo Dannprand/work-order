@@ -312,33 +312,42 @@ class RecordCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(title, style: AppText.cardTitle),
-                            if (subtitle != null) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                subtitle!,
-                                style:
-                                    subtitleStyle ??
-                                    AppText.caption.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
+                  LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, style: AppText.cardTitle),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitle!,
+                                  style:
+                                      subtitleStyle ??
+                                      AppText.caption.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      if (status != null) ...[
-                        const SizedBox(width: 10),
-                        status!,
+                        if (status != null) ...[
+                          const SizedBox(width: 10),
+                          // Chip panjang (mis. "Menunggu persetujuan") turun
+                          // baris alih-alih menghimpit judul di layar sempit.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth * 0.55,
+                            ),
+                            child: status!,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   if (details.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -915,5 +924,67 @@ class _TextSheetState extends State<_TextSheet> {
         child: Text(widget.action),
       ),
     ],
+  );
+}
+
+/// Skeleton daftar tiket: denyut halus, diam bila animasi dimatikan.
+class ListSkeleton extends StatefulWidget {
+  const ListSkeleton({super.key});
+
+  @override
+  State<ListSkeleton> createState() => _ListSkeletonState();
+}
+
+class _ListSkeletonState extends State<ListSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.value = 1;
+    } else {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  Widget _bar(double width) => Container(
+    width: width,
+    height: 10,
+    margin: const EdgeInsets.symmetric(vertical: 5),
+    decoration: BoxDecoration(
+      color: ticketLine,
+      borderRadius: BorderRadius.circular(5),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Memuat daftar',
+    child: FadeTransition(
+      opacity: _pulse.drive(Tween(begin: 0.5, end: 1)),
+      child: Panel(
+        children: [
+          for (var row = 0; row < 4; row++)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [_bar(180), _bar(260), _bar(90)],
+              ),
+            ),
+        ],
+      ),
+    ),
   );
 }

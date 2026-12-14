@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../loan/loan_model.dart';
 import '../loan/loan_pages.dart';
 import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
@@ -60,6 +59,11 @@ class HomePage extends StatelessWidget {
         onCreated: () => onNavigate(1),
       );
 
+  Future<void> _refresh(BuildContext context) async {
+    final error = await controller.refresh();
+    if (error != null && context.mounted) showMessage(context, error);
+  }
+
   void _openTicket(BuildContext context, HelpdeskTicket ticket, bool task) =>
       pushPage(
         context,
@@ -87,126 +91,161 @@ class HomePage extends StatelessWidget {
       final hasMoreAssignments =
           controller.assignedTickets.length > _latestAssignmentLimit;
       final myLoans = controller.myLoans
-          .where(
-            (loan) =>
-                loan.status != LoanStatus.returned &&
-                loan.status != LoanStatus.rejected,
-          )
+          .where((loan) => loan.status.isOpen)
           .toList();
+      final units = controller.serviceUnits;
       return HelpdeskPageFrame(
         title: 'Beranda',
         selectedTab: 0,
         controller: controller,
         onNavigate: onNavigate,
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 24),
-          children: [
-            // 0. Ringkasan tugas: angka besar langsung di latar, seperti
-            // nilai total pada Binance, lalu hitungan status di kartu putih.
-            _Overview(
-              counts: counts,
-              total: controller.assignedTickets.length,
-              open: counts[TicketStatus.open]!,
-              active: counts[TicketStatus.active]!,
-              completed: counts[TicketStatus.done]!,
-              onStatus: (status) => onNavigate(2, filter: status),
-            ),
-            const SizedBox(height: 28),
-            // 1. Aksi utama: membuat tiket ke unit tujuan.
-            const SectionHeader(
-              title: 'Butuh bantuan dari unit mana?',
-              subtitle: 'Pilih unit untuk membuat tiket baru',
-            ),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, unit) in serviceUnits.indexed) ...[
-                    if (index > 0) const SizedBox(width: 10),
-                    Expanded(
-                      child: _UnitTile(
-                        unit: unit,
-                        onTap: () => _createTicket(context, unit),
+        body: controller.state == LoadState.failed
+            ? EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Data gagal dimuat',
+                message: controller.loadError ?? 'Coba lagi sebentar lagi.',
+                actionLabel: 'Coba lagi',
+                onAction: () => _refresh(context),
+              )
+            : RefreshIndicator(
+                onRefresh: () => _refresh(context),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    pageInset,
+                    4,
+                    pageInset,
+                    24,
+                  ),
+                  children: [
+                    // 0. Ringkasan tugas: angka besar langsung di latar, seperti
+                    // nilai total pada Binance, lalu hitungan status di kartu putih.
+                    // Pemohon tidak menerima tugas, jadi ringkasannya disembunyikan.
+                    if (controller.isStaff) ...[
+                      _Overview(
+                        counts: counts,
+                        total: controller.assignedTickets.length,
+                        open: counts[TicketStatus.open]!,
+                        active: counts[TicketStatus.active]!,
+                        completed: counts[TicketStatus.done]!,
+                        onStatus: (status) => onNavigate(2, filter: status),
+                      ),
+                      const SizedBox(height: 28),
+                    ],
+                    // 1. Aksi utama: membuat tiket ke unit tujuan, dua per baris.
+                    const SectionHeader(
+                      title: 'Butuh bantuan dari unit mana?',
+                      subtitle: 'Pilih unit untuk membuat tiket baru',
+                    ),
+                    if (units.isEmpty)
+                      const InlineNotice(
+                        'Belum ada unit yang menerima tiket.',
+                        icon: Icons.info_outline_rounded,
+                      ),
+                    for (var start = 0; start < units.length; start += 2) ...[
+                      if (start > 0) const SizedBox(height: 10),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (index, unit)
+                                in units.skip(start).take(2).indexed) ...[
+                              if (index > 0) const SizedBox(width: 10),
+                              Expanded(
+                                child: _UnitTile(
+                                  unit: unit,
+                                  onTap: () => _createTicket(context, unit),
+                                ),
+                              ),
+                            ],
+                            // Unit ganjil tetap selebar setengah baris.
+                            if (units.length - start == 1) ...[
+                              const SizedBox(width: 10),
+                              const Expanded(child: SizedBox()),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // 2. Pekerjaan yang harus saya kerjakan.
+                    if (controller.isStaff) ...[
+                      const SizedBox(height: 28),
+                      SectionHeader(
+                        title: 'Tugas saya',
+                        actionLabel: hasMoreAssignments ? 'Semua tugas' : null,
+                        onAction: () => onNavigate(2),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Text('Tugas terbaru', style: AppText.label),
+                      ),
+                      if (latestAssignments.isEmpty)
+                        const InlineNotice('Belum ada tugas untuk Anda.')
+                      else
+                        Column(
+                          key: const ValueKey('latest-assignment-list'),
+                          children: [
+                            for (final (index, ticket)
+                                in latestAssignments.indexed) ...[
+                              if (index > 0) const SizedBox(height: 8),
+                              TicketCard(
+                                ticket: ticket,
+                                assignedView: true,
+                                useCategoryTitle: true,
+                                onTap: () => _openTicket(context, ticket, true),
+                              ),
+                            ],
+                          ],
+                        ),
+                    ],
+
+                    // 3. Tiket yang saya ajukan.
+                    const SizedBox(height: 26),
+                    SectionHeader(
+                      title: 'Tiket saya',
+                      subtitle: '${myRunning.length} pengajuan masih berjalan',
+                      actionLabel: 'Semua tiket',
+                      onAction: () => onNavigate(1),
+                    ),
+                    if (myRunning.isEmpty)
+                      const InlineNotice(
+                        'Tidak ada tiket yang berjalan.',
+                        icon: Icons.inbox_outlined,
+                      ),
+                    for (final (index, ticket)
+                        in myRunning.take(_myTicketLimit).indexed) ...[
+                      if (index > 0) const SizedBox(height: 8),
+                      TicketCard(
+                        ticket: ticket,
+                        assignedView: false,
+                        onTap: () => _openTicket(context, ticket, false),
+                      ),
+                    ],
+
+                    // 4. Barang yang sedang saya pinjam.
+                    const SizedBox(height: 26),
+                    SectionHeader(
+                      title: 'Peminjaman barang',
+                      subtitle: '${myLoans.length} peminjaman berlangsung',
+                      actionLabel: 'Pinjam barang',
+                      onAction: () => pushPage(
+                        context,
+                        LoanCatalogPage(controller: controller),
                       ),
                     ),
+                    if (myLoans.isEmpty)
+                      const InlineNotice(
+                        'Belum ada barang yang Anda pinjam.',
+                        icon: Icons.inventory_2_outlined,
+                      ),
+                    for (final (index, loan)
+                        in myLoans.take(_myTicketLimit).indexed) ...[
+                      if (index > 0) const SizedBox(height: 8),
+                      LoanCard(controller: controller, loan: loan),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-
-            // 2. Pekerjaan yang harus saya kerjakan.
-            const SizedBox(height: 28),
-            SectionHeader(
-              title: 'Tugas saya',
-              actionLabel: hasMoreAssignments ? 'Semua tugas' : null,
-              onAction: () => onNavigate(2),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text('Tugas terbaru', style: AppText.label),
-            ),
-            if (latestAssignments.isEmpty)
-              const InlineNotice('Belum ada tugas untuk Anda.')
-            else
-              Column(
-                key: const ValueKey('latest-assignment-list'),
-                children: [
-                  for (final (index, ticket) in latestAssignments.indexed) ...[
-                    if (index > 0) const SizedBox(height: 8),
-                    TicketCard(
-                      ticket: ticket,
-                      assignedView: true,
-                      useCategoryTitle: true,
-                      onTap: () => _openTicket(context, ticket, true),
-                    ),
-                  ],
-                ],
-              ),
-
-            // 3. Tiket yang saya ajukan.
-            const SizedBox(height: 26),
-            SectionHeader(
-              title: 'Tiket saya',
-              subtitle: '${myRunning.length} pengajuan masih berjalan',
-              actionLabel: 'Semua tiket',
-              onAction: () => onNavigate(1),
-            ),
-            if (myRunning.isEmpty)
-              const InlineNotice(
-                'Tidak ada tiket yang berjalan.',
-                icon: Icons.inbox_outlined,
-              ),
-            for (final (index, ticket)
-                in myRunning.take(_myTicketLimit).indexed) ...[
-              if (index > 0) const SizedBox(height: 8),
-              TicketCard(
-                ticket: ticket,
-                assignedView: false,
-                onTap: () => _openTicket(context, ticket, false),
-              ),
-            ],
-
-            // 4. Barang yang sedang saya pinjam.
-            const SizedBox(height: 26),
-            SectionHeader(
-              title: 'Peminjaman barang',
-              subtitle: '${myLoans.length} peminjaman berlangsung',
-              actionLabel: 'Pinjam barang',
-              onAction: () =>
-                  pushPage(context, LoanCatalogPage(controller: controller)),
-            ),
-            if (myLoans.isEmpty)
-              const InlineNotice(
-                'Belum ada barang yang Anda pinjam.',
-                icon: Icons.inventory_2_outlined,
-              ),
-            for (final (index, loan)
-                in myLoans.take(_myTicketLimit).indexed) ...[
-              if (index > 0) const SizedBox(height: 8),
-              LoanCard(controller: controller, loan: loan),
-            ],
-          ],
-        ),
       );
     },
   );

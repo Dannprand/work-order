@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../api/api_client.dart';
 import '../loan/loan_pages.dart';
 import '../request/request_attachment_image.dart';
 import '../request/request_model.dart';
@@ -12,24 +13,24 @@ import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
 import 'service_model.dart';
 
-/// Alur lengkap membuat tiket: katalog, form, tinjau, lalu sukses.
+/// Batas jumlah foto menurut server: tiket hingga 20 berkas, laporan
+/// Building & Facility 1–6 foto.
+const _maxTicketPhotos = 20;
+const _maxFacilityPhotos = 6;
+
+/// Alur lengkap membuat tiket: katalog, form, tinjau dan kirim, lalu sukses.
 Future<void> startNewTicket(
   BuildContext context,
   HelpdeskController controller, {
   required VoidCallback onCreated,
   ServiceUnit? unit,
 }) async {
-  final request = await Navigator.of(context).push<TicketRequest>(
+  final ticket = await Navigator.of(context).push<HelpdeskTicket>(
     MaterialPageRoute(
       builder: (_) => ServiceCatalogPage(controller: controller, unit: unit),
     ),
   );
-  if (!context.mounted || request == null) return;
-  late final HelpdeskTicket ticket;
-  await ProcessingActions.run(context, () {
-    ticket = controller.addRequest(request);
-  });
-  if (!context.mounted) return;
+  if (!context.mounted || ticket == null) return;
   await Navigator.of(
     context,
   ).push<void>(MaterialPageRoute(builder: (_) => _SuccessPage(ticket: ticket)));
@@ -51,24 +52,28 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
 
   Future<void> _open(ServiceUnit unit, HelpService service) async {
     if (service.isLoan) {
-      pushPage(
-        context,
-        LoanCatalogPage(controller: widget.controller, unit: unit.name),
-      );
+      // Inventaris pinjaman hanya milik unit IT, jadi tidak disaring per unit.
+      pushPage(context, LoanCatalogPage(controller: widget.controller));
       return;
     }
-    final request = await Navigator.of(context).push<TicketRequest>(
+    final ticket = await Navigator.of(context).push<HelpdeskTicket>(
       MaterialPageRoute(
-        builder: (_) => ServiceFormPage(unit: unit, service: service),
+        builder: (_) => ServiceFormPage(
+          controller: widget.controller,
+          unit: unit,
+          service: service,
+        ),
       ),
     );
-    if (request != null && mounted) Navigator.pop(context, request);
+    if (ticket != null && mounted) Navigator.pop(context, ticket);
   }
 
   @override
   Widget build(BuildContext context) {
     final query = _query.trim().toLowerCase();
-    final units = widget.unit == null ? serviceUnits : [widget.unit!];
+    final units = widget.unit == null
+        ? widget.controller.serviceUnits
+        : [widget.unit!];
     final sections = [
       for (final unit in units)
         (
@@ -92,13 +97,15 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
             onChanged: (value) => setState(() => _query = value),
             style: AppText.field,
             textInputAction: TextInputAction.search,
-            decoration: searchFieldStyle('Cari layanan, misalnya printer'),
+            decoration: searchFieldStyle('Cari layanan'),
           ),
           if (sections.isEmpty)
-            const EmptyState(
+            EmptyState(
               icon: Icons.search_off_rounded,
               title: 'Layanan tidak ditemukan',
-              message: 'Coba kata lain, misalnya "printer" atau "AC".',
+              message: query.isEmpty
+                  ? 'Unit ini belum punya layanan.'
+                  : 'Coba kata lain.',
             ),
           for (final (unit, services) in sections) ...[
             SectionTitle(unit.name),
@@ -109,9 +116,12 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
                     icon: service.icon,
                     iconColor: unitColor(unit),
                     title: service.name,
-                    subtitle: service.isLoan
-                        ? '${service.description} (peminjaman)'
-                        : service.description,
+                    subtitle: switch ((service.isLoan, service.description)) {
+                      (true, '') => 'Peminjaman',
+                      (true, final text) => '$text (peminjaman)',
+                      (false, '') => null,
+                      (false, final text) => text,
+                    },
                     onTap: () => _open(unit, service),
                   ),
               ],
@@ -123,16 +133,15 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
   }
 }
 
-class _PendingImage {
-  _PendingImage(this.file);
-
-  final XFile file;
-  final description = TextEditingController();
-}
-
 class ServiceFormPage extends StatefulWidget {
-  const ServiceFormPage({super.key, required this.unit, required this.service});
+  const ServiceFormPage({
+    super.key,
+    required this.controller,
+    required this.unit,
+    required this.service,
+  });
 
+  final HelpdeskController controller;
   final ServiceUnit unit;
   final HelpService service;
 
@@ -145,20 +154,22 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
   final _picker = ImagePicker();
   final _title = TextEditingController();
   final _description = TextEditingController();
-  final _room = TextEditingController();
-  final _images = <_PendingImage>[];
+  final _location = TextEditingController();
+  final _floor = TextEditingController();
+  final _images = <XFile>[];
+  final _fields = <String, String>{};
   final _details = <String, String>{};
-  String _building = buildings.first;
-  Urgency _urgency = Urgency.normal;
+  String? _photoError;
+
+  bool get _isFacility => widget.service.isFacility;
+  int get _maxPhotos => _isFacility ? _maxFacilityPhotos : _maxTicketPhotos;
 
   @override
   void dispose() {
     _title.dispose();
     _description.dispose();
-    _room.dispose();
-    for (final image in _images) {
-      image.description.dispose();
-    }
+    _location.dispose();
+    _floor.dispose();
     super.dispose();
   }
 
@@ -182,63 +193,85 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
           ),
         );
       }
-      if (mounted) setState(() => _images.addAll(files.map(_PendingImage.new)));
+      if (!mounted) return;
+      final room = _maxPhotos - _images.length;
+      setState(() {
+        _images.addAll(files.take(room));
+        _photoError = files.length > room
+            ? 'Maksimal $_maxPhotos foto; sebagian tidak ditambahkan.'
+            : null;
+      });
     } on PlatformException {
       if (mounted) showMessage(context, 'Gambar tidak dapat dipilih.');
     }
   }
 
   Future<void> _review() async {
-    if (!_form.currentState!.validate()) return;
+    final valid = _form.currentState!.validate();
+    final missingPhoto = _isFacility && _images.isEmpty;
+    setState(
+      () => _photoError = missingPhoto ? 'Tambahkan minimal satu foto.' : null,
+    );
+    if (!valid || missingPhoto) return;
+    _fields.clear();
     _details.clear();
     _form.currentState!.save();
     final request = (
       title: _title.text.trim(),
       description: _description.text.trim(),
-      department: widget.unit.name,
-      category: widget.service.name,
-      location: '$_building, ${_room.text.trim()}',
-      urgency: _urgency,
+      location: _location.text.trim(),
+      floor: _floor.text.trim(),
+      fields: {..._fields},
       details: {..._details},
-      attachments: [
-        for (final image in _images)
-          TicketAttachment.file(
-            file: image.file,
-            description: image.description.text.trim(),
-          ),
-      ],
+      attachments: [for (final image in _images) TicketAttachment.file(image)],
     );
-    final confirmed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => _ReviewPage(request: request)),
+    final ticket = await Navigator.of(context).push<HelpdeskTicket>(
+      MaterialPageRoute(
+        builder: (_) => _ReviewPage(
+          controller: widget.controller,
+          unit: widget.unit,
+          service: widget.service,
+          request: request,
+        ),
+      ),
     );
-    if (confirmed == true && mounted) Navigator.pop(context, request);
+    if (ticket != null && mounted) Navigator.pop(context, ticket);
   }
 
   String? _required(String? value) =>
       (value?.trim().isEmpty ?? true) ? 'Bagian ini wajib diisi.' : null;
 
-  Widget _extraField(ServiceField field) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: field.options.isEmpty
-        ? TextFormField(
-            style: AppText.field,
-            decoration: fieldStyle(field.label),
-            onSaved: (value) {
-              final text = value?.trim() ?? '';
-              if (text.isNotEmpty) _details[field.label] = text;
-            },
-          )
-        : AppDropdownField<String>(
-            label: field.label,
-            items: field.options,
-            itemLabel: (option) => option,
-            onSaved: (value) {
-              if (value != null) _details[field.label] = value;
-            },
-          ),
-  );
+  Widget _extraField(ServiceField field) {
+    void save(String? value) {
+      final text = value?.trim() ?? '';
+      if (text.isEmpty) return;
+      _fields[field.id] = text;
+      _details[field.label] = text;
+    }
 
-  Widget _photoRow(int index, _PendingImage image) => Container(
+    final label = field.required ? field.label : '${field.label} (opsional)';
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: field.options.isEmpty
+          ? TextFormField(
+              style: AppText.field,
+              decoration: fieldStyle(label),
+              validator: field.required ? _required : null,
+              onSaved: save,
+            )
+          : AppDropdownField<String>(
+              label: label,
+              items: field.options,
+              itemLabel: (option) => option,
+              validator: field.required
+                  ? (value) => value == null ? 'Pilih salah satu.' : null
+                  : null,
+              onSaved: save,
+            ),
+    );
+  }
+
+  Widget _photoRow(int index, XFile image) => Container(
     key: ObjectKey(image),
     margin: const EdgeInsets.only(top: 10),
     padding: const EdgeInsets.all(8),
@@ -256,21 +289,18 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
           child: SizedBox.square(
             dimension: 56,
             child: RequestAttachmentImage(
-              attachment: TicketAttachment.file(
-                file: image.file,
-                description: '',
-              ),
+              attachment: TicketAttachment.file(image),
               fit: BoxFit.cover,
             ),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: TextFormField(
-            controller: image.description,
-            style: AppText.field,
-            decoration: fieldStyle('Keterangan foto ${index + 1}')
-                .copyWith(fillColor: Colors.white),
+          child: Text(
+            image.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.bodySmall,
           ),
         ),
         IconButton(
@@ -284,162 +314,189 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
   );
 
   @override
-  Widget build(BuildContext context) => RequestPageShell(
-    title: widget.service.name,
-    body: Column(
-      children: [
-        Expanded(
-          child: Form(
-            key: _form,
-            // Column agar semua isian tetap divalidasi walau di luar layar.
-            child: SingleChildScrollView(
-              padding: pagePadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      LeadingIcon(widget.service.icon, size: 36),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Tiket akan dikirim ke unit ${widget.unit.name}.',
-                          style: AppText.meta,
+  Widget build(BuildContext context) {
+    var step = 0;
+    return RequestPageShell(
+      title: widget.service.name,
+      body: Column(
+        children: [
+          Expanded(
+            child: Form(
+              key: _form,
+              // Column agar semua isian tetap divalidasi walau di luar layar.
+              child: SingleChildScrollView(
+                padding: pagePadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        LeadingIcon(widget.service.icon, size: 36),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _isFacility
+                                ? 'Laporan akan dikirim ke '
+                                      '${widget.unit.name}.'
+                                : 'Tiket akan dikirim ke unit '
+                                      '${widget.unit.name}.',
+                            style: AppText.meta,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  FormSection(
-                    step: 1,
-                    title: 'Detail keluhan',
-                    helper: 'Jelaskan masalah dengan singkat dan jelas.',
-                    children: [
-                      TextFormField(
-                        controller: _title,
-                        maxLength: 120,
-                        style: AppText.field,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: fieldStyle('Judul singkat'),
-                        validator: _required,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _description,
-                        minLines: 3,
-                        maxLines: 5,
-                        maxLength: 500,
-                        style: AppText.field,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: fieldStyle('Deskripsi'),
-                        validator: _required,
-                      ),
-                      for (final field in widget.service.fields)
-                        _extraField(field),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  FormSection(
-                    step: 2,
-                    title: 'Lokasi',
-                    helper: 'Tempat petugas perlu datang.',
-                    children: [
-                      AppDropdownField<String>(
-                        label: 'Gedung',
-                        initialValue: _building,
-                        items: buildings,
-                        itemLabel: (building) => building,
-                        onChanged: (value) => _building = value ?? _building,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _room,
-                        style: AppText.field,
-                        decoration: fieldStyle('Lantai dan ruangan'),
-                        validator: _required,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  FormSection(
-                    step: 3,
-                    title: 'Urgensi',
-                    helper: 'Pilih Mendesak bila mengganggu layanan pasien.',
-                    children: [
-                      SegmentedButton<Urgency>(
-                        showSelectedIcon: false,
-                        segments: [
-                          for (final urgency in Urgency.values)
-                            ButtonSegment(
-                              value: urgency,
-                              label: Text(urgency.label),
-                            ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    FormSection(
+                      step: ++step,
+                      title: _isFacility
+                          ? 'Detail kerusakan'
+                          : 'Detail keluhan',
+                      helper: 'Jelaskan masalah dengan singkat dan jelas.',
+                      children: [
+                        if (!_isFacility) ...[
+                          TextFormField(
+                            controller: _title,
+                            maxLength: 120,
+                            style: AppText.field,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: fieldStyle('Judul singkat'),
+                            validator: _required,
+                          ),
+                          const SizedBox(height: 12),
                         ],
-                        selected: {_urgency},
-                        onSelectionChanged: (value) =>
-                            setState(() => _urgency = value.first),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  FormSection(
-                    step: 4,
-                    title: 'Foto (opsional)',
-                    helper: 'Foto membantu petugas memahami masalah.',
-                    children: [
-                      Row(
+                        TextFormField(
+                          controller: _description,
+                          minLines: 3,
+                          maxLines: 5,
+                          maxLength: 2000,
+                          style: AppText.field,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: fieldStyle('Deskripsi'),
+                          validator: _required,
+                        ),
+                        for (final field in widget.service.fields)
+                          _extraField(field),
+                      ],
+                    ),
+                    if (_isFacility) ...[
+                      const SizedBox(height: 12),
+                      FormSection(
+                        step: ++step,
+                        title: 'Lokasi',
+                        helper: 'Tempat petugas perlu datang.',
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _pick(camera: true),
-                              style: secondaryButton(),
-                              icon: const Icon(Icons.photo_camera_outlined),
-                              label: const Text('Kamera'),
-                            ),
+                          TextFormField(
+                            controller: _location,
+                            style: AppText.field,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: fieldStyle('Ruangan (opsional)'),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              key: const ValueKey('pick-request-images'),
-                              onPressed: () => _pick(camera: false),
-                              style: secondaryButton(),
-                              icon: const Icon(Icons.photo_library_outlined),
-                              label: const Text('Galeri'),
-                            ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _floor,
+                            style: AppText.field,
+                            decoration: fieldStyle('Lantai (opsional)'),
                           ),
                         ],
                       ),
-                      for (final (index, image) in _images.indexed)
-                        _photoRow(index, image),
                     ],
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    FormSection(
+                      step: ++step,
+                      title: _isFacility ? 'Foto' : 'Foto (opsional)',
+                      helper: _isFacility
+                          ? 'Wajib 1–$_maxFacilityPhotos foto kerusakan.'
+                          : 'Foto membantu petugas memahami masalah.',
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _pick(camera: true),
+                                style: secondaryButton(),
+                                icon: const Icon(Icons.photo_camera_outlined),
+                                label: const Text('Kamera'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('pick-request-images'),
+                                onPressed: () => _pick(camera: false),
+                                style: secondaryButton(),
+                                icon: const Icon(Icons.photo_library_outlined),
+                                label: const Text('Galeri'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_photoError case final error?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              error,
+                              style: AppText.meta.copyWith(color: danger),
+                            ),
+                          ),
+                        for (final (index, image) in _images.indexed)
+                          _photoRow(index, image),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        BottomBar(
-          children: [
-            FilledButton(
-              onPressed: _review,
-              style: primaryButton(),
-              child: const Text('Tinjau tiket'),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+          BottomBar(
+            children: [
+              FilledButton(
+                onPressed: _review,
+                style: primaryButton(),
+                child: Text(_isFacility ? 'Tinjau laporan' : 'Tinjau tiket'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ReviewPage extends StatelessWidget {
-  const _ReviewPage({required this.request});
+  const _ReviewPage({
+    required this.controller,
+    required this.unit,
+    required this.service,
+    required this.request,
+  });
 
+  final HelpdeskController controller;
+  final ServiceUnit unit;
+  final HelpService service;
   final TicketRequest request;
+
+  /// Pengiriman terjadi di sini agar isian tidak hilang bila gagal.
+  Future<void> _submit(BuildContext context) async {
+    HelpdeskTicket? ticket;
+    String? error;
+    await ProcessingActions.run(context, () async {
+      try {
+        ticket = await controller.createRequest(unit, service, request);
+      } on ApiException catch (e) {
+        error = e.message;
+      }
+    });
+    if (!context.mounted) return;
+    if (error != null) {
+      showMessage(context, error!);
+      return;
+    }
+    Navigator.pop(context, ticket);
+  }
 
   @override
   Widget build(BuildContext context) => RequestPageShell(
-    title: 'Tinjau tiket',
+    title: service.isFacility ? 'Tinjau laporan' : 'Tinjau tiket',
     body: Column(
       children: [
         Expanded(
@@ -456,20 +513,25 @@ class _ReviewPage extends StatelessWidget {
                 children: [
                   const Text('Tujuan', style: AppText.section),
                   const SizedBox(height: 6),
-                  InfoRow('Unit tujuan', request.department),
-                  InfoRow('Layanan', request.category),
+                  InfoRow('Unit tujuan', unit.name),
+                  InfoRow('Layanan', service.name),
                   cardDivider,
                   const Text('Keluhan', style: AppText.section),
                   const SizedBox(height: 6),
-                  InfoRow('Judul', request.title),
+                  if (!service.isFacility) InfoRow('Judul', request.title),
                   InfoRow('Deskripsi', request.description),
                   for (final entry in request.details.entries)
                     InfoRow(entry.key, entry.value),
-                  cardDivider,
-                  const Text('Lokasi dan urgensi', style: AppText.section),
-                  const SizedBox(height: 6),
-                  InfoRow('Lokasi', request.location),
-                  InfoRow('Urgensi', request.urgency.label),
+                  if (service.isFacility) ...[
+                    InfoRow(
+                      'Ruangan',
+                      request.location.isEmpty ? '-' : request.location,
+                    ),
+                    InfoRow(
+                      'Lantai',
+                      request.floor.isEmpty ? '-' : request.floor,
+                    ),
+                  ],
                   InfoRow('Foto', '${request.attachments.length} gambar'),
                 ],
               ),
@@ -484,9 +546,9 @@ class _ReviewPage extends StatelessWidget {
         BottomBar(
           children: [
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => _submit(context),
               style: primaryButton(),
-              child: const Text('Kirim tiket'),
+              child: Text(service.isFacility ? 'Kirim laporan' : 'Kirim tiket'),
             ),
           ],
         ),

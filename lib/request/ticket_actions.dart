@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../shared/helpdesk_controller.dart';
+import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
 import 'request_model.dart';
 import 'request_widgets.dart';
@@ -14,7 +14,8 @@ typedef _ActionSpec = ({
 });
 
 /// Bilah aksi di bawah detail tiket: chat, lalu aksi sesuai peran
-/// (petugas atau pengadu) dan status tiket. Aksi utama selalu di kanan bawah.
+/// (petugas atau pengirim) dan status tiket. Aksi utama selalu di kanan
+/// bawah. Hanya aksi yang tersedia di server yang ditampilkan.
 class TicketActions extends StatelessWidget {
   const TicketActions({
     super.key,
@@ -31,144 +32,76 @@ class TicketActions extends StatelessWidget {
 
   Color get _accent => perspectiveColor(isAssignedTask);
 
-  void _update(String event, TicketStatus status, {String? note}) => controller
-      .updateTicket(ticket.id, event: event, status: status, note: note);
+  /// Work order Building & Facility tidak punya chat.
+  bool get _hasChat => !ticket.isFacility;
 
-  Future<void> _withNote(
-    BuildContext context, {
-    required String action,
-    required String label,
-    required String event,
-    required TicketStatus status,
-    Color color = accentBlue,
-  }) async {
-    final note = await askText(
-      context,
-      title: action,
-      label: label,
-      action: action,
-      actionColor: color,
-    );
-    if (note != null) _update(event, status, note: note);
-  }
-
-  Future<void> _reassign(BuildContext context) async {
-    final name = await askText(
-      context,
-      title: 'Alihkan tugas',
-      label: 'Nama petugas baru',
-      action: 'Alihkan tugas',
-      actionColor: _accent,
-    );
-    if (name == null) return;
-    controller.updateTicket(
-      ticket.id,
-      event: 'Tugas dialihkan',
-      assignee: name,
-      note: 'Dialihkan ke $name',
-    );
+  Future<void> _run(
+    BuildContext context,
+    Future<String?> Function() action,
+  ) async {
+    String? error;
+    await ProcessingActions.run(context, () async => error = await action());
+    if (error != null && context.mounted) showMessage(context, error!);
   }
 
   Future<void> _complete(BuildContext context) async {
     final note = await showSheet<String>(context, _CompleteSheet(_accent));
-    if (note != null) {
-      _update('Pekerjaan selesai', TicketStatus.waitingConfirm, note: note);
+    if (note != null && context.mounted) {
+      await _run(context, () => controller.completeTicket(ticket, note));
     }
   }
 
-  Future<void> _confirm(BuildContext context) async {
-    final rating = await showSheet<int>(context, const _RatingSheet());
-    if (rating == null) return;
-    controller.updateTicket(
-      ticket.id,
-      event: 'Dikonfirmasi selesai',
-      status: TicketStatus.done,
-      note: 'Penilaian $rating dari 5',
+  Future<void> _reopen(BuildContext context) async {
+    final note = await askText(
+      context,
+      title: 'Buka kembali',
+      label: 'Apa yang masih bermasalah?',
+      action: 'Buka kembali',
+      actionColor: _accent,
     );
+    if (note != null && context.mounted) {
+      await _run(context, () => controller.reopenTicket(ticket, note));
+    }
   }
 
   List<_ActionSpec> _specs(BuildContext context) {
+    // Status work order dan peminjaman diubah lewat alur masing-masing,
+    // yang belum tersedia di aplikasi.
+    if (ticket.isFacility || ticket.isLoan) return const [];
+
     _ActionSpec primary(String label, VoidCallback onPressed) =>
         (label: label, onPressed: onPressed, primary: true, color: _accent);
-    _ActionSpec secondary(
-      String label,
-      VoidCallback onPressed, [
-      Color color = accentBlue,
-    ]) => (label: label, onPressed: onPressed, primary: false, color: color);
+    _ActionSpec secondary(String label, VoidCallback onPressed) =>
+        (label: label, onPressed: onPressed, primary: false, color: _accent);
 
     if (isAssignedTask) {
+      final isMine = ticket.assigneeIds.contains(controller.userId);
       return switch (ticket.status) {
         TicketStatus.open => [
-          secondary(
-            'Tolak',
-            () => _withNote(
-              context,
-              action: 'Tolak tiket',
-              label: 'Alasan penolakan',
-              event: 'Tiket ditolak',
-              status: TicketStatus.rejected,
-              color: danger,
-            ),
-            danger,
-          ),
-          secondary('Alihkan', () => _reassign(context), _accent),
           primary(
-            'Terima tugas',
-            () => _update('Tugas diterima', TicketStatus.active),
+            'Ambil tugas',
+            () => _run(context, () => controller.takeTicket(ticket)),
           ),
         ],
-        TicketStatus.active => [
+        TicketStatus.active when isMine => [
           secondary(
-            'Tunda',
-            () => _withNote(
-              context,
-              action: 'Tunda pekerjaan',
-              label: 'Alasan, misalnya menunggu suku cadang',
-              event: 'Pekerjaan ditunda',
-              status: TicketStatus.onHold,
-              color: _accent,
-            ),
-            _accent,
+            'Lepas tugas',
+            () => _run(context, () => controller.releaseTicket(ticket)),
           ),
           primary('Selesaikan', () => _complete(context)),
         ],
-        TicketStatus.onHold => [
+        TicketStatus.active => [
           primary(
-            'Lanjutkan pekerjaan',
-            () => _update('Pekerjaan dilanjutkan', TicketStatus.active),
+            'Ikut menangani',
+            () => _run(context, () => controller.takeTicket(ticket)),
           ),
         ],
+        TicketStatus.done => [primary('Buka kembali', () => _reopen(context))],
         _ => const [],
       };
     }
     return switch (ticket.status) {
-      TicketStatus.open => [
-        secondary(
-          'Batalkan tiket',
-          () => _withNote(
-            context,
-            action: 'Batalkan tiket',
-            label: 'Alasan pembatalan',
-            event: 'Tiket dibatalkan',
-            status: TicketStatus.cancelled,
-            color: danger,
-          ),
-          danger,
-        ),
-      ],
-      TicketStatus.waitingConfirm => [
-        secondary(
-          'Buka kembali',
-          () => _withNote(
-            context,
-            action: 'Buka kembali',
-            label: 'Apa yang masih bermasalah?',
-            event: 'Tiket dibuka kembali',
-            status: TicketStatus.active,
-          ),
-        ),
-        primary('Konfirmasi selesai', () => _confirm(context)),
-      ],
+      TicketStatus.done => [primary('Buka kembali', () => _reopen(context))],
       _ => const [],
     };
   }
@@ -192,8 +125,9 @@ class TicketActions extends StatelessWidget {
         ? 'Chat dengan pengirim'
         : 'Chat dengan petugas';
 
-    // Tanpa aksi lain, chat menjadi satu tombol lebar yang jelas.
     if (specs.isEmpty) {
+      if (!_hasChat) return const SizedBox.shrink();
+      // Tanpa aksi lain, chat menjadi satu tombol lebar yang jelas.
       return Tooltip(
         message: 'Buka chat tiket',
         child: OutlinedButton.icon(
@@ -224,13 +158,15 @@ class TicketActions extends StatelessWidget {
         ],
         Row(
           children: [
-            IconButton.outlined(
-              tooltip: 'Buka chat tiket',
-              onPressed: onChat,
-              style: iconKeyButton(_accent),
-              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
-            ),
-            const SizedBox(width: 8),
+            if (_hasChat) ...[
+              IconButton.outlined(
+                tooltip: 'Buka chat tiket',
+                onPressed: onChat,
+                style: iconKeyButton(_accent),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(child: _button(main)),
           ],
         ),
@@ -344,7 +280,6 @@ class _CompleteSheet extends StatefulWidget {
 
 class _CompleteSheetState extends State<_CompleteSheet> {
   final _note = TextEditingController();
-  XFile? _photo;
   String? _error;
 
   @override
@@ -353,19 +288,10 @@ class _CompleteSheetState extends State<_CompleteSheet> {
     super.dispose();
   }
 
-  Future<void> _takePhoto() async {
-    try {
-      final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (photo != null && mounted) setState(() => _photo = photo);
-    } catch (_) {
-      if (mounted) showMessage(context, 'Kamera tidak dapat dibuka.');
-    }
-  }
-
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Selesaikan tugas',
-    subtitle: 'Pengirim akan diminta mengonfirmasi hasilnya.',
+    subtitle: 'Pengirim dapat membuka kembali bila masalah belum beres.',
     children: [
       TextField(
         controller: _note,
@@ -377,20 +303,6 @@ class _CompleteSheetState extends State<_CompleteSheet> {
             .copyWith(errorText: _error),
       ),
       const SizedBox(height: 12),
-      OutlinedButton.icon(
-        onPressed: _takePhoto,
-        style: secondaryButton(widget.accent),
-        icon: const Icon(Icons.photo_camera_outlined, size: 18),
-        label: Text(
-          _photo == null ? 'Foto hasil (opsional)' : 'Ganti foto hasil',
-        ),
-      ),
-      if (_photo != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text('Foto terpilih: ${_photo!.name}', style: AppText.meta),
-        ),
-      const SizedBox(height: 12),
       FilledButton(
         onPressed: () {
           final note = _note.text.trim();
@@ -401,67 +313,7 @@ class _CompleteSheetState extends State<_CompleteSheet> {
           Navigator.pop(context, note);
         },
         style: primaryButton(widget.accent),
-        child: const Text('Kirim hasil pekerjaan'),
-      ),
-    ],
-  );
-}
-
-class _RatingSheet extends StatefulWidget {
-  const _RatingSheet();
-
-  @override
-  State<_RatingSheet> createState() => _RatingSheetState();
-}
-
-class _RatingSheetState extends State<_RatingSheet> {
-  static const _labels = [
-    'Pilih jumlah bintang',
-    'Sangat kurang',
-    'Kurang',
-    'Cukup',
-    'Baik',
-    'Sangat baik',
-  ];
-
-  int _rating = 0;
-
-  @override
-  Widget build(BuildContext context) => SheetFrame(
-    title: 'Bagaimana penanganannya?',
-    subtitle: 'Penilaian membantu unit meningkatkan layanan.',
-    children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var star = 1; star <= 5; star++)
-            IconButton(
-              tooltip: '$star bintang',
-              isSelected: star <= _rating,
-              onPressed: () => setState(() => _rating = star),
-              icon: Icon(
-                star <= _rating
-                    ? Icons.star_rounded
-                    : Icons.star_outline_rounded,
-                size: 34,
-                color: ratingStar,
-              ),
-            ),
-        ],
-      ),
-      Text(
-        _labels[_rating],
-        textAlign: TextAlign.center,
-        style: AppText.meta.copyWith(
-          color: _rating == 0 ? muted : ink,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      const SizedBox(height: 16),
-      FilledButton(
-        onPressed: _rating == 0 ? null : () => Navigator.pop(context, _rating),
-        style: primaryButton(),
-        child: const Text('Konfirmasi selesai'),
+        child: const Text('Tandai selesai'),
       ),
     ],
   );

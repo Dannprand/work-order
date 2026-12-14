@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
+import '../loan/loan_model.dart' show formatDay;
+import '../shared/helpdesk_controller.dart';
 import '../shared/ui.dart';
 import 'request_model.dart';
 import 'request_page_shell.dart';
@@ -8,10 +11,12 @@ import 'request_widgets.dart';
 class RequestChatPage extends StatefulWidget {
   const RequestChatPage({
     super.key,
+    required this.controller,
     required this.ticket,
     required this.isAssignedTask,
   });
 
+  final HelpdeskController controller;
   final HelpdeskTicket ticket;
   final bool isAssignedTask;
 
@@ -19,25 +24,29 @@ class RequestChatPage extends StatefulWidget {
   State<RequestChatPage> createState() => _RequestChatPageState();
 }
 
+/// Baris daftar chat: pesan atau pemisah tanggal.
+typedef _ChatRow = ({ChatMessage? message, String? day});
+
 class _RequestChatPageState extends State<RequestChatPage> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
-  late final String _currentUser;
-  late final String _otherUser;
-  late final List<ChatMessage> _messages;
+  late final String _otherUser = widget.isAssignedTask
+      ? widget.ticket.requestedBy
+      : widget.ticket.assignee;
+  final _messages = <ChatMessage>[];
+  bool _loading = true;
+  bool _sending = false;
+  String? _loadError;
 
   Color get _ticketColor => perspectiveColor(widget.isAssignedTask);
+
+  /// Server menutup chat selama tiket berstatus selesai.
+  bool get _closed => widget.ticket.status == TicketStatus.done;
 
   @override
   void initState() {
     super.initState();
-    _currentUser = widget.isAssignedTask
-        ? widget.ticket.assignee
-        : widget.ticket.requestedBy;
-    _otherUser = widget.isAssignedTask
-        ? widget.ticket.requestedBy
-        : widget.ticket.assignee;
-    _messages = sampleChatMessages(me: _currentUser, other: _otherUser);
+    _load();
   }
 
   @override
@@ -47,32 +56,76 @@ class _RequestChatPageState extends State<RequestChatPage> {
     super.dispose();
   }
 
-  void _sendMessage() {
-    final message = _messageController.text.trim();
-    if (message.isEmpty) return;
-
-    final now = DateTime.now();
+  Future<void> _load() async {
     setState(() {
-      _messages.add(
-        ChatMessage(
-          sender: _currentUser,
-          message: message,
-          time:
-              '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
-          isMine: true,
-          isNew: true,
-        ),
-      );
-      _messageController.clear();
+      _loading = true;
+      _loadError = null;
     });
-    // Daftar terbalik: offset 0 adalah pesan paling baru.
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-      );
+    try {
+      final messages = await widget.controller.messages(widget.ticket);
+      if (!mounted) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(messages);
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = e.message;
+      });
     }
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty || _sending) return;
+
+    setState(() => _sending = true);
+    try {
+      final message = await widget.controller.sendMessage(widget.ticket, text);
+      if (!mounted) return;
+      setState(() {
+        _messages.add(message);
+        _messageController.clear();
+      });
+      // Daftar terbalik: offset 0 adalah pesan paling baru.
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  static String _dayLabel(DateTime at) {
+    final local = at.toLocal();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final day = DateUtils.dateOnly(local);
+    if (day == today) return 'Hari ini';
+    if (day == today.subtract(const Duration(days: 1))) return 'Kemarin';
+    return formatDay(local);
+  }
+
+  /// Pesan urut dari yang terlama, dengan pemisah setiap ganti hari.
+  List<_ChatRow> get _rows {
+    final rows = <_ChatRow>[];
+    String? lastDay;
+    for (final message in _messages) {
+      final day = _dayLabel(message.at);
+      if (day != lastDay) rows.add((message: null, day: day));
+      rows.add((message: message, day: null));
+      lastDay = day;
+    }
+    return rows;
   }
 
   /// Lawan bicara di atas, lalu tiket yang dibicarakan di baki berwarna
@@ -154,62 +207,124 @@ class _RequestChatPageState extends State<RequestChatPage> {
 
   // Kolom pesan berbentuk pil dan tombol kirim bulat, seperti tombol dan
   // isian pil pada referensi; tanpa bayangan.
-  Widget _composer() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: TextField(
-            controller: _messageController,
-            minLines: 1,
-            maxLines: 4,
-            textAlignVertical: TextAlignVertical.center,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.send,
-            // onEditingComplete menjaga keyboard tetap terbuka.
-            onEditingComplete: _sendMessage,
-            style: AppText.field.copyWith(height: 1.4),
-            decoration: InputDecoration(
-              hintText: 'Tulis pesan',
-              hintStyle: AppText.bodySmall.copyWith(color: muted),
-              isDense: true,
-              filled: true,
-              fillColor: fieldFill,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 13,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24),
-                borderSide: const BorderSide(color: ruleStrong),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24),
-                borderSide: const BorderSide(color: ruleStrong),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24),
-                borderSide: BorderSide(color: _ticketColor, width: 1.5),
-              ),
-            ),
+  Widget _composer() => _closed
+      ? const Padding(
+          padding: EdgeInsets.fromLTRB(pageInset, 4, pageInset, 12),
+          child: InlineNotice(
+            'Chat ditutup karena tiket sudah selesai. Buka kembali tiket '
+            'untuk melanjutkan percakapan.',
+            icon: Icons.lock_outline_rounded,
           ),
-        ),
-        const SizedBox(width: 8),
-        IconButton.filled(
-          tooltip: 'Kirim pesan',
-          onPressed: _sendMessage,
-          style: IconButton.styleFrom(
-            backgroundColor: _ticketColor,
-            foregroundColor: Colors.white,
-            fixedSize: const Size(48, 48),
-            shape: const CircleBorder(),
+        )
+      : Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _messageController,
+                  minLines: 1,
+                  maxLines: 4,
+                  textAlignVertical: TextAlignVertical.center,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.send,
+                  // onEditingComplete menjaga keyboard tetap terbuka.
+                  onEditingComplete: _sendMessage,
+                  style: AppText.field.copyWith(height: 1.4),
+                  decoration: InputDecoration(
+                    hintText: 'Tulis pesan',
+                    hintStyle: AppText.bodySmall.copyWith(color: muted),
+                    isDense: true,
+                    filled: true,
+                    fillColor: fieldFill,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 13,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: const BorderSide(color: ruleStrong),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: const BorderSide(color: ruleStrong),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: _ticketColor, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                tooltip: 'Kirim pesan',
+                onPressed: _sending ? null : _sendMessage,
+                style: IconButton.styleFrom(
+                  backgroundColor: _ticketColor,
+                  foregroundColor: Colors.white,
+                  fixedSize: const Size(48, 48),
+                  shape: const CircleBorder(),
+                ),
+                icon: const Icon(Icons.send_rounded, size: 18),
+              ),
+            ],
           ),
-          icon: const Icon(Icons.send_rounded, size: 18),
-        ),
-      ],
-    ),
-  );
+        );
+
+  Widget _conversation() {
+    if (_loading) {
+      // Bisa digulir agar tidak meluap di layar pendek.
+      return ListView(
+        padding: const EdgeInsets.all(pageInset),
+        children: const [ListSkeleton()],
+      );
+    }
+    if (_loadError case final error?) {
+      return EmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Chat gagal dimuat',
+        message: error,
+        actionLabel: 'Coba lagi',
+        onAction: _load,
+      );
+    }
+    if (_messages.isEmpty) {
+      return const EmptyState(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: 'Belum ada pesan',
+        message: 'Tulis pesan pertama untuk tiket ini.',
+      );
+    }
+    final rows = _rows;
+    // Pesan mulai dari atas. Begitu melebihi layar, daftar terbalik tetap
+    // menempel pada pesan terbaru.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ListView.builder(
+        controller: _scrollController,
+        reverse: true,
+        shrinkWrap: true,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(pageInset, 16, pageInset, 8),
+        itemCount: rows.length,
+        itemBuilder: (context, index) {
+          final position = rows.length - 1 - index;
+          final row = rows[position];
+          final message = row.message;
+          if (message == null) return _ChatDateDivider(label: row.day!);
+          final previous = rows[position - 1].message;
+          return _ChatMessageBubble(
+            key: ValueKey(message.id),
+            message: message,
+            outgoingColor: _ticketColor,
+            startsGroup: previous == null || previous.isMine != message.isMine,
+          );
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => RequestPageShell(
@@ -217,36 +332,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
     body: Column(
       children: [
         _contactCard(),
-        Expanded(
-          // Pesan mulai dari atas. Begitu melebihi layar, daftar terbalik
-          // tetap menempel pada pesan terbaru.
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ListView.builder(
-              controller: _scrollController,
-              reverse: true,
-              shrinkWrap: true,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(pageInset, 16, pageInset, 8),
-              itemCount: _messages.length + 1,
-              itemBuilder: (context, index) {
-                if (index == _messages.length) {
-                  return const _ChatDateDivider(label: 'Hari ini');
-                }
-                final position = _messages.length - 1 - index;
-                final message = _messages[position];
-                return _ChatMessageBubble(
-                  key: ObjectKey(message),
-                  message: message,
-                  outgoingColor: _ticketColor,
-                  startsGroup:
-                      position == 0 ||
-                      _messages[position - 1].isMine != message.isMine,
-                );
-              },
-            ),
-          ),
-        ),
+        Expanded(child: _conversation()),
         _composer(),
       ],
     ),
@@ -326,13 +412,21 @@ class _ChatMessageBubble extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    message.message,
-                    style: AppText.body.copyWith(
-                      color: mine ? Colors.white : ink,
-                      height: 1.45,
+                  if (message.message.isNotEmpty)
+                    Text(
+                      message.message,
+                      style: AppText.body.copyWith(
+                        color: mine ? Colors.white : ink,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
+                  for (final name in message.attachments)
+                    Text(
+                      'Lampiran: $name',
+                      style: AppText.bodySmall.copyWith(
+                        color: mine ? Colors.white : muted,
+                      ),
+                    ),
                   const SizedBox(height: 2),
                   Text(
                     message.time,

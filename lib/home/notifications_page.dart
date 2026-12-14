@@ -18,7 +18,7 @@ class NotificationsPage extends StatelessWidget {
 
   final ValueListenable<List<HelpdeskNotification>> notifications;
   final ValueChanged<int?> onRead;
-  final ValueChanged<int>? onOpen;
+  final ValueChanged<String>? onOpen;
 
   // Sama dengan header halaman lain: biru, menekuk di bawah, judul putih.
   Widget _appBar(BuildContext context) => SliverAppBar(
@@ -79,7 +79,7 @@ class NotificationsPage extends StatelessWidget {
           item: item,
           onTap: () {
             if (!item.read) onRead(item.id);
-            onOpen?.call(item.ticketId);
+            onOpen?.call(item.ticketKey);
           },
         );
       },

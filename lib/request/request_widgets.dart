@@ -129,7 +129,13 @@ class TicketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final parties = ticketParties(ticket, assignedView: assignedView);
     return RecordCard(
-      cardKey: ValueKey('request-card-${ticket.id}'),
+      // Tiket memakai kunci lama `request-card-{id}`; work order diberi
+      // awalan karena id-nya bisa sama dengan id tiket.
+      cardKey: ValueKey(
+        ticket.isFacility
+            ? 'request-card-facility-${ticket.id}'
+            : 'request-card-${ticket.id}',
+      ),
       title: useCategoryTitle ? ticketCategory(ticket) : ticket.title,
       subtitle: ticket.number,
       subtitleStyle: AppText.code,

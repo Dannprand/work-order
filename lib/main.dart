@@ -170,7 +170,6 @@ class HelpdeskSession extends StatefulWidget {
 class _HelpdeskSessionState extends State<HelpdeskSession> {
   late final ApiClient _api = (widget.api ?? ApiClient())
     ..onUnauthorized = _onUnauthorized;
-  String? _email;
   HelpdeskController? _controller;
   final _navigatorKey = GlobalKey<NavigatorState>();
   int _currentTab = 0;
@@ -188,12 +187,11 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   }
 
   Future<void> _restoreSession() async {
-    Json? user;
     try {
-      user = await _api.restoreSession();
+      final user = await _api.restoreSession();
+      if (user != null && mounted) await _signIn(user);
     } finally {
       if (mounted) {
-        if (user != null) _signIn(user);
         setState(() {
           _restoring = false;
           _isProcessing = false;
@@ -216,12 +214,18 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
     }
   }
 
-  void _signIn(Json user) {
-    // Akun tanpa email asli tetap punya NIK sebagai identitas.
-    final email = (user['email'] ?? user['username']).toString();
+  /// Data awal dimuat selama overlay proses masih tampil, agar Beranda
+  /// langsung terisi. Bila gagal, Beranda menampilkan pesan dan tombol
+  /// muat ulang.
+  Future<void> _signIn(Json user) async {
+    final controller = HelpdeskController(api: _api, user: user);
+    await controller.refresh();
+    if (!mounted) {
+      controller.dispose();
+      return;
+    }
     setState(() {
-      _email = email;
-      _controller = HelpdeskController(email: email);
+      _controller = controller;
       _currentTab = 0;
       _ticketFilter = null;
     });
@@ -236,14 +240,13 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
 
   /// Token kedaluwarsa atau dicabut: kembali ke Login tanpa memanggil server.
   void _onUnauthorized() {
-    if (_email != null && mounted) _endSession();
+    if (_controller != null && mounted) _endSession();
   }
 
   void _endSession() {
     setState(() {
       _controller?.dispose();
       _controller = null;
-      _email = null;
       _currentTab = 0;
       _ticketFilter = null;
     });
@@ -310,10 +313,9 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
 
   @override
   Widget build(BuildContext context) {
-    final email = _email;
     final Widget page = _restoring
         ? const ColoredBox(color: mist)
-        : email == null
+        : _controller == null
         ? LoginPage(api: _api, onSignIn: _signIn)
         : Navigator(
             key: _navigatorKey,

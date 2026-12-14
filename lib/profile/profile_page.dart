@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../loan/loan_model.dart';
 import '../loan/loan_pages.dart';
 import '../more/more_pages.dart';
@@ -24,19 +25,13 @@ class ProfilePage extends StatelessWidget {
 
   Map<ProfileAttribute, String> get attributes => controller.profile;
 
-  Future<void> _edit(BuildContext context, ProfileAttribute attribute) async {
-    final value = await showSheet<String>(
+  Future<void> _editEmail(BuildContext context) async {
+    final saved = await showSheet<bool>(
       context,
-      _ProfileEditSheet(
-        attribute: attribute,
-        initialValue: attributes[attribute] ?? '',
-      ),
+      _EmailEditSheet(controller: controller),
     );
-    if (context.mounted && value != null) {
-      await ProcessingActions.run(
-        context,
-        () => controller.updateProfile(attribute, value),
-      );
+    if (saved == true && context.mounted) {
+      showMessage(context, 'Email berhasil diperbarui.');
     }
   }
 
@@ -74,7 +69,6 @@ class ProfilePage extends StatelessWidget {
               for (final field in const [
                 ProfileAttribute.name,
                 ProfileAttribute.email,
-                ProfileAttribute.phone,
               ])
                 PanelRow(
                   icon: field.icon,
@@ -83,7 +77,7 @@ class ProfilePage extends StatelessWidget {
                     null || '' => 'Belum diisi',
                     final value => value,
                   },
-                  onTap: () => _edit(context, field),
+                  onTap: field.isLocked ? null : () => _editEmail(context),
                 ),
             ],
           ),
@@ -102,13 +96,6 @@ class ProfilePage extends StatelessWidget {
                 iconColor: apricotInk,
                 title: 'Panduan',
                 onTap: () => pushPage(context, const FaqPage()),
-              ),
-              PanelRow(
-                icon: Icons.notifications_none_rounded,
-                iconColor: navy,
-                title: 'Pengaturan notifikasi',
-                onTap: () =>
-                    pushPage(context, const NotificationSettingsPage()),
               ),
               PanelRow(
                 icon: Icons.info_outline_rounded,
@@ -131,53 +118,89 @@ class ProfilePage extends StatelessWidget {
   );
 }
 
-class _ProfileEditSheet extends StatefulWidget {
-  const _ProfileEditSheet({
-    required this.attribute,
-    required this.initialValue,
-  });
+/// Mengubah email lewat server. Server meminta kata sandi saat ini, jadi
+/// galatnya ditampilkan di lembar ini tanpa menutupnya.
+class _EmailEditSheet extends StatefulWidget {
+  const _EmailEditSheet({required this.controller});
 
-  final ProfileAttribute attribute;
-  final String initialValue;
+  final HelpdeskController controller;
 
   @override
-  State<_ProfileEditSheet> createState() => _ProfileEditSheetState();
+  State<_EmailEditSheet> createState() => _EmailEditSheetState();
 }
 
-class _ProfileEditSheetState extends State<_ProfileEditSheet> {
+class _EmailEditSheetState extends State<_EmailEditSheet> {
   final _formKey = GlobalKey<FormState>();
-  var _savedValue = '';
+  late final _email = TextEditingController(
+    text: widget.controller.profile[ProfileAttribute.email],
+  );
+  final _password = TextEditingController();
+  String? _emailError;
+  String? _passwordError;
+  bool _saving = false;
 
-  void _save() {
-    final form = _formKey.currentState!;
-    if (!form.validate()) return;
-    form.save();
-    Navigator.pop(context, _savedValue);
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _emailError = _passwordError = null);
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await widget.controller.updateEmail(_email.text.trim(), _password.text);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _passwordError = e.firstError('current_password');
+        _emailError =
+            e.firstError('email') ??
+            (_passwordError == null ? e.message : null);
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) => SheetFrame(
     surfaceKey: const ValueKey('profile-edit-sheet'),
-    title: 'Edit ${widget.attribute.label.toLowerCase()}',
-    subtitle: 'Perbarui informasi profil Anda.',
+    title: 'Edit email profil',
+    subtitle: 'Masukkan kata sandi Anda untuk mengonfirmasi perubahan.',
     children: [
       Form(
         key: _formKey,
-        child: TextFormField(
-          key: const ValueKey('profile-edit-field'),
-          autofocus: true,
-          initialValue: widget.initialValue,
-          keyboardType: widget.attribute.keyboard,
-          textCapitalization: widget.attribute.keyboard == TextInputType.text
-              ? TextCapitalization.words
-              : TextCapitalization.none,
-          textInputAction: TextInputAction.done,
-          maxLength: widget.attribute == ProfileAttribute.email ? 254 : 80,
-          style: AppText.field,
-          decoration: fieldStyle(widget.attribute.label),
-          validator: widget.attribute.validate,
-          onSaved: (value) => _savedValue = value?.trim() ?? '',
-          onFieldSubmitted: (_) => _save(),
+        child: Column(
+          children: [
+            TextFormField(
+              key: const ValueKey('profile-edit-field'),
+              controller: _email,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              maxLength: 254,
+              style: AppText.field,
+              decoration: fieldStyle(ProfileAttribute.email.label)
+                  .copyWith(errorText: _emailError),
+              validator: validateEmail,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const ValueKey('profile-password-field'),
+              controller: _password,
+              obscureText: true,
+              textInputAction: TextInputAction.done,
+              style: AppText.field,
+              decoration: fieldStyle('Kata sandi saat ini')
+                  .copyWith(errorText: _passwordError),
+              validator: (value) =>
+                  (value?.isEmpty ?? true) ? 'Isi kata sandi Anda.' : null,
+              onFieldSubmitted: (_) => _save(),
+            ),
+          ],
         ),
       ),
       const SizedBox(height: 18),
@@ -185,7 +208,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: _saving ? null : () => Navigator.pop(context),
               style: secondaryButton(muted),
               child: const Text('Batal'),
             ),
@@ -193,9 +216,9 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
           const SizedBox(width: 10),
           Expanded(
             child: FilledButton(
-              onPressed: _save,
+              onPressed: _saving ? null : _save,
               style: primaryButton(),
-              child: const Text('Simpan'),
+              child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
             ),
           ),
         ],

@@ -195,6 +195,11 @@ class _RequestListPageState extends State<_RequestListPage> {
     });
   }
 
+  Future<void> _refresh() async {
+    final error = await widget.controller.refresh();
+    if (error != null && mounted) showMessage(context, error);
+  }
+
   void _openTicket(HelpdeskTicket ticket) => pushPage(
     context,
     RequestDetailPage(
@@ -305,61 +310,78 @@ class _RequestListPageState extends State<_RequestListPage> {
         controller: widget.controller,
         onNavigate: widget.onNavigate,
         onCreateTicket: _isAssigned ? null : _createRequest,
-        body: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 4),
-              sliver: SliverToBoxAdapter(
-                child: RequestSummary(
-                  isAssigned: _isAssigned,
-                  total: _tickets.length,
-                  counts: _counts,
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 4),
+                sliver: SliverToBoxAdapter(
+                  child: RequestSummary(
+                    isAssigned: _isAssigned,
+                    total: _tickets.length,
+                    counts: _counts,
+                  ),
                 ),
               ),
-            ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _SearchFilterHeaderDelegate(child: _searchFilterBar()),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                pageInset,
-                4,
-                pageInset,
-                _isAssigned ? 20 : 84,
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _SearchFilterHeaderDelegate(
+                  child: _searchFilterBar(),
+                ),
               ),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  if (narrowed && visibleTickets.isNotEmpty)
-                    _activeFilters(visibleTickets.length),
-                  if (visibleTickets.isEmpty)
-                    EmptyState(
-                      icon: _tickets.isNotEmpty
-                          ? Icons.search_off_rounded
-                          : Icons.inbox_outlined,
-                      title: _tickets.isNotEmpty
-                          ? 'Tidak ada yang cocok'
-                          : _isAssigned
-                          ? 'Belum ada tugas untuk Anda.'
-                          : 'Belum ada tiket.',
-                      message: _tickets.isNotEmpty
-                          ? 'Ubah kata pencarian atau filter.'
-                          : 'Daftar akan terisi saat ada tiket.',
-                      actionLabel: _tickets.isNotEmpty ? 'Hapus filter' : null,
-                      onAction: _tickets.isNotEmpty ? _resetFilters : null,
-                    ),
-                  for (final (index, ticket) in visibleTickets.indexed) ...[
-                    if (index > 0) const SizedBox(height: 8),
-                    TicketCard(
-                      ticket: ticket,
-                      assignedView: _isAssigned,
-                      onTap: () => _openTicket(ticket),
-                    ),
-                  ],
-                ]),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  pageInset,
+                  4,
+                  pageInset,
+                  _isAssigned ? 20 : 84,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    if (narrowed && visibleTickets.isNotEmpty)
+                      _activeFilters(visibleTickets.length),
+                    if (widget.controller.state == LoadState.failed)
+                      EmptyState(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Data gagal dimuat',
+                        message:
+                            widget.controller.loadError ??
+                            'Coba lagi sebentar lagi.',
+                        actionLabel: 'Coba lagi',
+                        onAction: _refresh,
+                      )
+                    else if (visibleTickets.isEmpty)
+                      EmptyState(
+                        icon: _tickets.isNotEmpty
+                            ? Icons.search_off_rounded
+                            : Icons.inbox_outlined,
+                        title: _tickets.isNotEmpty
+                            ? 'Tidak ada yang cocok'
+                            : _isAssigned
+                            ? 'Belum ada tugas untuk Anda.'
+                            : 'Belum ada tiket.',
+                        message: _tickets.isNotEmpty
+                            ? 'Ubah kata pencarian atau filter.'
+                            : 'Daftar akan terisi saat ada tiket.',
+                        actionLabel: _tickets.isNotEmpty
+                            ? 'Hapus filter'
+                            : null,
+                        onAction: _tickets.isNotEmpty ? _resetFilters : null,
+                      ),
+                    for (final (index, ticket) in visibleTickets.indexed) ...[
+                      if (index > 0) const SizedBox(height: 8),
+                      TicketCard(
+                        ticket: ticket,
+                        assignedView: _isAssigned,
+                        onTap: () => _openTicket(ticket),
+                      ),
+                    ],
+                  ]),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },

@@ -35,8 +35,8 @@ class HelpdeskPageFrame extends StatelessWidget {
           notifications: controller.notifications,
           // Aksi lokal: langsung diterapkan tanpa overlay loading.
           onRead: (id) async => controller.markNotificationsRead(id),
-          onOpen: (ticketId) {
-            final ticket = controller.findTicket(ticketId);
+          onOpen: (ticketKey) {
+            final ticket = controller.findTicket(ticketKey);
             if (ticket == null) return;
             Navigator.of(context).push<void>(
               MaterialPageRoute(
@@ -44,7 +44,7 @@ class HelpdeskPageFrame extends StatelessWidget {
                   controller: controller,
                   ticket: ticket,
                   isAssignedTask: controller.assignedTickets.any(
-                    (task) => task.id == ticketId,
+                    (task) => task.key == ticketKey,
                   ),
                 ),
               ),

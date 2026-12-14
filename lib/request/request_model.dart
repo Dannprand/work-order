@@ -1,44 +1,31 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../shared/design_system.dart';
 
+/// Gambar tiket: dari server (dimuat dengan token) atau foto yang baru
+/// dipilih di form dan belum diunggah.
 class TicketAttachment {
-  const TicketAttachment.asset({
-    required String assetPath,
-    required String description,
-  }) : this._(assetPath: assetPath, description: description);
+  TicketAttachment.file(XFile this.file)
+    : name = file.name,
+      _load = file.readAsBytes;
 
-  TicketAttachment.file({required XFile file, required String description})
-    : this._(file: file, description: description);
+  TicketAttachment.remote({required this.name, required this._load})
+    : file = null;
 
-  const TicketAttachment._({
-    this.assetPath,
-    this.file,
-    required this.description,
-  });
-
-  final String? assetPath;
+  final String name;
   final XFile? file;
-  final String description;
+  final Future<Uint8List> Function() _load;
+  Future<Uint8List>? _bytes;
+
+  /// Diunduh sekali lalu disimpan, agar tidak diunduh ulang setiap rebuild.
+  Future<Uint8List> bytes() => _bytes ??= _load();
 }
 
-const sampleTicketAttachments = <TicketAttachment>[
-  TicketAttachment.asset(
-    assetPath: 'assets/images/epson.jpg',
-    description: 'Tidak dapat mencetak dokumen. Mohon periksa koneksi dan kondisi tinta.',
-  ),
-  TicketAttachment.asset(
-    assetPath: 'assets/images/hp.jpg',
-    description:
-        'Hasil cetak terlihat buram. Mohon periksa toner dan unit cetak.',
-  ),
-  TicketAttachment.asset(
-    assetPath: 'assets/images/thermal.jpg',
-    description:
-        'Cetakan terputus-putus. Mohon periksa kertas dan kepala printer.',
-  ),
-];
+/// Asal data di server; tiket dan work order punya nomor id sendiri-sendiri.
+enum TicketSource { ticket, facility }
 
 enum TicketStatus {
   open('Terbuka', Icons.inbox_outlined, apricotInk, apricotTint),
@@ -83,10 +70,14 @@ enum TicketStatus {
   final Color tint;
 }
 
+/// Prioritas dari server. Tiket: low, normal, high, urgent.
+/// Work order Building & Facility: normal, urgent, development.
 enum Urgency {
   low('Rendah'),
   normal('Sedang'),
-  high('Mendesak');
+  high('Tinggi'),
+  urgent('Mendesak'),
+  development('Pengembangan');
 
   const Urgency(this.label);
 
@@ -98,6 +89,7 @@ typedef TicketEvent = ({String title, String actor, DateTime at, String? note});
 class HelpdeskTicket {
   const HelpdeskTicket({
     required this.id,
+    required this.source,
     required this.title,
     required this.description,
     required this.status,
@@ -106,19 +98,28 @@ class HelpdeskTicket {
     required this.requestedBy,
     required this.createdAt,
     required this.attachments,
+    this.serverNumber,
+    this.assigneeIds = const [],
     this.category,
     this.location = '',
     this.urgency = Urgency.normal,
     this.details = const {},
     this.events = const [],
+    this.isLoan = false,
   });
 
   final int id;
+  final TicketSource source;
+  final String? serverNumber;
   final String title;
   final String description;
   final TicketStatus status;
+
+  /// Departemen yang relevan bagi perspektif daftar: unit tujuan di
+  /// "Tiket saya", departemen asal pengirim di "Tugas saya".
   final String department;
   final String assignee;
+  final List<int> assigneeIds;
   final String requestedBy;
   final DateTime createdAt;
   final List<TicketAttachment> attachments;
@@ -127,9 +128,16 @@ class HelpdeskTicket {
   final Urgency urgency;
   final Map<String, String> details;
   final List<TicketEvent> events;
+  final bool isLoan;
 
-  /// Nomor work order yang tampil di seluruh aplikasi, misalnya WO-0003.
-  String get number => 'WO-${id.toString().padLeft(4, '0')}';
+  /// Kunci unik lintas sumber, karena tiket dan work order bisa berbagi id.
+  String get key => '${source.name}-$id';
+
+  bool get isFacility => source == TicketSource.facility;
+
+  /// Nomor work order yang tampil di seluruh aplikasi. Server yang
+  /// menentukan; bila tidak dikirim, dibentuk dari id (WO-0003).
+  String get number => serverNumber ?? 'WO-${id.toString().padLeft(4, '0')}';
 
   /// Riwayat selalu diawali pembuatan tiket.
   List<TicketEvent> get history => [
@@ -142,192 +150,55 @@ class HelpdeskTicket {
     TicketStatus.rejected,
     TicketStatus.cancelled,
   ].contains(status);
-
-  HelpdeskTicket copyWith({
-    TicketStatus? status,
-    String? assignee,
-    List<TicketEvent>? events,
-  }) => HelpdeskTicket(
-    id: id,
-    title: title,
-    description: description,
-    status: status ?? this.status,
-    department: department,
-    assignee: assignee ?? this.assignee,
-    requestedBy: requestedBy,
-    createdAt: createdAt,
-    attachments: attachments,
-    category: category,
-    location: location,
-    urgency: urgency,
-    details: details,
-    events: events ?? this.events,
-  );
 }
 
+/// Isian form buat tiket, siap dikirim ke server.
 typedef TicketRequest = ({
   String title,
   String description,
-  String department,
-  String category,
   String location,
-  Urgency urgency,
+  String floor,
+
+  /// Jawaban isian tambahan kategori, per id isian.
+  Map<String, String> fields,
+
+  /// Isian tambahan dengan labelnya, untuk halaman tinjau.
   Map<String, String> details,
   List<TicketAttachment> attachments,
 });
 
 const unassigned = 'Belum ditunjuk';
 
-final sampleRequests = <HelpdeskTicket>[
-  HelpdeskTicket(
-    id: 3,
-    title: 'Printer administrasi offline',
-    description: 'Printer tidak terdeteksi oleh komputer sehingga dokumen administrasi belum dapat dicetak. Mohon periksa koneksi jaringan dan kondisi printer.',
-    status: TicketStatus.active,
-    department: 'Teknologi Informasi',
-    assignee: 'Budi Santoso',
-    requestedBy: 'Staf Helpdesk',
-    createdAt: DateTime(2026, 12, 2, 9, 15),
-    attachments: sampleTicketAttachments,
-  ),
-  HelpdeskTicket(
-    id: 2,
-    title: 'Pemeriksaan AC ruang tunggu',
-    description: 'AC ruang tunggu tidak mengeluarkan udara dingin dan suhu ruangan terasa meningkat. Mohon periksa unit pendingin.',
-    status: TicketStatus.open,
-    department: 'Building & Facility',
-    assignee: 'Rizky Pratama',
-    requestedBy: 'Staf Helpdesk',
-    createdAt: DateTime(2026, 12, 1, 14, 30),
-    attachments: sampleTicketAttachments,
-  ),
-  HelpdeskTicket(
-    id: 1,
-    title: 'Penggantian keyboard',
-    description: 'Beberapa tombol keyboard tidak berfungsi dan menghambat input data. Mohon periksa dan ganti jika diperlukan.',
-    status: TicketStatus.done,
-    department: 'Teknologi Informasi',
-    assignee: 'Siti Rahma',
-    requestedBy: 'Staf Helpdesk',
-    createdAt: DateTime(2026, 11, 30, 8, 45),
-    attachments: sampleTicketAttachments,
-  ),
-];
-
-final sampleAssignments = <HelpdeskTicket>[
-  HelpdeskTicket(
-    id: 104,
-    title: 'Siapkan akses aplikasi untuk staf baru',
-    description: 'Buat akun dan atur hak akses aplikasi untuk staf baru sebelum hari pertama bekerja.',
-    status: TicketStatus.active,
-    department: 'Sumber Daya Manusia',
-    assignee: 'Staf Helpdesk',
-    requestedBy: 'Kartika Putri',
-    createdAt: DateTime(2026, 12, 2, 8, 5),
-    attachments: sampleTicketAttachments,
-  ),
-  HelpdeskTicket(
-    id: 103,
-    title: 'Periksa koneksi komputer ruang rapat',
-    description: 'Komputer di ruang rapat kehilangan koneksi internet secara berkala. Mohon periksa jaringan dan kabel koneksi.',
-    status: TicketStatus.open,
-    department: 'Administrasi',
-    assignee: 'Staf Helpdesk',
-    requestedBy: 'Andi Wijaya',
-    createdAt: DateTime(2026, 12, 1, 13, 20),
-    attachments: sampleTicketAttachments,
-  ),
-  HelpdeskTicket(
-    id: 102,
-    title: 'Atur ulang printer ruang keuangan',
-    description: 'Printer ruang keuangan menghasilkan halaman kosong setelah toner diganti. Mohon lakukan pemeriksaan.',
-    status: TicketStatus.done,
-    department: 'Keuangan',
-    assignee: 'Staf Helpdesk',
-    requestedBy: 'Maya Lestari',
-    createdAt: DateTime(2026, 11, 30, 10, 40),
-    attachments: sampleTicketAttachments,
-  ),
-];
-
 String ticketDescription(HelpdeskTicket ticket) =>
     '${ticket.number}: ${ticket.title}';
 
-String ticketCategory(HelpdeskTicket ticket) {
-  final chosen = ticket.category;
-  if (chosen != null) return chosen;
-  final content = '${ticket.title} ${ticket.description}'.toLowerCase();
-  if (content.contains('printer') ||
-      content.contains('toner') ||
-      content.contains('cetak')) {
-    return 'Printer';
-  }
-  if (content.contains('jaringan') ||
-      content.contains('network') ||
-      content.contains('internet') ||
-      content.contains('wi-fi') ||
-      content.contains('wifi') ||
-      content.contains('koneksi')) {
-    return 'Network';
-  }
-  if (content.contains('komputer') ||
-      content.contains('keyboard') ||
-      content.contains('laptop') ||
-      content.contains('pc')) {
-    return 'Komputer';
-  }
-  if (content.contains('aplikasi') ||
-      content.contains('akses') ||
-      content.contains('akun')) {
-    return 'Aplikasi';
-  }
-  if (content.startsWith('ac ') ||
-      content.contains(' ac ') ||
-      content.contains('pendingin')) {
-    return 'Fasilitas';
-  }
-  return 'Lainnya';
-}
+String ticketCategory(HelpdeskTicket ticket) => ticket.category ?? 'Lainnya';
 
-/// Satu pesan chat tiket. Belum ada backend, jadi pesan hanya hidup selama
-/// halaman chat terbuka.
+/// Satu pesan chat tiket dari server.
 class ChatMessage {
   const ChatMessage({
+    required this.id,
     required this.sender,
     required this.message,
-    required this.time,
+    required this.at,
+    this.attachments = const [],
     this.isMine = false,
     this.isNew = false,
   });
 
+  final int id;
   final String sender;
   final String message;
-  final String time;
+  final DateTime at;
+
+  /// Nama berkas yang dilampirkan pada pesan.
+  final List<String> attachments;
   final bool isMine;
   final bool isNew;
-}
 
-/// Percakapan contoh untuk prototipe; dapat diubah karena pesan baru
-/// ditambahkan ke daftar ini.
-List<ChatMessage> sampleChatMessages({
-  required String me,
-  required String other,
-}) => [
-  ChatMessage(
-    sender: other,
-    message: 'Halo, saya sudah mengirimkan foto untuk tiket ini. Mohon kabari jika ada pembaruan.',
-    time: '09:14',
-  ),
-  ChatMessage(
-    sender: me,
-    message:
-        'Terima kasih, tiket sudah saya terima dan sedang saya tindak lanjuti.',
-    time: '09:18',
-    isMine: true,
-  ),
-  ChatMessage(
-    sender: other,
-    message: 'Baik, saya tunggu informasinya. Terima kasih.',
-    time: '09:20',
-  ),
-];
+  String get time {
+    final local = at.toLocal();
+    return '${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}';
+  }
+}

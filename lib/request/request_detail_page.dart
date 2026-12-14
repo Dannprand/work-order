@@ -28,10 +28,29 @@ class RequestDetailPage extends StatefulWidget {
 
 class _RequestDetailPageState extends State<RequestDetailPage> {
   int _selectedAttachmentIndex = 0;
+  String? _loadError;
 
   // Selalu baca versi terbaru agar status dan riwayat ikut berubah.
   HelpdeskTicket get _ticket =>
-      widget.controller.findTicket(widget.ticket.id) ?? widget.ticket;
+      widget.controller.findTicket(widget.ticket.key) ?? widget.ticket;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// Daftar hanya memuat ringkasan; rincian, lampiran dan riwayat dimuat
+  /// saat detail dibuka.
+  Future<void> _load() async {
+    final error = await widget.controller.loadTicket(_ticket);
+    if (!mounted) return;
+    setState(() => _loadError = error);
+    final count = _ticket.attachments.length;
+    if (_selectedAttachmentIndex >= count) {
+      setState(() => _selectedAttachmentIndex = 0);
+    }
+  }
 
   Future<void> _openAttachmentViewer() async {
     final attachments = _ticket.attachments;
@@ -62,6 +81,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   void _openChat() => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => RequestChatPage(
+        controller: widget.controller,
         ticket: _ticket,
         isAssignedTask: widget.isAssignedTask,
       ),
@@ -84,92 +104,99 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 20),
-              children: [
-                _TicketSlip(ticket: ticket, isAssignedTask: assigned),
-                const SizedBox(height: 12),
-                _StatusTrack(status: ticket.status),
-                const SizedBox(height: 16),
-                InfoCard(
-                  children: [
-                    const _CardHeading('Deskripsi keluhan'),
-                    const SizedBox(height: 8),
-                    Text(ticket.description, style: AppText.body),
-                    cardDivider,
-                    InfoRow('Layanan', ticketCategory(ticket)),
-                    if (ticket.location.isNotEmpty)
-                      InfoRow('Lokasi', ticket.location),
-                    InfoRow('Urgensi', ticket.urgency.label),
-                    for (final entry in ticket.details.entries)
-                      InfoRow(entry.key, entry.value),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                InfoCard(
-                  children: [
-                    const _CardHeading('Alur penanganan'),
-                    const SizedBox(height: 14),
-                    _PartyRow(
-                      label: 'Pengirim',
-                      name: ticket.requestedBy,
-                      department: assigned ? ticket.department : null,
-                      departmentLabel: 'Departemen asal',
-                      accent: accent,
-                    ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        width: 2,
-                        height: 16,
-                        margin: const EdgeInsets.fromLTRB(18, 6, 0, 6),
-                        color: ticketLine,
-                      ),
-                    ),
-                    _PartyRow(
-                      label: 'Petugas',
-                      name: ticket.assignee,
-                      department: assigned ? null : ticket.department,
-                      departmentLabel: 'Departemen tujuan',
-                      accent: accent,
-                    ),
-                    cardDivider,
-                    const _CardHeading('Riwayat tiket'),
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 20),
+                children: [
+                  if (_loadError case final error?) ...[
+                    InlineNotice(error, icon: Icons.error_outline_rounded),
                     const SizedBox(height: 12),
-                    TicketHistory(events: ticket.history),
                   ],
-                ),
-                const SizedBox(height: 12),
-                InfoCard(
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: _CardHeading('Lampiran dari pengirim'),
-                        ),
-                        Tag(
-                          '${ticket.attachments.length} gambar',
-                          color: muted,
-                          tint: mist,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (ticket.attachments.isEmpty)
-                      Text('Belum ada gambar terlampir.', style: AppText.meta)
-                    else
-                      _SenderImage(
-                        attachments: ticket.attachments,
-                        selectedIndex: _selectedAttachmentIndex,
+                  _TicketSlip(ticket: ticket, isAssignedTask: assigned),
+                  const SizedBox(height: 12),
+                  _StatusTrack(status: ticket.status),
+                  const SizedBox(height: 16),
+                  InfoCard(
+                    children: [
+                      const _CardHeading('Deskripsi keluhan'),
+                      const SizedBox(height: 8),
+                      Text(ticket.description, style: AppText.body),
+                      cardDivider,
+                      InfoRow('Layanan', ticketCategory(ticket)),
+                      if (ticket.location.isNotEmpty)
+                        InfoRow('Lokasi', ticket.location),
+                      InfoRow('Prioritas', ticket.urgency.label),
+                      for (final entry in ticket.details.entries)
+                        InfoRow(entry.key, entry.value),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  InfoCard(
+                    children: [
+                      const _CardHeading('Alur penanganan'),
+                      const SizedBox(height: 14),
+                      _PartyRow(
+                        label: 'Pengirim',
+                        name: ticket.requestedBy,
+                        department: assigned ? ticket.department : null,
+                        departmentLabel: 'Departemen asal',
                         accent: accent,
-                        onSwipe: _changeAttachment,
-                        onSelect: (index) =>
-                            setState(() => _selectedAttachmentIndex = index),
-                        onTap: _openAttachmentViewer,
                       ),
-                  ],
-                ),
-              ],
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: 2,
+                          height: 16,
+                          margin: const EdgeInsets.fromLTRB(18, 6, 0, 6),
+                          color: ticketLine,
+                        ),
+                      ),
+                      _PartyRow(
+                        label: 'Petugas',
+                        name: ticket.assignee,
+                        department: assigned ? null : ticket.department,
+                        departmentLabel: 'Departemen tujuan',
+                        accent: accent,
+                      ),
+                      cardDivider,
+                      const _CardHeading('Riwayat tiket'),
+                      const SizedBox(height: 12),
+                      TicketHistory(events: ticket.history),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  InfoCard(
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: _CardHeading('Lampiran dari pengirim'),
+                          ),
+                          Tag(
+                            '${ticket.attachments.length} gambar',
+                            color: muted,
+                            tint: mist,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (ticket.attachments.isEmpty)
+                        Text('Belum ada gambar terlampir.', style: AppText.meta)
+                      else
+                        _SenderImage(
+                          attachments: ticket.attachments,
+                          selectedIndex: _selectedAttachmentIndex,
+                          accent: accent,
+                          onSwipe: _changeAttachment,
+                          onSelect: (index) =>
+                              setState(() => _selectedAttachmentIndex = index),
+                          onTap: _openAttachmentViewer,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           Padding(
@@ -452,9 +479,7 @@ class _SenderImage extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(attachment.description, style: AppText.bodySmall),
-            ),
+            Expanded(child: Text(attachment.name, style: AppText.bodySmall)),
             const SizedBox(width: 8),
             Text(
               '${selectedIndex + 1}/${attachments.length}',
@@ -661,7 +686,7 @@ class _AttachmentViewerState extends State<_AttachmentViewer> {
               child: Column(
                 children: [
                   Text(
-                    attachment.description,
+                    attachment.name,
                     textAlign: TextAlign.center,
                     style: AppText.bodySmall.copyWith(color: slateInk),
                   ),

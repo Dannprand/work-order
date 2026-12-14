@@ -14,7 +14,7 @@ class LoginPage extends StatefulWidget {
   final ApiClient api;
 
   /// Menerima objek `user` dari respons login.
-  final ValueChanged<Json> onSignIn;
+  final Future<void> Function(Json user) onSignIn;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -42,7 +42,7 @@ class _LoginPageState extends State<LoginPage> {
     await ProcessingActions.run(context, () async {
       try {
         final json = await widget.api.login(_nik.text.trim(), _password.text);
-        widget.onSignIn(json['user'] as Json);
+        await widget.onSignIn(json['user'] as Json);
       } on ApiException catch (e) {
         // Server membalas 422 berbahasa Inggris untuk NIK/sandi salah atau
         // akun nonaktif; galat lain (jaringan, 429) sudah berbahasa Indonesia.
