@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../admin/admin_model.dart';
 import '../facility/facility_form_model.dart';
 import '../facility/facility_job_model.dart';
 import '../home/dashboard_model.dart';
@@ -1055,5 +1056,116 @@ DashboardStats dashboardFromJson(Json json) {
           value: count,
         ),
     ],
+  );
+}
+
+// ------------------------------------------------------------- Super Admin
+//
+// Pengguna memakai bentuk yang sama dengan `user` dari login. Jumlah per
+// peran (`tabs`) dan jumlah di departemen belum pernah terlihat dari server.
+
+UserRole userRoleFromApi(Object? value) => switch (value) {
+  'super_admin' => UserRole.superAdmin,
+  'staff' => UserRole.staff,
+  _ => UserRole.requester,
+};
+
+String userRoleToApi(UserRole role) => switch (role) {
+  UserRole.superAdmin => 'super_admin',
+  UserRole.staff => 'staff',
+  UserRole.requester => 'requester',
+};
+
+AdminUser adminUserFromJson(Json json) {
+  final department = json['department'];
+  final email = _text(json['email']);
+  return AdminUser(
+    id: _int(json['id']) ?? 0,
+    name: _text(json['name']) ?? '-',
+    username: _text(json['username']) ?? '-',
+    email: email,
+    departmentId:
+        _int(json['department_id']) ??
+        (department is Map ? _int(department['id']) : null),
+    department: _name(department),
+    role: userRoleFromApi(json['role']),
+    isActive: json['is_active'] != false && json['is_active'] != 0,
+    notifyRequests:
+        json['notify_requests'] == true || json['notify_requests'] == 1,
+  );
+}
+
+Map<String, Object?> userFilterToQuery(UserFilter filter) => {
+  'q': filter.query,
+  'role': filter.role == null ? null : userRoleToApi(filter.role!),
+  'status': switch (filter.status) {
+    UserStatusFilter.all => null,
+    UserStatusFilter.active => 'active',
+    UserStatusFilter.inactive => 'inactive',
+  },
+};
+
+UserPage userPageFromJson(Json json) {
+  final page = pageFromJson(json);
+  final tabs = json['tabs'];
+  return (
+    rows: [for (final row in page.rows) adminUserFromJson(row)],
+    hasMore: page.hasMore,
+    total: _int(json['total']) ?? page.rows.length,
+    roleCounts: {
+      if (tabs is Map)
+        for (final role in UserRole.values)
+          role: ?_int(tabs[userRoleToApi(role)]),
+    },
+  );
+}
+
+/// Membuat pengguna: semua isian. [notify_requests] hanya berarti untuk
+/// staf dan Super Admin, jadi pemohon selalu `false`.
+Json userDraftToJson(UserDraft draft) => {
+  'name': draft.name,
+  'username': draft.username,
+  'email': draft.email,
+  'department_id': draft.departmentId,
+  'role': userRoleToApi(draft.role),
+  'password': ?draft.password,
+  'is_active': draft.isActive,
+  'notify_requests': draft.role.handlesTickets && draft.notifyRequests,
+};
+
+/// Mengubah pengguna: server meminta hanya isian yang berubah.
+Json userChangesToJson(AdminUser user, UserDraft draft) {
+  final next = userDraftToJson(draft);
+  final before = userDraftToJson((
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    departmentId: user.departmentId,
+    role: user.role,
+    password: null,
+    isActive: user.isActive,
+    notifyRequests: user.notifyRequests,
+  ));
+  return {
+    for (final MapEntry(:key, :value) in next.entries)
+      if (before[key] != value) key: value,
+  };
+}
+
+Department departmentFromJson(Json json) => Department(
+  id: _int(json['id']) ?? 0,
+  name: _text(json['name']) ?? '-',
+  acceptsTickets:
+      json['accepts_tickets'] == true || json['accepts_tickets'] == 1,
+  userCount: _int(json['users_count'] ?? json['user_count']),
+  ticketCount: _int(json['tickets_count'] ?? json['ticket_count']),
+);
+
+DepartmentPage departmentPageFromJson(Json json) {
+  final page = pageFromJson(json);
+  return (
+    rows: [for (final row in page.rows) departmentFromJson(row)],
+    hasMore: page.hasMore,
+    total: _int(json['total']) ?? page.rows.length,
   );
 }

@@ -2,6 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helpdesk/admin/admin_model.dart';
+import 'package:helpdesk/admin/admin_pages.dart';
+import 'package:helpdesk/api/api_client.dart' show ApiException;
 import 'package:helpdesk/api/token_store.dart';
 import 'package:helpdesk/api/api_mapping.dart' show dashboardFromJson;
 import 'package:helpdesk/auth/account_pages.dart';
@@ -17,6 +20,7 @@ import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
 import 'package:helpdesk/request/request_detail_page.dart';
 import 'package:helpdesk/request/request_model.dart';
+import 'package:helpdesk/request/request_page_shell.dart' show BackCircleButton;
 import 'package:helpdesk/request/ticket_manage_sheets.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:helpdesk/request/request_widgets.dart';
@@ -1343,6 +1347,222 @@ void main() {
     expect(find.text('Belum ada formulir'), findsOneWidget);
   });
 
+  group('Super Admin', () {
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+    Future<void> press(WidgetTester tester, Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await _pumpProcessing(tester);
+    }
+
+    Future<HelpdeskController> openAdmin(
+      WidgetTester tester,
+      FakeBackend backend,
+      Widget Function(HelpdeskController) page,
+    ) async {
+      _tallView(tester);
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+      await _pushFrom(tester, page(controller));
+      return controller;
+    }
+
+    testWidgets('menyaring dan menambah pengguna', (tester) async {
+      final backend = FakeBackend(role: 'super_admin');
+      await openAdmin(
+        tester,
+        backend,
+        (controller) => UsersPage(controller: controller),
+      );
+      expect(find.text('Menampilkan 5 dari 5 pengguna'), findsOneWidget);
+      expect(find.text('Staf (2)'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('user-role-staff')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('admin-user-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('admin-user-20')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('user-role-staff')));
+      await tester.tap(find.byKey(const ValueKey('user-status-inactive')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('admin-user-30')), findsOneWidget);
+      expect(find.text('Nonaktif'), findsWidgets);
+      expect(find.byKey(const ValueKey('admin-user-2')), findsNothing);
+
+      await tester.tap(find.text('Tambah pengguna'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Nama lengkap'), 'Dewi Anggraini');
+      await tester.enterText(field('NIK'), '2026002');
+      await tester.tap(find.byKey(const ValueKey('user-form-role-staff')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Kata sandi awal'), 'sementara1');
+      final save = find.widgetWithText(FilledButton, 'Tambah pengguna');
+      await press(tester, save);
+      expect(find.text('Staf harus punya departemen.'), findsOneWidget);
+
+      // Staf hanya bisa di unit yang menerima tiket: Keuangan tidak ada.
+      await tester.ensureVisible(find.text('Departemen'));
+      await tester.tap(find.text('Departemen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keuangan'), findsNothing);
+      await tester.tap(find.text('ICT').last);
+      await tester.pumpAndSettle();
+      await press(tester, save);
+      expect(find.text('NIK sudah dipakai.'), findsOneWidget);
+
+      await tester.enterText(field('NIK'), '2026040');
+      await press(tester, save);
+      expect(find.text('Pengguna Dewi Anggraini ditambahkan.'), findsOneWidget);
+      final created = backend.adminUsers.values.last;
+      expect(created['username'], '2026040');
+      expect(created['role'], 'staff');
+      expect(created['department_id'], 1);
+      expect(created['email'], isNull);
+      expect(created['is_active'], isTrue);
+    });
+
+    testWidgets('mengubah, menonaktifkan dan menghapus pengguna', (
+      tester,
+    ) async {
+      final backend = FakeBackend(role: 'super_admin');
+      await openAdmin(
+        tester,
+        backend,
+        (controller) => UsersPage(controller: controller),
+      );
+
+      // Hanya isian yang berubah yang dikirim.
+      await tester.tap(find.byKey(const ValueKey('admin-user-20')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Nama lengkap'), 'Kartika P.');
+      await press(tester, find.text('Simpan perubahan'));
+      expect(backend.lastUserPatch, {'name': 'Kartika P.'});
+      expect(find.text('Perubahan disimpan.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Punya riwayat: tidak bisa dihapus, cukup dinonaktifkan.
+      await tester.tap(find.byKey(const ValueKey('admin-user-20')));
+      await tester.pumpAndSettle();
+      await press(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Hapus pengguna'),
+      );
+      await press(tester, find.widgetWithText(FilledButton, 'Hapus pengguna'));
+      expect(find.textContaining('tidak bisa dihapus'), findsOneWidget);
+      expect(backend.adminUsers, contains(20));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('user-form-active')),
+      );
+      await tester.tap(find.byKey(const ValueKey('user-form-active')));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Simpan perubahan'));
+      expect(backend.lastUserPatch, {'is_active': false});
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Akun sendiri: peran dan status terkunci, tanpa tombol hapus.
+      await tester.tap(find.byKey(const ValueKey('admin-user-1')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Peran dan status akun sendiri tidak bisa diubah.'),
+        findsOneWidget,
+      );
+      expect(find.text('Hapus pengguna'), findsNothing);
+      await tester.tap(find.byType(BackCircleButton));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('admin-user-30')));
+      await tester.pumpAndSettle();
+      await press(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Hapus pengguna'),
+      );
+      await press(tester, find.widgetWithText(FilledButton, 'Hapus pengguna'));
+      expect(find.text('Pengguna Akun Lama dihapus.'), findsOneWidget);
+      expect(backend.adminUsers, isNot(contains(30)));
+      expect(find.byKey(const ValueKey('admin-user-30')), findsNothing);
+    });
+
+    testWidgets('mengelola departemen', (tester) async {
+      final backend = FakeBackend(role: 'super_admin');
+      await openAdmin(
+        tester,
+        backend,
+        (controller) => DepartmentsPage(controller: controller),
+      );
+      expect(find.text('Menampilkan 8 dari 10 departemen'), findsOneWidget);
+      await press(tester, find.text('Muat lagi'));
+      expect(find.text('Menampilkan 10 dari 10 departemen'), findsOneWidget);
+
+      // ICT tidak bisa diganti namanya.
+      await tester.tap(find.byKey(const ValueKey('admin-department-1')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unit inti aplikasi: namanya tidak bisa diubah.'),
+        findsOneWidget,
+      );
+      expect(find.text('Simpan nama'), findsNothing);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tambah departemen'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Nama departemen'), 'Keuangan');
+      final add = find.widgetWithText(FilledButton, 'Tambah departemen');
+      await press(tester, add.last);
+      expect(find.text('Nama departemen sudah ada.'), findsOneWidget);
+      await tester.enterText(field('Nama departemen'), 'Radiologi');
+      await press(tester, add.last);
+      expect(find.text('Departemen Radiologi ditambahkan.'), findsOneWidget);
+      expect(
+        backend.departmentRows.values.map((d) => d['name']),
+        contains('Radiologi'),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('admin-department-21')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Nama departemen'), 'Farmasi');
+      await press(tester, find.text('Simpan nama'));
+      expect(backend.departmentRows[21]!['name'], 'Farmasi');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Masih punya pengguna: ditolak dengan penjelasan di lembar.
+      await tester.tap(find.byKey(const ValueKey('admin-department-3')));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Hapus departemen'));
+      expect(find.textContaining('masih punya pengguna'), findsOneWidget);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('admin-department-22')));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Hapus departemen'));
+      expect(backend.departmentRows, isNot(contains(22)));
+      expect(find.byKey(const ValueKey('admin-department-22')), findsNothing);
+    });
+
+    test('hanya Super Admin yang bisa memuat pengguna', () async {
+      final controller = await _signedIn(FakeBackend());
+      addTearDown(controller.dispose);
+      expect(controller.isSuperAdmin, isFalse);
+      await expectLater(
+        controller.loadUsers((
+          query: null,
+          role: null,
+          status: UserStatusFilter.all,
+        )),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 403)),
+      );
+    });
+  });
+
   group('Statistik di Beranda', () {
     Finder inSection(String text) => find.descendant(
       of: find.byKey(const ValueKey('dashboard-section')),
@@ -1772,6 +1992,13 @@ void main() {
     addTearDown(facility.dispose);
     final facilityAsset = (await facility.loadFacilityAssets()).rows.first;
     await Future.wait([controller.loadDashboard(), facility.loadDashboard()]);
+    final admin = await _signedIn(FakeBackend(role: 'super_admin'));
+    addTearDown(admin.dispose);
+    final adminUser = (await admin.loadUsers((
+      query: null,
+      role: null,
+      status: UserStatusFilter.all,
+    ))).rows.first;
 
     final pages = <Widget>[
       ServiceCatalogPage(controller: controller),
@@ -1824,6 +2051,10 @@ void main() {
             children: [DashboardSection(controller: staff)],
           ),
         ),
+      UsersPage(controller: admin),
+      UserFormPage(controller: admin),
+      UserFormPage(controller: admin, user: adminUser),
+      DepartmentsPage(controller: admin),
       RegisterPage(api: controller.api, onSignIn: (_) async {}),
       ForgotPasswordPage(api: controller.api),
       ResetPasswordPage(api: controller.api),

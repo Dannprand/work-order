@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../admin/admin_model.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../api/api_mapping.dart';
@@ -796,6 +797,74 @@ class HelpdeskController extends ChangeNotifier {
         else
           item,
     ];
+  }
+
+  // ---------------------------------------------------------- Super Admin
+
+  /// Id unit ICT dan Building & Facility: tidak bisa diganti namanya.
+  Set<int> get protectedDepartmentIds => {
+    ?_int(_metadata['it_unit_id']),
+    ?_int(_metadata['facility_unit_id']),
+  };
+
+  static int? _int(Object? value) => value is num ? value.toInt() : null;
+
+  /// Melempar [ApiException].
+  Future<UserPage> loadUsers(UserFilter filter, {int page = 1}) async =>
+      userPageFromJson(
+        await api.users(page: page, filters: userFilterToQuery(filter)),
+      );
+
+  /// Membuat atau mengubah pengguna. Melempar [ApiException], termasuk 422
+  /// per field. Mengubah tanpa perubahan apa pun tidak memanggil server.
+  Future<void> saveUser(AdminUser? user, UserDraft draft) async {
+    if (user == null) {
+      await api.createUser(userDraftToJson(draft));
+    } else {
+      final changes = userChangesToJson(user, draft);
+      if (changes.isEmpty) return;
+      await api.updateUser(user.id, changes);
+    }
+    // Daftar staf di metadata (pengalihan tiket) bisa ikut berubah.
+    await refresh();
+  }
+
+  /// Melempar [ApiException]; 409 bila pengguna punya riwayat.
+  Future<void> deleteUser(AdminUser user) async {
+    await api.deleteUser(user.id);
+    await refresh();
+  }
+
+  /// Melempar [ApiException].
+  Future<DepartmentPage> loadDepartments({String? query, int page = 1}) async =>
+      departmentPageFromJson(await api.departments(page: page, query: query));
+
+  /// Semua departemen untuk pilihan di form pengguna (server membatasi
+  /// 8 per halaman). Melempar [ApiException].
+  Future<List<Department>> allDepartments() async {
+    final rows = <Department>[];
+    for (var page = 1; ; page++) {
+      final result = await loadDepartments(page: page);
+      rows.addAll(result.rows);
+      if (!result.hasMore || page >= 50) return rows;
+    }
+  }
+
+  /// Membuat ([department] null) atau mengganti nama departemen.
+  /// Melempar [ApiException].
+  Future<void> saveDepartment(Department? department, String name) async {
+    if (department == null) {
+      await api.createDepartment(name);
+    } else {
+      await api.renameDepartment(department.id, name);
+    }
+    await refresh();
+  }
+
+  /// Melempar [ApiException]; ditolak bila masih ada pengguna atau riwayat.
+  Future<void> deleteDepartment(Department department) async {
+    await api.deleteDepartment(department.id);
+    await refresh();
   }
 
   // ------------------------------------------------------------ Dashboard

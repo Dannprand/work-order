@@ -93,6 +93,16 @@ class FakeBackend {
   /// Nilai `before` setiap permintaan pesan, untuk memeriksa paging.
   final messageRequests = <int?>[];
 
+  /// Pengguna dan departemen untuk halaman Super Admin.
+  final adminUsers = <int, Map<String, dynamic>>{};
+  final departmentRows = <int, Map<String, dynamic>>{};
+
+  /// Isi `PATCH users/{id}` terakhir: server hanya menerima yang berubah.
+  Map<String, dynamic>? lastUserPatch;
+
+  /// Pengguna dengan riwayat tiket atau peminjaman (tidak bisa dihapus).
+  static const usersWithHistory = {1, 20};
+
   /// Query `from`/`to` tiap permintaan `GET dashboard`.
   final dashboardRequests = <Map<String, String>>[];
 
@@ -156,7 +166,60 @@ class FakeBackend {
     'url': 'files/$id',
   };
 
+  void _seedAdmin() {
+    for (final (id, name, accepts, tickets) in [
+      (1, 'ICT', true, 12),
+      (2, 'Keuangan', false, 0),
+      (3, 'Administrasi', false, 4),
+      (8, 'Building & Facility', true, 6),
+      for (var n = 1; n <= 6; n++) (20 + n, 'Unit uji $n', false, 0),
+    ]) {
+      departmentRows[id] = {
+        'id': id,
+        'name': name,
+        'accepts_tickets': accepts,
+        'tickets_count': tickets,
+      };
+    }
+    Map<String, dynamic> person(
+      int id,
+      String name,
+      String nik,
+      String role,
+      int? department, {
+      bool active = true,
+    }) => {
+      'id': id,
+      'name': name,
+      'username': nik,
+      'email': '$nik@example.com',
+      'department_id': department,
+      'department': department == null
+          ? null
+          : {'id': department, 'name': departmentRows[department]!['name']},
+      'role': role,
+      'is_active': active,
+      'notify_requests': role != 'requester',
+    };
+    adminUsers[1] = {...person(1, 'Staf Helpdesk', nik, role, departmentId)};
+    adminUsers[2] = person(2, 'Rina Lestari', '2026002', 'staff', 1);
+    adminUsers[5] = person(5, 'Budi Santoso', '2026005', 'staff', 8);
+    adminUsers[20] = person(20, 'Kartika Putri', '2026020', 'requester', 3);
+    adminUsers[30] = person(
+      30,
+      'Akun Lama',
+      '2026030',
+      'requester',
+      2,
+      active: false,
+    );
+  }
+
+  int _usersIn(int department) =>
+      adminUsers.values.where((u) => u['department_id'] == department).length;
+
   void _seed(int extraAssigned) {
+    _seedAdmin();
     // Tiket saya (saya pengirim).
     tickets[3] = {
       'id': 3,
@@ -602,6 +665,141 @@ class FakeBackend {
         user['email'] = body['email'];
         return _json(user);
       case ('POST', 'logout', 1):
+        return http.Response('', 204);
+      case ('GET', 'users' || 'departments', _) when role != 'super_admin':
+      case ('POST' || 'PATCH' || 'DELETE', 'users' || 'departments', _)
+          when role != 'super_admin':
+        return _json({'message': 'This action is unauthorized.'}, 403);
+      case ('GET', 'users', 1):
+        final query = request.url.queryParameters;
+        final q = (query['q'] ?? '').toLowerCase();
+        final matches = [
+          for (final u in adminUsers.values)
+            if ((q.isEmpty ||
+                    '${u['name']} ${u['username']} ${u['email']}'
+                        .toLowerCase()
+                        .contains(q)) &&
+                (query['status'] == null ||
+                    (query['status'] == 'active') == u['is_active']))
+              u,
+        ];
+        final rows = [
+          for (final u in matches)
+            if (query['role'] == null || u['role'] == query['role']) u,
+        ];
+        return _json({
+          ..._page(rows),
+          'tabs': {
+            for (final r in ['super_admin', 'staff', 'requester'])
+              r: matches.where((u) => u['role'] == r).length,
+          },
+          'summary': {'active': matches.where((u) => u['is_active']).length},
+        });
+      case ('POST', 'users', 1):
+        if (adminUsers.values.any((u) => u['username'] == body['username'])) {
+          return _json({
+            'message': 'The username has already been taken.',
+            'errors': {
+              'username': ['NIK sudah dipakai.'],
+            },
+          }, 422);
+        }
+        final department = departmentRows[body['department_id']];
+        if (body['role'] == 'staff' &&
+            !(department?['accepts_tickets'] == true)) {
+          return _json({
+            'message': 'Staff must belong to a unit that accepts tickets.',
+            'errors': {
+              'department_id': ['Departemen staf harus menerima tiket.'],
+            },
+          }, 422);
+        }
+        final newId = _nextId++;
+        adminUsers[newId] = {
+          ...body,
+          'id': newId,
+          'department': department == null
+              ? null
+              : {'id': department['id'], 'name': department['name']},
+        }..remove('password');
+        return _json(adminUsers[newId]!, 201);
+      case ('PATCH', 'users', 2):
+        lastUserPatch = body;
+        if (id == 1 &&
+            (body['is_active'] == false ||
+                (body.containsKey('role') && body['role'] != role))) {
+          return _json({
+            'message': 'You cannot deactivate or demote yourself.',
+            'errors': {
+              'role': ['Tidak bisa mengubah akun sendiri.'],
+            },
+          }, 422);
+        }
+        final user = adminUsers[id]!..addAll(body);
+        user.remove('password');
+        if (body['department_id'] case final int department) {
+          user['department'] = {
+            'id': department,
+            'name': departmentRows[department]!['name'],
+          };
+        }
+        return _json(user);
+      case ('DELETE', 'users', 2):
+        if (usersWithHistory.contains(id)) {
+          return _json({'message': 'This user has history.'}, 409);
+        }
+        adminUsers.remove(id);
+        return http.Response('', 204);
+      case ('GET', 'departments', 1):
+        final q = (request.url.queryParameters['q'] ?? '').toLowerCase();
+        final page =
+            int.tryParse(request.url.queryParameters['page'] ?? '') ?? 1;
+        final rows = [
+          for (final d in departmentRows.values)
+            if ('${d['name']}'.toLowerCase().contains(q))
+              {...d, 'users_count': _usersIn(d['id'] as int)},
+        ];
+        final last = ((rows.length - 1) ~/ 8) + 1;
+        return _json({
+          'data': rows.skip((page - 1) * 8).take(8).toList(),
+          'current_page': page,
+          'last_page': rows.isEmpty ? 1 : last,
+          'per_page': 8,
+          'total': rows.length,
+        });
+      case ('POST', 'departments', 1):
+        if (departmentRows.values.any((d) => d['name'] == body['name'])) {
+          return _json({
+            'message': 'The name has already been taken.',
+            'errors': {
+              'name': ['Nama departemen sudah ada.'],
+            },
+          }, 422);
+        }
+        final newId = _nextId++;
+        departmentRows[newId] = {
+          'id': newId,
+          'name': body['name'],
+          'accepts_tickets': false,
+          'tickets_count': 0,
+        };
+        return _json(departmentRows[newId]!, 201);
+      case ('PATCH', 'departments', 2):
+        if (id == 1 || id == 8) {
+          return _json({
+            'message': 'This department cannot be renamed.',
+            'errors': {
+              'name': ['Unit ini tidak bisa diganti namanya.'],
+            },
+          }, 422);
+        }
+        departmentRows[id]!['name'] = body['name'];
+        return _json(departmentRows[id]!);
+      case ('DELETE', 'departments', 2):
+        if (_usersIn(id) > 0 || departmentRows[id]!['tickets_count'] != 0) {
+          return _json({'message': 'The department is in use.'}, 409);
+        }
+        departmentRows.remove(id);
         return http.Response('', 204);
       case ('GET', 'dashboard', 1):
         dashboardRequests.add(request.url.queryParameters);

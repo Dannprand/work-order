@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../admin/admin_pages.dart';
 import '../api/api_client.dart';
 import '../facility/facility_jobs_page.dart';
 import '../inventory/facility_inventory_pages.dart';
@@ -118,6 +119,24 @@ class ProfilePage extends StatelessWidget {
                     FacilityInventoryPage(controller: controller),
                   ),
                 ),
+              if (controller.isSuperAdmin) ...[
+                PanelRow(
+                  icon: Icons.manage_accounts_outlined,
+                  iconColor: navy,
+                  title: 'Kelola pengguna',
+                  onTap: () =>
+                      pushPage(context, UsersPage(controller: controller)),
+                ),
+                PanelRow(
+                  icon: Icons.apartment_outlined,
+                  iconColor: navy,
+                  title: 'Kelola departemen',
+                  onTap: () => pushPage(
+                    context,
+                    DepartmentsPage(controller: controller),
+                  ),
+                ),
+              ],
               PanelRow(
                 icon: Icons.menu_book_outlined,
                 iconColor: apricotInk,
