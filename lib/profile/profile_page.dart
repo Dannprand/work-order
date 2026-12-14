@@ -261,17 +261,11 @@ class _Identity extends StatelessWidget {
         backgroundColor: softBlue,
         foregroundColor: blue,
         child: ExcludeSemantics(
-          child: Text(
-            _initials,
-            style: AppText.intro.copyWith(color: blue),
-          ),
+          child: Text(_initials, style: AppText.intro.copyWith(color: blue)),
         ),
       ),
       const SizedBox(height: 14),
-      Text(
-        name,
-        style: AppText.figure.copyWith(fontSize: 26, height: 1.2),
-      ),
+      Text(name, style: AppText.figure.copyWith(fontSize: 26, height: 1.2)),
       const SizedBox(height: 12),
       Wrap(
         spacing: 8,

@@ -42,12 +42,7 @@ const sampleTicketAttachments = <TicketAttachment>[
 
 enum TicketStatus {
   open('Terbuka', Icons.inbox_outlined, apricotInk, apricotTint),
-  active(
-    'Diproses',
-    Icons.schedule_rounded,
-    blue,
-    softBlue,
-  ),
+  active('Diproses', Icons.schedule_rounded, blue, softBlue),
   done('Selesai', Icons.check_rounded, Color(0xff166455), Color(0xffdff5ed)),
   waitingApproval(
     'Menunggu persetujuan',
@@ -320,8 +315,7 @@ List<ChatMessage> sampleChatMessages({
 }) => [
   ChatMessage(
     sender: other,
-    message:
-        'Halo, saya sudah mengirimkan foto untuk tiket ini. Mohon kabari jika ada pembaruan.',
+    message: 'Halo, saya sudah mengirimkan foto untuk tiket ini. Mohon kabari jika ada pembaruan.',
     time: '09:14',
   ),
   ChatMessage(

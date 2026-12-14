@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'api/api_client.dart';
 import 'auth/login_page.dart';
 import 'home/home_page.dart';
 import 'profile/profile_page.dart';
@@ -29,7 +30,10 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.api});
+
+  /// Diisi di test dengan klien palsu; kosong berarti server sungguhan.
+  final ApiClient? api;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -91,9 +95,8 @@ class MyApp extends StatelessWidget {
           // terang di atas baki abu-abu, bukan blok berwarna.
           side: const WidgetStatePropertyAll(BorderSide.none),
           backgroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? fieldFill
-                : paperRaised,
+            (states) =>
+                states.contains(WidgetState.selected) ? fieldFill : paperRaised,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected) ? ink : muted,
@@ -131,7 +134,7 @@ class MyApp extends StatelessWidget {
         ),
       ),
     ),
-    home: const AnimatedSplashScreen(nextPage: HelpdeskSession()),
+    home: AnimatedSplashScreen(nextPage: HelpdeskSession(api: api)),
   );
 }
 
@@ -156,13 +159,17 @@ class _SlightlySmallerTextScaler extends TextScaler {
 }
 
 class HelpdeskSession extends StatefulWidget {
-  const HelpdeskSession({super.key});
+  const HelpdeskSession({super.key, this.api});
+
+  final ApiClient? api;
 
   @override
   State<HelpdeskSession> createState() => _HelpdeskSessionState();
 }
 
 class _HelpdeskSessionState extends State<HelpdeskSession> {
+  late final ApiClient _api = (widget.api ?? ApiClient())
+    ..onUnauthorized = _onUnauthorized;
   String? _email;
   HelpdeskController? _controller;
   final _navigatorKey = GlobalKey<NavigatorState>();
@@ -184,7 +191,9 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
     }
   }
 
-  void _signIn(String email) {
+  void _signIn(Json user) {
+    // Akun tanpa email asli tetap punya NIK sebagai identitas.
+    final email = (user['email'] ?? user['username']).toString();
     setState(() {
       _email = email;
       _controller = HelpdeskController(email: email);
@@ -194,6 +203,18 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   }
 
   void _signOut() {
+    // Cabut token di server tanpa menahan layar; sesi lokal tetap berakhir
+    // meski server tidak terjangkau.
+    _api.logout().ignore();
+    _endSession();
+  }
+
+  /// Token kedaluwarsa atau dicabut: kembali ke Login tanpa memanggil server.
+  void _onUnauthorized() {
+    if (_email != null && mounted) _endSession();
+  }
+
+  void _endSession() {
     setState(() {
       _controller?.dispose();
       _controller = null;
@@ -258,6 +279,7 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   @override
   void dispose() {
     _controller?.dispose();
+    if (widget.api == null) _api.close();
     super.dispose();
   }
 
@@ -265,7 +287,7 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   Widget build(BuildContext context) {
     final email = _email;
     final Widget page = email == null
-        ? LoginPage(onSignIn: _signIn)
+        ? LoginPage(api: _api, onSignIn: _signIn)
         : Navigator(
             key: _navigatorKey,
             onGenerateRoute: (_) => MaterialPageRoute<void>(

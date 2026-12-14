@@ -64,9 +64,8 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
                 curve: Curves.easeOut,
                 child: child,
               ),
-        errorBuilder: (context, error, stackTrace) => _placeholder(
-          const Icon(Icons.broken_image_outlined, color: muted),
-        ),
+        errorBuilder: (context, error, stackTrace) =>
+            _placeholder(const Icon(Icons.broken_image_outlined, color: muted)),
       );
     }
 
@@ -82,9 +81,7 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return _transition(
-            _placeholder(
-              const Icon(Icons.broken_image_outlined, color: muted),
-            ),
+            _placeholder(const Icon(Icons.broken_image_outlined, color: muted)),
           );
         }
         if (!snapshot.hasData) {

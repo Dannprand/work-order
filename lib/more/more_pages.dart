@@ -41,12 +41,17 @@ class FaqPage extends StatelessWidget {
                 collapsedShape: const Border(),
                 minTileHeight: 56,
                 tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                leading: const LeadingIcon(Icons.help_outline_rounded, size: 36),
+                leading: const LeadingIcon(
+                  Icons.help_outline_rounded,
+                  size: 36,
+                ),
                 iconColor: accentBlue,
                 collapsedIconColor: muted,
                 title: Text(
                   question,
-                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
+                  style: AppText.bodySmall.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(64, 0, 16, 16),
                 expandedAlignment: Alignment.centerLeft,
@@ -77,7 +82,8 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   };
 
   static const _descriptions = {
-    'Perubahan status tiket': 'Saat tiket atau tugas diterima, diproses, atau selesai',
+    'Perubahan status tiket':
+        'Saat tiket atau tugas diterima, diproses, atau selesai',
     'Pesan chat baru': 'Saat ada balasan di chat tiket',
     'Pengingat pengembalian barang': 'Sehari sebelum batas waktu peminjaman',
   };
@@ -97,7 +103,9 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 activeTrackColor: accentBlue,
                 title: Text(
                   label,
-                  style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
+                  style: AppText.bodySmall.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 2),

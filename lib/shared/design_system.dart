@@ -268,9 +268,5 @@ abstract final class AppText {
   );
 
   /// Isi kolom formulir.
-  static const field = TextStyle(
-    fontFamily: appFont,
-    color: ink,
-    fontSize: 14,
-  );
+  static const field = TextStyle(fontFamily: appFont, color: ink, fontSize: 14);
 }

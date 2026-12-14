@@ -373,16 +373,17 @@ class _CompleteSheetState extends State<_CompleteSheet> {
         maxLines: 4,
         style: AppText.field,
         textCapitalization: TextCapitalization.sentences,
-        decoration: fieldStyle(
-          'Apa yang sudah dikerjakan?',
-        ).copyWith(errorText: _error),
+        decoration: fieldStyle('Apa yang sudah dikerjakan?')
+            .copyWith(errorText: _error),
       ),
       const SizedBox(height: 12),
       OutlinedButton.icon(
         onPressed: _takePhoto,
         style: secondaryButton(widget.accent),
         icon: const Icon(Icons.photo_camera_outlined, size: 18),
-        label: Text(_photo == null ? 'Foto hasil (opsional)' : 'Ganti foto hasil'),
+        label: Text(
+          _photo == null ? 'Foto hasil (opsional)' : 'Ganti foto hasil',
+        ),
       ),
       if (_photo != null)
         Padding(

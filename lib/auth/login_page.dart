@@ -3,33 +3,33 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
+import '../api/api_client.dart';
 import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, required this.onSignIn});
+  const LoginPage({super.key, required this.api, required this.onSignIn});
 
-  final ValueChanged<String> onSignIn;
+  final ApiClient api;
+
+  /// Menerima objek `user` dari respons login.
+  final ValueChanged<Json> onSignIn;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  // Akun sementara untuk mockup lokal.
-  static const _demoEmail = 'demo@example.com';
-  static const _demoPassword = '1';
-
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  final _nik = TextEditingController();
   final _password = TextEditingController();
   bool _hidePassword = true;
   String? _credentialsError;
 
   @override
   void dispose() {
-    _email.dispose();
+    _nik.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -37,14 +37,21 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final email = _email.text.trim().toLowerCase();
-    if (email != _demoEmail || _password.text != _demoPassword) {
-      setState(() => _credentialsError = 'Email atau kata sandi salah.');
-      return;
-    }
-
     FocusScope.of(context).unfocus();
-    await ProcessingActions.run(context, () => widget.onSignIn(email));
+    String? error;
+    await ProcessingActions.run(context, () async {
+      try {
+        final json = await widget.api.login(_nik.text.trim(), _password.text);
+        widget.onSignIn(json['user'] as Json);
+      } on ApiException catch (e) {
+        // Server membalas 422 berbahasa Inggris untuk NIK/sandi salah atau
+        // akun nonaktif; galat lain (jaringan, 429) sudah berbahasa Indonesia.
+        error = e.isValidation
+            ? 'NIK atau kata sandi salah, atau akun tidak aktif.'
+            : e.message;
+      }
+    });
+    if (error != null && mounted) setState(() => _credentialsError = error);
   }
 
   // Form langsung berada di atas lembar isi; hanya bidang input yang putih.
@@ -133,16 +140,15 @@ class _LoginPageState extends State<LoginPage> {
         const _FormBrand(),
         const SizedBox(height: 16),
         TextFormField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
+          controller: _nik,
+          // NIK bisa berisi huruf, jadi bukan keyboard angka.
+          keyboardType: TextInputType.visiblePassword,
+          autofillHints: const [AutofillHints.username],
           textInputAction: TextInputAction.next,
           style: AppText.field,
-          decoration: _fieldDecoration('Email', Icons.mail_outline),
+          decoration: _fieldDecoration('NIK', Icons.badge_outlined),
           validator: (value) =>
-              RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                  .hasMatch(value?.trim() ?? '')
-              ? null
-              : 'Masukkan alamat email yang valid.',
+              (value?.trim().isEmpty ?? true) ? 'Isi NIK Anda.' : null,
         ),
         const SizedBox(height: 12),
         TextFormField(
@@ -168,7 +174,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
           validator: (value) =>
-              (value?.trim().isEmpty ?? true) ? 'Isi kata sandi contoh.' : null,
+              (value?.isEmpty ?? true) ? 'Isi kata sandi.' : null,
         ),
         if (_credentialsError case final error?) ...[
           const SizedBox(height: 8),

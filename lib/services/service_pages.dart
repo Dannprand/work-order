@@ -269,9 +269,8 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
           child: TextFormField(
             controller: image.description,
             style: AppText.field,
-            decoration: fieldStyle(
-              'Keterangan foto ${index + 1}',
-            ).copyWith(fillColor: Colors.white),
+            decoration: fieldStyle('Keterangan foto ${index + 1}')
+                .copyWith(fillColor: Colors.white),
           ),
         ),
         IconButton(
@@ -554,7 +553,10 @@ class _SuccessPage extends StatelessWidget {
                               ),
                               child: Column(
                                 children: [
-                                  const Text('Nomor tiket', style: AppText.caption),
+                                  const Text(
+                                    'Nomor tiket',
+                                    style: AppText.caption,
+                                  ),
                                   const SizedBox(height: 2),
                                   Text(
                                     ticket.number,

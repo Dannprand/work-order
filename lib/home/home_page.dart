@@ -200,7 +200,8 @@ class HomePage extends StatelessWidget {
                 'Belum ada barang yang Anda pinjam.',
                 icon: Icons.inventory_2_outlined,
               ),
-            for (final (index, loan) in myLoans.take(_myTicketLimit).indexed) ...[
+            for (final (index, loan)
+                in myLoans.take(_myTicketLimit).indexed) ...[
               if (index > 0) const SizedBox(height: 8),
               LoanCard(controller: controller, loan: loan),
             ],

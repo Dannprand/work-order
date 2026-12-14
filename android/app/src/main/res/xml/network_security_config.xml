@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Server Helpdesk internal masih memakai HTTP/WS tanpa TLS (API port 80,
+     Reverb port 8080). Izinkan cleartext hanya ke host ini; host lain tetap
+     wajib HTTPS. Hapus file ini setelah server memakai HTTPS. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">172.19.10.208</domain>
+    </domain-config>
+</network-security-config>

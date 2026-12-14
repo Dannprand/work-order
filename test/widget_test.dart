@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:helpdesk/api/api_client.dart';
 import 'package:helpdesk/home/home_page.dart';
 import 'package:helpdesk/loan/loan_model.dart';
 import 'package:helpdesk/loan/loan_pages.dart';
@@ -13,7 +16,48 @@ import 'package:helpdesk/request/request_widgets.dart';
 import 'package:helpdesk/shared/animated_splash_screen.dart';
 import 'package:helpdesk/shared/branding.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lottie/lottie.dart';
+
+const _testNik = '2026000';
+
+/// Server palsu: hanya NIK [_testNik] dengan sandi `1` yang bisa masuk.
+ApiClient _fakeApi() => ApiClient(
+  httpClient: MockClient((request) async {
+    if (request.url.path.endsWith('/api/v1/login')) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (body['username'] == _testNik && body['password'] == '1') {
+        return http.Response(
+          jsonEncode({
+            'token': 'test-token',
+            'user': {
+              'id': 1,
+              'username': _testNik,
+              'name': 'Staf Helpdesk',
+              'email': 'demo@example.com',
+              'role': 'staff',
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode({
+          // Sama dengan balasan server sungguhan.
+          'message': 'Incorrect employee ID (NIK) or password, or the account is inactive.',
+          'errors': {
+            'username': [
+              'Incorrect employee ID (NIK) or password, or the account is inactive.',
+            ],
+          },
+        }),
+        422,
+      );
+    }
+    return http.Response('', 204);
+  }),
+);
 
 Future<void> _pumpProcessing(WidgetTester tester) async {
   await tester.pumpAndSettle();
@@ -39,7 +83,7 @@ void main() {
   });
 
   testWidgets('Ukuran teks aplikasi sedikit diperkecil', (tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(api: _fakeApi()));
     final textScaler = MediaQuery.textScalerOf(
       tester.element(find.text('Ciputra Hospital Helpdesk')),
     );
@@ -62,7 +106,7 @@ void main() {
           AssetLottie('assets/animations/Help desk - transparent.lottie')
               .load(),
     );
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(api: _fakeApi()));
     expect(
       find.byKey(const ValueKey('animated-splash-screen')),
       findsOneWidget,
@@ -98,18 +142,22 @@ void main() {
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('Masukkan alamat email yang valid.'), findsOneWidget);
-    expect(find.text('Isi kata sandi contoh.'), findsOneWidget);
+    expect(find.text('Isi NIK Anda.'), findsOneWidget);
+    expect(find.text('Isi kata sandi.'), findsOneWidget);
 
     final fields = find.byType(TextFormField);
     await tester.ensureVisible(fields.first);
-    await tester.enterText(fields.first, 'demo@example.com');
+    await tester.enterText(fields.first, _testNik);
     await tester.ensureVisible(fields.last);
     await tester.enterText(fields.last, 'kata-sandi-salah');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
-    await tester.pumpAndSettle();
-    expect(find.text('Email atau kata sandi salah.'), findsOneWidget);
+    // Login yang gagal tetap melewati overlay proses karena menunggu server.
+    await _pumpProcessing(tester);
+    expect(
+      find.text('NIK atau kata sandi salah, atau akun tidak aktif.'),
+      findsOneWidget,
+    );
     expect(find.text('Tiket terbaru'), findsNothing);
 
     await tester.enterText(fields.last, '1');
@@ -209,10 +257,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Tiket saya'), findsOneWidget);
-    expect(
-      find.text('Tiket yang saya ajukan ke petugas lain'),
-      findsOneWidget,
-    );
+    expect(find.text('Tiket yang saya ajukan ke petugas lain'), findsOneWidget);
     final stickyHeader = tester.widget<SliverPersistentHeader>(
       find.byType(SliverPersistentHeader),
     );
@@ -223,7 +268,10 @@ void main() {
     final requestCardShape =
         tester.widget<Material>(requestCard).shape! as RoundedRectangleBorder;
     expect(requestCardShape.side, BorderSide.none);
-    expect(requestCardShape.borderRadius, const BorderRadius.all(Radius.circular(18)));
+    expect(
+      requestCardShape.borderRadius,
+      const BorderRadius.all(Radius.circular(18)),
+    );
 
     final requestSearch = find.byKey(const ValueKey('request-search-field'));
     await tester.enterText(requestSearch, 'Budi Santoso');
@@ -449,7 +497,10 @@ void main() {
     final taskCardShape =
         tester.widget<Material>(taskCard).shape! as RoundedRectangleBorder;
     expect(taskCardShape.side, BorderSide.none);
-    expect(taskCardShape.borderRadius, const BorderRadius.all(Radius.circular(18)));
+    expect(
+      taskCardShape.borderRadius,
+      const BorderRadius.all(Radius.circular(18)),
+    );
     expect(find.text('Lampu ruang tunggu'), findsNothing);
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
@@ -669,10 +720,10 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(api: _fakeApi()));
     await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
-    await tester.enterText(fields.first, 'demo@example.com');
+    await tester.enterText(fields.first, _testNik);
     await tester.enterText(fields.last, '1');
     final submit = find.text('Masuk');
     await tester.ensureVisible(submit);
@@ -744,7 +795,7 @@ void main() {
     expect(find.text('Keluar'), findsOneWidget);
     await tester.tap(find.text('Keluar'));
     await _pumpProcessing(tester);
-    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('NIK'), findsOneWidget);
   });
 
   testWidgets('Petugas memproses tugas dan pengadu menerima status', (

@@ -217,11 +217,7 @@ class _TicketSlip extends StatelessWidget {
           style: AppText.label,
         ),
         const SizedBox(height: 8),
-        Text(
-          ticket.title,
-          textAlign: TextAlign.center,
-          style: AppText.intro,
-        ),
+        Text(ticket.title, textAlign: TextAlign.center, style: AppText.intro),
         const SizedBox(height: 10),
         Text(ticket.number, style: AppText.code.copyWith(fontSize: 22)),
         const SizedBox(height: 14),

@@ -48,10 +48,7 @@ Widget _heading(IconData icon, String title, Widget tag) => Row(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: AppText.intro,
-          ),
+          Text(title, style: AppText.intro),
           const SizedBox(height: 6),
           tag,
         ],
@@ -256,9 +253,8 @@ class _LoanFormPageState extends State<LoanFormPage> {
       );
 
   Widget _quantityStepper() => InputDecorator(
-    decoration: fieldStyle(
-      'Jumlah',
-    ).copyWith(helperText: 'Tersedia ${widget.item.stock} unit'),
+    decoration: fieldStyle('Jumlah')
+        .copyWith(helperText: 'Tersedia ${widget.item.stock} unit'),
     child: Row(
       children: [
         Expanded(
@@ -293,14 +289,15 @@ class _LoanFormPageState extends State<LoanFormPage> {
     borderRadius: BorderRadius.circular(AppRadius.field),
     child: InputDecorator(
       isEmpty: _range == null,
-      decoration: fieldStyle(
-        'Tanggal pinjam dan kembali',
-        suffixIcon: const Icon(Icons.event_outlined, color: accentBlue),
-      ).copyWith(
-        errorText: _dateMissing && _range == null
-            ? 'Pilih tanggal pinjam dan kembali.'
-            : null,
-      ),
+      decoration:
+          fieldStyle(
+            'Tanggal pinjam dan kembali',
+            suffixIcon: const Icon(Icons.event_outlined, color: accentBlue),
+          ).copyWith(
+            errorText: _dateMissing && _range == null
+                ? 'Pilih tanggal pinjam dan kembali.'
+                : null,
+          ),
       child: Text(
         _range == null ? '' : formatDayRange(_range!.start, _range!.end),
         style: AppText.field,
@@ -442,10 +439,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
                       cardDivider,
                       InfoRow('Jumlah', '${loan.quantity} unit'),
                       InfoRow('Peminjam', loan.borrower),
-                      InfoRow(
-                        'Tanggal',
-                        formatDayRange(loan.from, loan.until),
-                      ),
+                      InfoRow('Tanggal', formatDayRange(loan.from, loan.until)),
                       InfoRow('Keperluan', loan.purpose),
                       InfoRow('Lokasi', loan.location),
                       if (loan.note != null) InfoRow('Catatan', loan.note!),
@@ -529,10 +523,7 @@ class _ItemHero extends StatelessWidget {
             style: AppText.figure.copyWith(fontSize: 44, color: color),
           ),
           // Angka sudah menyebut jumlah tersedia; pil hanya saat stok habis.
-          if (item.stock == 0) ...[
-            const SizedBox(height: 10),
-            _stockTag(item),
-          ],
+          if (item.stock == 0) ...[const SizedBox(height: 10), _stockTag(item)],
           if (total > 0) ...[
             const SizedBox(height: 16),
             ExcludeSemantics(
@@ -559,10 +550,7 @@ class _ItemHero extends StatelessWidget {
                 Expanded(
                   child: Text('${item.stock} tersedia', style: AppText.meta),
                 ),
-                Text(
-                  '$inUse terpakai',
-                  style: AppText.meta,
-                ),
+                Text('$inUse terpakai', style: AppText.meta),
               ],
             ),
           ],
