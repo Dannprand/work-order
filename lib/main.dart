@@ -172,6 +172,10 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
     ..onUnauthorized = _onUnauthorized;
   HelpdeskController? _controller;
   final _navigatorKey = GlobalKey<NavigatorState>();
+
+  /// Login punya navigator sendiri agar halaman daftar akun dan lupa kata
+  /// sandi tetap berada di bawah overlay proses.
+  final _authNavigatorKey = GlobalKey<NavigatorState>();
   int _currentTab = 0;
   TicketStatus? _ticketFilter;
 
@@ -316,7 +320,15 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
     final Widget page = _restoring
         ? const ColoredBox(color: mist)
         : _controller == null
-        ? LoginPage(api: _api, onSignIn: _signIn)
+        ? NavigatorPopHandler<Object?>(
+            onPopWithResult: (_) => _authNavigatorKey.currentState?.maybePop(),
+            child: Navigator(
+              key: _authNavigatorKey,
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => LoginPage(api: _api, onSignIn: _signIn),
+              ),
+            ),
+          )
         : Navigator(
             key: _navigatorKey,
             onGenerateRoute: (_) => MaterialPageRoute<void>(

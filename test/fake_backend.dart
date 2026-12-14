@@ -93,6 +93,22 @@ class FakeBackend {
   /// Nilai `before` setiap permintaan pesan, untuk memeriksa paging.
   final messageRequests = <int?>[];
 
+  /// Query `from`/`to` tiap permintaan `GET dashboard`.
+  final dashboardRequests = <Map<String, String>>[];
+
+  /// Server yang masuk lewat database karyawan menolak daftar mandiri (403).
+  bool registrationOff = false;
+  static const registerCode = '123456';
+  static const resetToken = 'reset-abc';
+
+  /// Data langkah pertama daftar akun yang menunggu kode.
+  Map<String, dynamic>? pendingRegistration;
+  int registerCodeRequests = 0;
+  final forgotRequests = <String>[];
+
+  /// Kata sandi baru dari `reset-password`.
+  String? resetPasswordTo;
+
   /// Id unggahan yang dihapus lewat `DELETE attachments/{id}`.
   final deletedUploads = <int>[];
 
@@ -488,6 +504,76 @@ class FakeBackend {
       }, 422);
     }
 
+    if (path == 'register/code' && method == 'POST') {
+      if (registrationOff) {
+        return _json({'message': 'Registration is disabled.'}, 403);
+      }
+      if (body['username'] == nik) {
+        return _json({
+          'message': 'The username has already been taken.',
+          'errors': {
+            'username': ['NIK sudah terdaftar.'],
+          },
+        }, 422);
+      }
+      registerCodeRequests++;
+      pendingRegistration = body;
+      return _json({
+        'ok': true,
+        'email': body['email'],
+        'expires_in': 900,
+        'resend_in': 60,
+      });
+    }
+    if (path == 'register' && method == 'POST') {
+      final pending = pendingRegistration;
+      if (pending == null || body['email'] != pending['email']) {
+        return _json({
+          'message': 'Request a new code.',
+          'errors': {
+            'email': ['Minta kode baru.'],
+          },
+        }, 422);
+      }
+      if (body['code'] != registerCode) {
+        return _json({
+          'message': 'The code is wrong.',
+          'errors': {
+            'code': ['Kode salah. Sisa 4 percobaan.'],
+          },
+        }, 422);
+      }
+      return _json({
+        'token': token,
+        'user': {
+          ...user,
+          'id': 1,
+          'name': pending['name'],
+          'username': pending['username'],
+          'email': pending['email'],
+          'role': 'requester',
+        },
+      }, 201);
+    }
+    if (path == 'forgot-password' && method == 'POST') {
+      forgotRequests.add(body['login'] as String);
+      return _json({
+        'message': 'If the account exists, a reset link has been emailed.',
+      });
+    }
+    if (path == 'reset-password' && method == 'POST') {
+      if (body['token'] != resetToken || body['email'] != user['email']) {
+        return _json({
+          'message': 'This password reset token is invalid.',
+          'errors': {
+            'token': ['Tautan tidak berlaku atau sudah kedaluwarsa.'],
+          },
+        }, 422);
+      }
+      resetPasswordTo = body['password'] as String;
+      return _json({'message': 'Your password has been reset.'});
+    }
+
     if (request.headers['Authorization'] != 'Bearer $token') {
       return _json({'message': 'Unauthenticated.'}, 401);
     }
@@ -517,6 +603,38 @@ class FakeBackend {
         return _json(user);
       case ('POST', 'logout', 1):
         return http.Response('', 204);
+      case ('GET', 'dashboard', 1):
+        dashboardRequests.add(request.url.queryParameters);
+        if (role == 'requester') {
+          return _json({'message': 'This action is unauthorized.'}, 403);
+        }
+        // Bentuk balasan belum pernah dilihat dari server sungguhan; ini
+        // mengikuti dugaan di `dashboardFromJson`.
+        if (_isFacility) {
+          return _json({
+            'mode': 'facility',
+            'counts': {'open': 1, 'in_progress': 1, 'done': 1},
+            'open_jobs': [jobs[5]],
+            'inventory': {'good': 2, 'damaged': 1},
+          });
+        }
+        final narrow = request.url.queryParameters.containsKey('from');
+        return _json({
+          'counts': {
+            'open': narrow ? 4 : 9,
+            'in_progress': 3,
+            'complete': narrow ? 12 : 40,
+          },
+          'open_tickets': [tickets[103]],
+          'my_tasks': 2,
+          'volume': [
+            {'date': '2026-12-01', 'count': 2},
+            {'date': '2026-12-02', 'count': 7},
+            {'date': '2026-12-03', 'count': 0},
+            {'date': '2026-12-04', 'count': 4},
+          ],
+          'loans': {'pending': 1, 'borrowed': 1, 'late': 0},
+        });
       case ('GET', 'metadata', 1):
         return _json(metadata);
       case ('GET', 'my-requests', 1):

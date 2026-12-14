@@ -7,6 +7,7 @@ import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../api/api_mapping.dart';
 import '../api/realtime_client.dart';
+import '../home/dashboard_model.dart';
 import '../facility/facility_form_model.dart';
 import '../facility/facility_job_model.dart';
 import '../inventory/facility_asset_model.dart';
@@ -797,6 +798,38 @@ class HelpdeskController extends ChangeNotifier {
     ];
   }
 
+  // ------------------------------------------------------------ Dashboard
+
+  /// Statistik Beranda untuk staf dan Super Admin. Null sebelum dimuat.
+  DashboardStats? dashboard;
+  DashboardPeriod dashboardPeriod = DashboardPeriod.month;
+  String? dashboardError;
+  bool dashboardLoading = false;
+  int _dashboardRequest = 0;
+
+  /// Memuat statistik untuk [period] (default: periode terakhir).
+  Future<void> loadDashboard([DashboardPeriod? period]) async {
+    if (!isStaff || _disposed) return;
+    dashboardPeriod = period ?? dashboardPeriod;
+    // Hanya balasan permintaan terakhir yang dipakai bila periode cepat
+    // diganti.
+    final request = ++_dashboardRequest;
+    dashboardLoading = true;
+    notifyListeners();
+    try {
+      final range = dashboardRangeToApi(dashboardPeriod, DateTime.now());
+      final json = await api.dashboard(from: range.from, to: range.to);
+      if (request != _dashboardRequest || _disposed) return;
+      dashboard = dashboardFromJson(json);
+      dashboardError = null;
+    } on ApiException catch (e) {
+      if (request != _dashboardRequest || _disposed) return;
+      dashboardError = e.message;
+    }
+    dashboardLoading = false;
+    notifyListeners();
+  }
+
   /// Membuka tiket dari notifikasi walau tidak ada di kedua daftar,
   /// misalnya tiket peminjaman. Melempar [ApiException].
   Future<HelpdeskTicket?> fetchTicket(String key) async {
@@ -901,6 +934,8 @@ class HelpdeskController extends ChangeNotifier {
       _notify(change);
       _changes.add(change);
     }
+    // Statistik ikut berubah; dimuat sekali per kumpulan event.
+    if (dashboard != null) loadDashboard();
   }
 
   /// Kunci tiket dari event: work order atau tiket (termasuk peminjaman).

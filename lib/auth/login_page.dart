@@ -7,6 +7,7 @@ import '../api/api_client.dart';
 import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
+import 'account_pages.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.api, required this.onSignIn});
@@ -188,6 +189,27 @@ class _LoginPageState extends State<LoginPage> {
           onPressed: _submit,
           style: primaryButton(),
           child: const Text('Masuk'),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton(
+                onPressed: () =>
+                    pushPage(context, ForgotPasswordPage(api: widget.api)),
+                child: const Text('Lupa kata sandi?'),
+              ),
+            ),
+            Expanded(
+              child: TextButton(
+                onPressed: () => pushPage(
+                  context,
+                  RegisterPage(api: widget.api, onSignIn: widget.onSignIn),
+                ),
+                child: const Text('Daftar akun'),
+              ),
+            ),
+          ],
         ),
       ],
     ),

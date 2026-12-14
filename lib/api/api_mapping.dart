@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../facility/facility_form_model.dart';
 import '../facility/facility_job_model.dart';
+import '../home/dashboard_model.dart';
 import '../inventory/facility_asset_model.dart';
 import '../loan/loan_model.dart';
 import '../request/request_model.dart';
@@ -890,3 +891,169 @@ Set<String> realtimeChannels({
 
 /// Nilai `auth` dari `/broadcasting/auth`.
 String channelAuthFromJson(Json json) => '${json['auth'] ?? ''}';
+
+// ------------------------------------------------------------- Akun
+
+/// Balasan `register/code`: ke mana kode dikirim, masa berlaku, dan kapan
+/// boleh kirim ulang.
+typedef RegisterCode = ({String email, Duration expiresIn, Duration resendIn});
+
+RegisterCode registerCodeFromJson(Json json, {required String email}) => (
+  email: _text(json['email']) ?? email,
+  expiresIn: Duration(seconds: _int(json['expires_in']) ?? 900),
+  resendIn: Duration(seconds: _int(json['resend_in']) ?? 60),
+);
+
+/// Token dan email dari tautan reset di email:
+/// `.../reset-password/{token}?email=...`. Null bila bukan tautan itu.
+({String token, String email})? resetLinkFromText(String text) {
+  final uri = Uri.tryParse(text.trim());
+  if (uri == null) return null;
+  final segments = uri.pathSegments;
+  final index = segments.indexOf('reset-password');
+  if (index < 0 || index + 1 >= segments.length) return null;
+  final token = segments[index + 1];
+  final email = uri.queryParameters['email'];
+  if (token.isEmpty || email == null || email.isEmpty) return null;
+  return (token: token, email: email);
+}
+
+// ------------------------------------------------------------- Dashboard
+//
+// Postman hanya menyebut isi `GET /dashboard` (mode, hitungan, tiket yang
+// belum diambil, tugas saya, volume tiket, angka peminjaman; untuk
+// Building & Facility: hitungan work order, yang belum diambil, kondisi
+// inventaris) tanpa contoh balasan. Nama field di bawah adalah dugaan yang
+// longgar; bagian yang tidak terbaca tidak ditampilkan.
+
+/// `from`/`to` (YYYY-MM-DD, tanggal Jakarta) untuk [period].
+({String? from, String? to}) dashboardRangeToApi(
+  DashboardPeriod period,
+  DateTime today,
+) {
+  String day(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+  final range = period.range(today);
+  return (
+    from: range == null ? null : day(range.from),
+    to: range == null ? null : day(range.to),
+  );
+}
+
+/// Jumlah dari angka, daftar (panjangnya), atau objek ber-`total`/`count`.
+int? _countOf(Object? value) => switch (value) {
+  final num n => n.toInt(),
+  final List<dynamic> list => list.length,
+  final Map<String, dynamic> map =>
+    _int(map['total']) ?? _int(map['count']) ?? _int(map['value']),
+  final String s => int.tryParse(s),
+  _ => null,
+};
+
+/// `{kunci: angka}` atau `[{status|key|label: .., count|total|value: ..}]`.
+List<(String, int)> _countEntries(Object? value) {
+  if (value is Map<String, dynamic>) {
+    return [
+      for (final MapEntry(:key, value: count) in value.entries)
+        if (_countOf(count) case final n?) (key, n),
+    ];
+  }
+  final entries = <(String, int)>[];
+  for (final item in _list(value)) {
+    final key = _text(item['status'] ?? item['key'] ?? item['label']);
+    final count = _countOf(item['count'] ?? item['total'] ?? item['value']);
+    if (key != null && count != null) entries.add((key, count));
+  }
+  return entries;
+}
+
+/// Kunci tanpa terjemahan tetap ditampilkan, tidak dibuang.
+String _humanKey(String key) => key.replaceAll('_', ' ');
+
+DashboardStats dashboardFromJson(Json json) {
+  final data = switch (json['data']) {
+    final Map<String, dynamic> inner => inner,
+    _ => json,
+  };
+  final isFacility = data['mode'] == 'facility';
+
+  final statusCounts = <TicketStatus, int>{};
+  for (final (key, count) in _countEntries(
+    data['counts'] ?? data['status_counts'],
+  )) {
+    final status = switch (key) {
+      'open' => TicketStatus.open,
+      'in_progress' => TicketStatus.active,
+      'complete' || 'done' => TicketStatus.done,
+      _ => null,
+    };
+    if (status != null) {
+      statusCounts[status] = (statusCounts[status] ?? 0) + count;
+    }
+  }
+
+  final volume = <DashboardDay>[
+    for (final (key, count) in _countEntries(
+      data['volume'] ?? data['ticket_volume'] ?? data['tickets_per_day'],
+    ))
+      if (DateTime.tryParse(key) case final day?) (day: day, count: count),
+  ]..sort((a, b) => a.day.compareTo(b.day));
+  // Bentuk daftar memakai `date`/`day` sebagai kunci tanggal.
+  if (volume.isEmpty) {
+    for (final item in _list(
+      data['volume'] ?? data['ticket_volume'] ?? data['tickets_per_day'],
+    )) {
+      if ((
+            DateTime.tryParse('${item['date'] ?? item['day'] ?? ''}'),
+            _countOf(item['count'] ?? item['total'] ?? item['value']),
+          )
+          case (final day?, final count?)) {
+        volume.add((day: day, count: count));
+      }
+    }
+    volume.sort((a, b) => a.day.compareTo(b.day));
+  }
+
+  return DashboardStats(
+    isFacility: isFacility,
+    statusCounts: statusCounts,
+    untaken: _countOf(
+      data['open_tickets'] ?? data['open_jobs'] ?? data['untaken'],
+    ),
+    myTasks: _countOf(data['my_tasks']),
+    volume: volume,
+    loans: [
+      for (final (key, count) in _countEntries(data['loans']))
+        (
+          label: switch (key) {
+            'pending' || 'waiting' => LoanStatus.waiting.label,
+            'approved' => LoanStatus.approved.label,
+            'borrowed' || 'active' => LoanStatus.borrowed.label,
+            'returned' => LoanStatus.returned.label,
+            'late' || 'overdue' => 'Terlambat',
+            'total' => 'Total',
+            final other => _humanKey(other),
+          },
+          value: count,
+        ),
+    ],
+    inventory: [
+      for (final (key, count) in _countEntries(
+        data['inventory'] ?? data['inventory_condition'] ?? data['conditions'],
+      ))
+        (
+          label: switch (key) {
+            'total' => 'Total',
+            final other =>
+              FacilityCondition.values
+                      .where((condition) => condition.name == other)
+                      .firstOrNull
+                      ?.label ??
+                  _humanKey(other),
+          },
+          value: count,
+        ),
+    ],
+  );
+}

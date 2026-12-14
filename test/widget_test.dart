@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/api/token_store.dart';
+import 'package:helpdesk/api/api_mapping.dart' show dashboardFromJson;
+import 'package:helpdesk/auth/account_pages.dart';
+import 'package:helpdesk/home/dashboard_section.dart';
 import 'package:helpdesk/facility/facility_form_model.dart';
 import 'package:helpdesk/facility/facility_forms_page.dart';
 import 'package:helpdesk/facility/facility_job_sheets.dart';
@@ -1340,6 +1343,278 @@ void main() {
     expect(find.text('Belum ada formulir'), findsOneWidget);
   });
 
+  group('Statistik di Beranda', () {
+    Finder inSection(String text) => find.descendant(
+      of: find.byKey(const ValueKey('dashboard-section')),
+      matching: find.text(text),
+    );
+
+    Future<void> pumpSection(
+      WidgetTester tester,
+      HelpdeskController controller,
+    ) async {
+      _tallView(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        _withProcessing(
+          Scaffold(
+            body: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [DashboardSection(controller: controller)],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('staf IT melihat angka unit, volume dan peminjaman', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+      await pumpSection(tester, controller);
+
+      // Default bulan ini: dari tanggal 1 sampai hari ini.
+      final now = DateTime.now();
+      String day(DateTime d) =>
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+      expect(backend.dashboardRequests.single, {
+        'from': day(DateTime(now.year, now.month)),
+        'to': day(now),
+      });
+      expect(inSection('Statistik unit'), findsOneWidget);
+      expect(inSection('19'), findsOneWidget); // 4 + 3 + 12
+      expect(inSection('Total tiket'), findsOneWidget);
+      expect(inSection('Belum diambil'), findsOneWidget);
+      expect(inSection('Terbuka 4'), findsOneWidget);
+      expect(inSection('Diproses 3'), findsOneWidget);
+      expect(inSection('Selesai 12'), findsOneWidget);
+      expect(inSection('Menunggu persetujuan'), findsOneWidget);
+      expect(inSection('Terlambat'), findsOneWidget);
+
+      // Ketuk kolom kedua (2 Des, 7 tiket) untuk membaca angkanya.
+      final chart = find.byKey(const ValueKey('dashboard-volume-chart'));
+      final box = tester.getRect(chart);
+      await tester.tapAt(box.topLeft + Offset(box.width * 1.5 / 4, 60));
+      await tester.pumpAndSettle();
+      expect(inSection('2 Des: 7 tiket'), findsOneWidget);
+
+      await tester.tap(find.text('Lihat angka'));
+      await tester.pumpAndSettle();
+      expect(inSection('4 Des'), findsWidgets);
+      expect(inSection('Sembunyikan angka'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('dashboard-period-all')));
+      await tester.pumpAndSettle();
+      expect(backend.dashboardRequests.last, isEmpty);
+      expect(inSection('52'), findsOneWidget); // 9 + 3 + 40
+    });
+
+    testWidgets('staf Building & Facility melihat work order dan inventaris', (
+      tester,
+    ) async {
+      final controller = await _signedIn(FakeBackend(departmentId: 8));
+      addTearDown(controller.dispose);
+      await pumpSection(tester, controller);
+
+      expect(inSection('Statistik work order'), findsOneWidget);
+      expect(inSection('Total work order'), findsOneWidget);
+      expect(inSection('Kondisi inventaris'), findsOneWidget);
+      expect(inSection('Baik'), findsOneWidget);
+      expect(inSection('Rusak'), findsOneWidget);
+      expect(inSection('Peminjaman barang'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('dashboard-volume-chart')),
+        findsNothing,
+      );
+    });
+
+    test('pemohon tidak memuat statistik', () async {
+      final backend = FakeBackend(role: 'requester');
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+      await controller.loadDashboard();
+      expect(backend.dashboardRequests, isEmpty);
+      expect(controller.dashboard, isNull);
+    });
+
+    test('bentuk balasan lain tetap terbaca', () {
+      final stats = dashboardFromJson({
+        'data': {
+          'counts': [
+            {'status': 'open', 'count': 2},
+            {'status': 'complete', 'total': 5},
+          ],
+          'open_tickets': 3,
+          'tickets_per_day': {'2026-12-02': 4, '2026-12-01': 1},
+          'loans': {'pending': 1, 'due_soon': 2},
+        },
+      });
+      expect(stats.isFacility, isFalse);
+      expect(stats.statusCounts, {TicketStatus.open: 2, TicketStatus.done: 5});
+      expect(stats.untaken, 3);
+      expect(stats.myTasks, isNull);
+      expect([for (final d in stats.volume) d.count], [1, 4]);
+      // Kunci yang belum diterjemahkan tetap ditampilkan.
+      expect(stats.loans, [
+        (label: 'Menunggu persetujuan', value: 1),
+        (label: 'due soon', value: 2),
+      ]);
+      expect(dashboardFromJson(const {}).isEmpty, isTrue);
+    });
+  });
+
+  group('Akun baru dan lupa kata sandi', () {
+    Future<void> openLogin(WidgetTester tester, FakeBackend backend) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      _tallView(tester);
+      await tester.pumpWidget(MyApp(api: backend.client()));
+      await tester.pumpAndSettle();
+    }
+
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+    Future<void> press(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await _pumpProcessing(tester);
+    }
+
+    testWidgets('Daftar akun dengan kode email lalu langsung masuk', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      await openLogin(tester, backend);
+      await tester.tap(find.text('Daftar akun'));
+      await tester.pumpAndSettle();
+
+      await press(tester, 'Kirim kode verifikasi');
+      expect(find.text('NIK berisi 3–30 huruf atau angka.'), findsOneWidget);
+      expect(find.text('Isi email yang valid.'), findsOneWidget);
+
+      // NIK yang sudah terdaftar ditolak server di isiannya sendiri.
+      await tester.enterText(field('NIK'), FakeBackend.nik);
+      await tester.enterText(field('Nama lengkap'), 'Budi Santoso');
+      await tester.enterText(field('Email'), 'budi@example.com');
+      await press(tester, 'Kirim kode verifikasi');
+      expect(find.text('NIK sudah terdaftar.'), findsOneWidget);
+      expect(backend.registerCodeRequests, 0);
+
+      await tester.enterText(field('NIK'), '20260001');
+      await tester.pump();
+      expect(find.text('NIK sudah terdaftar.'), findsNothing);
+      await press(tester, 'Kirim kode verifikasi');
+      expect(backend.pendingRegistration!['username'], '20260001');
+      expect(
+        find.text(
+          'Kode 6 angka dikirim ke budi@example.com. Berlaku 15 menit.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Kirim ulang (60 dtk)'), findsOneWidget);
+
+      await tester.enterText(field('Kode verifikasi'), '111111');
+      await tester.enterText(field('Kata sandi baru'), 'rahasia123');
+      await tester.enterText(field('Ulangi kata sandi'), 'rahasia12');
+      await press(tester, 'Daftar dan masuk');
+      expect(find.text('Kata sandi tidak sama.'), findsOneWidget);
+
+      await tester.enterText(field('Ulangi kata sandi'), 'rahasia123');
+      await press(tester, 'Daftar dan masuk');
+      expect(find.text('Kode salah. Sisa 4 percobaan.'), findsOneWidget);
+
+      await tester.enterText(
+        field('Kode verifikasi'),
+        FakeBackend.registerCode,
+      );
+      await press(tester, 'Daftar dan masuk');
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Daftar akun'), findsNothing);
+    });
+
+    testWidgets('Daftar mandiri yang dimatikan server dijelaskan', (
+      tester,
+    ) async {
+      final backend = FakeBackend()..registrationOff = true;
+      await openLogin(tester, backend);
+      await tester.tap(find.text('Daftar akun'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('NIK'), '20260001');
+      await tester.enterText(field('Nama lengkap'), 'Budi Santoso');
+      await tester.enterText(field('Email'), 'budi@example.com');
+      await press(tester, 'Kirim kode verifikasi');
+      expect(
+        find.textContaining('Pendaftaran mandiri tidak tersedia'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Lupa kata sandi lalu atur ulang dengan tautan dari email', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      await openLogin(tester, backend);
+
+      // Tombol kembali Android menutup halaman, bukan aplikasi.
+      await tester.tap(find.text('Lupa kata sandi?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kirim tautan'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Masuk'), findsOneWidget);
+
+      await tester.tap(find.text('Lupa kata sandi?'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('NIK atau email'), FakeBackend.nik);
+      await press(tester, 'Kirim tautan');
+      expect(backend.forgotRequests, [FakeBackend.nik]);
+      expect(find.text('Periksa email Anda'), findsOneWidget);
+
+      await press(tester, 'Tempel tautan dari email');
+      await tester.enterText(field('Tautan dari email'), 'kode-salah');
+      await tester.enterText(field('Kata sandi baru'), 'sandibaru123');
+      await tester.enterText(field('Ulangi kata sandi'), 'sandibaru123');
+      await press(tester, 'Simpan kata sandi');
+      expect(find.text('Tempel tautan lengkap dari email.'), findsOneWidget);
+
+      const base = 'http://172.19.10.208/helpdesk/reset-password';
+      await tester.enterText(
+        field('Tautan dari email'),
+        '$base/kedaluwarsa?email=demo%40example.com',
+      );
+      await press(tester, 'Simpan kata sandi');
+      expect(
+        find.text('Tautan tidak berlaku atau sudah kedaluwarsa.'),
+        findsOneWidget,
+      );
+      expect(backend.resetPasswordTo, isNull);
+
+      await tester.enterText(
+        field('Tautan dari email'),
+        '$base/${FakeBackend.resetToken}?email=demo%40example.com',
+      );
+      await press(tester, 'Simpan kata sandi');
+      expect(backend.resetPasswordTo, 'sandibaru123');
+      expect(find.text('Masuk'), findsOneWidget);
+      expect(
+        find.text('Kata sandi diubah. Silakan masuk kembali.'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Unggahan yang batal dikirim dihapus dari server', () {
     TicketAttachment photo(String name) => TicketAttachment.file(
       XFile.fromData(Uint8List.fromList([1, 2, 3]), name: name),
@@ -1496,6 +1771,7 @@ void main() {
     final facility = await _signedIn(FakeBackend(departmentId: 8));
     addTearDown(facility.dispose);
     final facilityAsset = (await facility.loadFacilityAssets()).rows.first;
+    await Future.wait([controller.loadDashboard(), facility.loadDashboard()]);
 
     final pages = <Widget>[
       ServiceCatalogPage(controller: controller),
@@ -1541,6 +1817,16 @@ void main() {
         controller: facility,
         job: facility.findTicket('facility-6')!,
       ),
+      for (final staff in [controller, facility])
+        Scaffold(
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [DashboardSection(controller: staff)],
+          ),
+        ),
+      RegisterPage(api: controller.api, onSignIn: (_) async {}),
+      ForgotPasswordPage(api: controller.api),
+      ResetPasswordPage(api: controller.api),
       Scaffold(
         body: TicketTransferSheet(
           controller: controller,

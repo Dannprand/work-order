@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'dashboard_section.dart';
 import '../loan/loan_pages.dart';
 import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
@@ -60,7 +61,10 @@ class HomePage extends StatelessWidget {
       );
 
   Future<void> _refresh(BuildContext context) async {
-    final error = await controller.refresh();
+    final (error, _) = await (
+      controller.refresh(),
+      controller.loadDashboard(),
+    ).wait;
     if (error != null && context.mounted) showMessage(context, error);
   }
 
@@ -199,7 +203,13 @@ class HomePage extends StatelessWidget {
                         ),
                     ],
 
-                    // 3. Tiket yang saya ajukan.
+                    // 3. Statistik unit dari server (staf dan Super Admin).
+                    if (controller.isStaff) ...[
+                      const SizedBox(height: 28),
+                      DashboardSection(controller: controller),
+                    ],
+
+                    // 4. Tiket yang saya ajukan.
                     const SizedBox(height: 26),
                     SectionHeader(
                       title: 'Tiket saya',
@@ -222,7 +232,7 @@ class HomePage extends StatelessWidget {
                       ),
                     ],
 
-                    // 4. Barang yang sedang saya pinjam.
+                    // 5. Barang yang sedang saya pinjam.
                     const SizedBox(height: 26),
                     SectionHeader(
                       title: 'Peminjaman barang',
