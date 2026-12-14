@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../loan/loan_model.dart';
+import '../facility/facility_jobs_page.dart';
+import '../inventory/facility_inventory_pages.dart';
 import '../loan/loan_pages.dart';
 import '../more/more_pages.dart';
 import '../request/request_model.dart';
@@ -56,11 +57,7 @@ class ProfilePage extends StatelessWidget {
             tickets: controller.requests.where((t) => t.isRunning).length,
             tasks: controller.assignedTickets.where((t) => t.isRunning).length,
             loans: controller.myLoans
-                .where(
-                  (loan) =>
-                      loan.status != LoanStatus.returned &&
-                      loan.status != LoanStatus.rejected,
-                )
+                .where((loan) => loan.status.isOpen)
                 .length,
           ),
           const SectionTitle('Informasi pribadi'),
@@ -91,6 +88,36 @@ class ProfilePage extends StatelessWidget {
                 onTap: () =>
                     pushPage(context, MyLoansPage(controller: controller)),
               ),
+              if (controller.isItStaff)
+                PanelRow(
+                  icon: Icons.devices_other_outlined,
+                  iconColor: accentBlue,
+                  title: 'Inventaris IT',
+                  onTap: () => pushPage(
+                    context,
+                    AssetInventoryPage(controller: controller),
+                  ),
+                ),
+              if (controller.isFacilityStaff)
+                PanelRow(
+                  icon: Icons.handyman_outlined,
+                  iconColor: success,
+                  title: 'Semua work order',
+                  onTap: () => pushPage(
+                    context,
+                    FacilityJobsPage(controller: controller),
+                  ),
+                ),
+              if (controller.isFacilityStaff)
+                PanelRow(
+                  icon: Icons.domain_outlined,
+                  iconColor: success,
+                  title: 'Inventaris Building & Facility',
+                  onTap: () => pushPage(
+                    context,
+                    FacilityInventoryPage(controller: controller),
+                  ),
+                ),
               PanelRow(
                 icon: Icons.menu_book_outlined,
                 iconColor: apricotInk,

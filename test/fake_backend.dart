@@ -9,7 +9,11 @@ import 'package:http/testing.dart';
 /// Postman dan respons login sungguhan; data disimpan di memori sehingga
 /// aksi (buat tiket, ambil tugas, chat) benar-benar mengubah hasil berikutnya.
 class FakeBackend {
-  FakeBackend({this.role = 'staff', int extraAssigned = 0}) {
+  FakeBackend({
+    this.role = 'staff',
+    this.departmentId = 1,
+    int extraAssigned = 0,
+  }) {
     _seed(extraAssigned);
   }
 
@@ -19,6 +23,9 @@ class FakeBackend {
 
   final String role;
 
+  /// 1 = ICT, 8 = Building & Facility (lihat `metadata`).
+  final int departmentId;
+
   late final Map<String, dynamic> user = {
     'id': 1,
     'name': 'Staf Helpdesk',
@@ -27,14 +34,14 @@ class FakeBackend {
     'email_verified_at': null,
     'created_at': '2026-12-01T02:00:00.000000Z',
     'updated_at': '2026-12-01T02:00:00.000000Z',
-    'department_id': 1,
+    'department_id': departmentId,
     'role': role,
     'is_active': true,
     'notify_requests': true,
     'dbuser_id': 624,
     'department': {
-      'id': 1,
-      'name': 'ICT',
+      'id': departmentId,
+      'name': departmentId == 8 ? 'Building & Facility' : 'ICT',
       'accepts_tickets': true,
       'created_at': '2026-12-01T02:00:00.000000Z',
       'updated_at': '2026-12-01T02:00:00.000000Z',
@@ -78,14 +85,31 @@ class FakeBackend {
   final tickets = <int, Map<String, dynamic>>{};
   final jobs = <int, Map<String, dynamic>>{};
   final messages = <int, List<Map<String, dynamic>>>{};
+
+  /// Nilai `before` setiap permintaan pesan, untuk memeriksa paging.
+  final messageRequests = <int?>[];
+
+  /// Channel yang dimintakan tanda tangan lewat `/broadcasting/auth`.
+  final authorizedChannels = <String>[];
   final activities = <int, List<Map<String, dynamic>>>{};
   final assets = <int, Map<String, dynamic>>{};
+  final facilityActivities = <int, List<Map<String, dynamic>>>{};
+
+  /// Formulir 007/008 per id, dengan `job_id`.
+  final facilityForms = <int, Map<String, dynamic>>{};
   final loans = <int, Map<String, dynamic>>{};
   int _nextId = 200;
 
   /// Staf ICT melihat semua barang dan peminjaman; pengguna lain hanya
   /// barang tersedia dan pinjamannya sendiri.
-  bool get _isIt => role == 'staff';
+  bool get _isIt => role == 'staff' && departmentId == 1;
+
+  bool get _isFacility => role == 'staff' && departmentId == 8;
+
+  final facilityAssets = <int, Map<String, dynamic>>{};
+
+  /// Ukuran halaman inventaris dibuat kecil agar "Muat lagi" teruji.
+  static const facilityPageSize = 2;
 
   static Map<String, dynamic> _person(int id, String name, String dept) => {
     'id': id,
@@ -154,6 +178,84 @@ class FakeBackend {
       'assignee': null,
       'photos': [_photo(31, 'ac.png')],
     };
+    Map<String, dynamic> job(
+      int id,
+      String description,
+      String status,
+      Map<String, dynamic>? assignee,
+    ) => {
+      'id': id,
+      'number': 'BF-${id.toString().padLeft(4, '0')}',
+      'description': description,
+      'location': 'Koridor',
+      'floor': '2',
+      'status': status,
+      'priority': 'normal',
+      'job_type': status == 'open' ? null : 'Corrective',
+      'scope': status == 'open' ? null : 'Listrik',
+      'scope_engineering': status == 'open' ? null : 'In-house',
+      'scale': status == 'open' ? null : 'minor',
+      'analysis': null,
+      'progress_note': null,
+      'opened_at': status == 'open' ? null : '2026-12-03T01:00:00.000000Z',
+      'done_at': status == 'done' ? '2026-12-04T01:00:00.000000Z' : null,
+      'created_at': '2026-12-0${id - 2}T01:00:00.000000Z',
+      'requester': _person(21, 'Andi Wijaya', 'Administrasi'),
+      'assignee': assignee,
+      'asset': null,
+      'photos': [_photo(30 + id, 'kerusakan-$id.png')],
+    };
+    jobs[5] = job(5, 'Lampu koridor lantai 2 mati', 'open', null);
+    jobs[6] = job(6, 'Stop kontak ruang perawat longgar', 'in_progress', {
+      'id': 1,
+      'name': 'Staf Helpdesk',
+    });
+    jobs[7] = job(7, 'Pintu gudang macet', 'done', {
+      'id': 7,
+      'name': 'Budi Santoso',
+    });
+    facilityForms[1] = {
+      'id': 1,
+      'job_id': 6,
+      'type': 'damage',
+      'user': {'id': 1, 'name': 'Staf Helpdesk'},
+      'updated_at': '2026-12-03T06:00:00.000000Z',
+      'data': {
+        'date': '2026-12-03',
+        'unit': 'ENG',
+        'requester_name': 'Andi Wijaya',
+        'technician_name': 'Staf Helpdesk',
+        'reporter_unit': 'Administrasi',
+        'location': 'Koridor, Lantai 2',
+        'asset_name': 'Stop kontak',
+        'asset_brand': '',
+        'asset_sn': '',
+        'chronology': 'Stop kontak longgar.',
+        'analysis': 'Kabel aus',
+        'estimate_date': null,
+        'items': [
+          {'name': 'Stop kontak', 'spec': '2 lubang', 'qty': '1', 'extra': ''},
+        ],
+        'attachments': [0],
+        'signature_note': 'dipertahankan',
+      },
+    };
+    facilityActivities[6] = [
+      {
+        'action': 'taken',
+        'user': {'id': 1, 'name': 'Staf Helpdesk'},
+        'note': 'Dicek siang ini.',
+        'photos': [],
+        'created_at': '2026-12-03T01:00:00.000000Z',
+      },
+      {
+        'action': 'update',
+        'user': {'id': 1, 'name': 'Staf Helpdesk'},
+        'note': 'Kabel diganti sebagian.',
+        'photos': [_photo(61, 'progres.png')],
+        'created_at': '2026-12-03T05:00:00.000000Z',
+      },
+    ];
 
     // Tugas saya (saya petugas atau unit saya).
     tickets[104] = {
@@ -238,6 +340,29 @@ class FakeBackend {
         'location': 'Ruang ICT',
         'status': status,
         'active_loan': null,
+      };
+    }
+    for (final (id, no, name, condition, floor) in [
+      (1, 'BF/CLM/AC/001', 'AC Split 1.5 PK', 'good', '3'),
+      (2, 'BF/CLM/AC/002', 'AC Split 2 PK', 'damaged', '2'),
+      (3, 'BF/CLM/GEN/001', 'Genset 500 kVA', 'good', '1'),
+    ]) {
+      facilityAssets[id] = {
+        'id': id,
+        'inventory_no': no,
+        'name': name,
+        'brand': 'Panasonic',
+        'model': 'CS-PN12',
+        'serial_number': null,
+        'company': 'CLM',
+        'division': 'Engineering',
+        'location': 'Ruang rapat',
+        'floor': floor,
+        'procurement_year': 2024,
+        'division_item_no': null,
+        'ownership': 'hospital',
+        'condition': condition,
+        'notes': null,
       };
     }
     loans[50] = {
@@ -354,6 +479,12 @@ class FakeBackend {
       return _json({'message': 'Unauthenticated.'}, 401);
     }
 
+    if (path.endsWith('broadcasting/auth') && method == 'POST') {
+      final channel = request.bodyFields['channel_name']!;
+      authorizedChannels.add(channel);
+      return _json({'auth': 'app-key:sig-${request.bodyFields['socket_id']}'});
+    }
+
     final segments = path.split('/');
     final id = segments.length > 1 ? int.tryParse(segments[1]) ?? 0 : 0;
 
@@ -431,7 +562,20 @@ class FakeBackend {
       case ('GET', 'tickets', 3) when segments[2] == 'activities':
         return _json(_page(activities[id] ?? []));
       case ('GET', 'tickets', 3) when segments[2] == 'messages':
-        return _json({'data': messages[id] ?? []});
+        // Seperti server: 50 pesan terakhir sebelum `before`, terlama dulu.
+        final before = int.tryParse(
+          request.url.queryParameters['before'] ?? '',
+        );
+        final older = [
+          for (final message in messages[id] ?? const <Map<String, dynamic>>[])
+            if (before == null || (message['id'] as int) < before) message,
+        ];
+        messageRequests.add(before);
+        return _json({
+          'data': older
+              .skip((older.length - 50).clamp(0, older.length))
+              .toList(),
+        });
       case ('POST', 'tickets', 3) when segments[2] == 'messages':
         if (tickets[id]!['status'] == 'complete') {
           return _json({'message': 'Chat is closed.'}, 409);
@@ -477,12 +621,282 @@ class FakeBackend {
           'created_at': DateTime.now().toUtc().toIso8601String(),
         });
         return _json(tickets[id]!);
+      case ('GET', 'facility-jobs', 1):
+        final query = request.url.queryParameters;
+        final q = (query['q'] ?? '').toLowerCase();
+        final visible = [
+          for (final job in jobs.values)
+            if (_isFacility || job['requester']['id'] == 1) job,
+        ];
+        final rows = [
+          for (final job in visible)
+            if ('${job['number']} ${job['description']}'.toLowerCase().contains(
+                  q,
+                ) &&
+                [
+                  'status',
+                  'job_type',
+                  'scope',
+                  'scale',
+                  'floor',
+                ].every((key) => query[key] == null || job[key] == query[key]))
+              job,
+        ]..sort((a, b) => b['created_at'].compareTo(a['created_at']));
+        return _json({
+          ..._page(rows),
+          'counts': {
+            for (final status in ['open', 'in_progress', 'done'])
+              status: visible.where((job) => job['status'] == status).length,
+          },
+          'options': {
+            'locations': ['Koridor', 'Ruang tunggu'],
+            'floors': ['1', '2'],
+            if (_isFacility) ...{
+              'job_types': ['Preventive', 'Corrective', 'Additional'],
+              'scopes': ['Listrik', 'HVAC', 'Sipil'],
+              'inventory': [
+                for (final asset in facilityAssets.values)
+                  {
+                    'inventory_no': asset['inventory_no'],
+                    'name': asset['name'],
+                  },
+              ],
+            },
+          },
+        });
+      case (_, 'facility-jobs', _)
+          when segments.length > 1 &&
+              segments[1] != 'export' &&
+              jobs[id] == null:
+        return _json({'message': 'Not found.'}, 404);
+      case ('GET', 'facility-jobs', 2) when segments[1] == 'export':
+        if (!_isFacility) return _json({'message': 'Forbidden.'}, 403);
+        return http.Response(
+          'number,description\n${jobs.values.map((j) => '${j['number']},${j['description']}').join('\n')}',
+          200,
+          headers: {'content-type': 'text/csv'},
+        );
+      case ('GET', 'facility-jobs', 3) when segments[2] == 'forms':
+        return _json({
+          'data': [
+            for (final form in facilityForms.values)
+              if (form['job_id'] == id) form,
+          ],
+        });
+      case ('GET', 'facility-jobs', 4) when segments[3] == 'defaults':
+        final job = jobs[id]!;
+        return _json({
+          'data': {
+            'date': '2026-12-12',
+            'unit': null,
+            'requester_name': job['requester']['name'],
+            'technician_name': (job['assignee'] as Map?)?['name'] ?? '',
+            'reporter_unit': job['requester']['department']['name'],
+            'location': '${job['location']}, Lantai ${job['floor']}',
+            'chronology': job['description'],
+            'items': [],
+            'attachments': [],
+          },
+        });
+      case ('POST', 'facility-jobs', 3) when segments[2] == 'forms':
+      case ('PATCH', 'facility-job-forms', 2):
+        final data = body['data'] as Map<String, dynamic>;
+        final errors = {
+          if (data['unit'] == null) 'data.unit': ['Unit wajib dipilih.'],
+          for (final (index, item) in (data['items'] as List).indexed)
+            if ((item['name'] as String).isEmpty)
+              'data.items.$index.name': ['Nama barang wajib diisi.'],
+        };
+        if (errors.isNotEmpty) {
+          return _json({'message': 'Invalid.', 'errors': errors}, 422);
+        }
+        final formId = method == 'POST' ? _nextId++ : id;
+        facilityForms[formId] = {
+          ...?facilityForms[formId],
+          'id': formId,
+          if (method == 'POST') ...{'job_id': id, 'type': body['type']},
+          'user': {'id': 1, 'name': 'Staf Helpdesk'},
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+          'data': data,
+        };
+        return _json(facilityForms[formId]!, method == 'POST' ? 201 : 200);
+      case ('DELETE', 'facility-job-forms', 2):
+        facilityForms.remove(id);
+        return http.Response('', 204);
+      case ('GET', 'facility-job-forms', 3) when segments[2] == 'pdf':
+        return http.Response.bytes(
+          utf8.encode('%PDF-1.4'),
+          200,
+          headers: {'content-type': 'application/pdf'},
+        );
+      case ('GET', 'facility-jobs', 3) when segments[2] == 'pdf':
+        return http.Response.bytes(
+          utf8.encode('%PDF-1.4'),
+          200,
+          headers: {
+            'content-type': 'application/pdf',
+            'content-disposition':
+                'attachment; filename="${jobs[id]!['number']}.pdf"',
+          },
+        );
+      case ('POST', 'facility-jobs', 3) when segments[2] == 'take':
+        final job = jobs[id]!;
+        if (!_isFacility) return _json({'message': 'Forbidden.'}, 403);
+        if (job['status'] != 'open') {
+          return _json({'message': 'Someone already took it.'}, 409);
+        }
+        for (final key in [
+          'job_type',
+          'priority',
+          'scope',
+          'scope_engineering',
+          'scale',
+          'inventory_no',
+        ]) {
+          job[key] = body[key];
+        }
+        job['status'] = 'in_progress';
+        job['assignee'] = {'id': 1, 'name': 'Staf Helpdesk'};
+        (facilityActivities[id] ??= []).add({
+          'action': 'taken',
+          'user': {'id': 1, 'name': 'Staf Helpdesk'},
+          'note': body['note'],
+          'photos': [],
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        return _json(job);
+      case ('POST', 'facility-jobs', 3) when segments[2] == 'updates':
+        final job = jobs[id]!;
+        if ((job['assignee'] as Map?)?['id'] != 1) {
+          return _json({'message': 'Only the handler can post.'}, 403);
+        }
+        if (body['status'] != null) job['status'] = body['status'];
+        (facilityActivities[id] ??= []).add({
+          'action': 'update',
+          'to': body['status'],
+          'user': {'id': 1, 'name': 'Staf Helpdesk'},
+          'note': body['note'],
+          'photos': [
+            for (final photoId in body['photo_ids'] as List)
+              _photo(photoId as int, 'foto-$photoId.png'),
+          ],
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        return _json(job, 201);
+      case ('PATCH', 'facility-jobs', 2):
+        if ((body['description'] ?? '').toString().isEmpty) {
+          return _json({
+            'message': 'The description field is required.',
+            'errors': {
+              'description': ['Deskripsi wajib diisi.'],
+            },
+          }, 422);
+        }
+        jobs[id] = {...jobs[id]!, ...body};
+        return _json(jobs[id]!);
+      case ('DELETE', 'facility-jobs', 2):
+        final job = jobs[id]!;
+        if (!_isFacility &&
+            (job['requester']['id'] != 1 || job['status'] != 'open')) {
+          return _json({'message': 'Forbidden.'}, 403);
+        }
+        jobs.remove(id);
+        return http.Response('', 204);
       case ('GET', 'facility-jobs', 2):
         return _json(jobs[id]!);
       case ('GET', 'facility-jobs', 3) when segments[2] == 'activities':
-        return _json(_page(const []));
+        return _json(_page(facilityActivities[id] ?? []));
       case ('POST', 'attachments', 1):
         return _json({'id': _nextId++, 'original_name': 'foto.jpg'}, 201);
+      case ('POST', 'assets', 1):
+        if (assets.values.any((asset) => asset['code'] == body['code'])) {
+          return _json({
+            'message': 'The code has already been taken.',
+            'errors': {
+              'code': ['Kode sudah dipakai.'],
+            },
+          }, 422);
+        }
+        final newId = _nextId++;
+        assets[newId] = {
+          ...body,
+          'id': newId,
+          'status': 'available',
+          'active_loan': null,
+        };
+        return _json(assets[newId]!, 201);
+      case (_, 'facility-assets', _) when !_isFacility:
+        return _json({'message': 'Forbidden.'}, 403);
+      case ('GET', 'facility-assets', 2) when segments[1] == 'export':
+        return http.Response(
+          'inventory_no,name\n'
+          '${facilityAssets.values.map((a) => '${a['inventory_no']},${a['name']}').join('\n')}',
+          200,
+          headers: {
+            'content-type': 'text/csv',
+            'content-disposition': 'attachment; filename="inventaris.csv"',
+          },
+        );
+      case ('GET', 'facility-assets', 1):
+        final query = request.url.queryParameters;
+        final q = (query['q'] ?? '').toLowerCase();
+        final page = int.parse(query['page'] ?? '1');
+        final matches = [
+          for (final asset in facilityAssets.values)
+            if ('${asset['inventory_no']} ${asset['name']}'
+                    .toLowerCase()
+                    .contains(q) &&
+                [
+                  'condition',
+                  'company',
+                  'ownership',
+                  'division',
+                  'floor',
+                ].every(
+                  (key) => query[key] == null || asset[key] == query[key],
+                ))
+              asset,
+        ];
+        final last = (matches.length / facilityPageSize).ceil().clamp(1, 99);
+        return _json({
+          'data': matches
+              .skip((page - 1) * facilityPageSize)
+              .take(facilityPageSize)
+              .toList(),
+          'current_page': page,
+          'last_page': last,
+          'total': matches.length,
+          'counts': {
+            for (final condition in ['good', 'damaged', 'disposed'])
+              condition: facilityAssets.values
+                  .where((asset) => asset['condition'] == condition)
+                  .length,
+          },
+          'options': {
+            'divisions': ['Engineering', 'Housekeeping'],
+            'floors': ['1', '2', '3'],
+          },
+        });
+      case ('POST', 'facility-assets', 1) || ('PATCH', 'facility-assets', 2):
+        final duplicate = facilityAssets.values.any(
+          (asset) =>
+              asset['inventory_no'] == body['inventory_no'] &&
+              asset['id'] != id,
+        );
+        if (duplicate) {
+          return _json({
+            'message': 'The inventory no has already been taken.',
+            'errors': {
+              'inventory_no': ['Nomor inventaris sudah dipakai.'],
+            },
+          }, 422);
+        }
+        final assetId = method == 'POST' ? _nextId++ : id;
+        facilityAssets[assetId] = {...body, 'id': assetId};
+        return _json(facilityAssets[assetId]!, method == 'POST' ? 201 : 200);
+      case ('DELETE', 'facility-assets', 2):
+        facilityAssets.remove(id);
+        return http.Response('', 204);
       case ('GET', 'assets', 1):
         final status = request.url.queryParameters['status'];
         return _json(

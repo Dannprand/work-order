@@ -625,6 +625,34 @@ class AppDropdownField<T> extends StatelessWidget {
   );
 }
 
+/// Pilihan filter berbentuk baki: aktif bertepi biru, sisanya abu-abu.
+class FilterChoiceChip extends StatelessWidget {
+  const FilterChoiceChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    showCheckmark: false,
+    label: Text(label),
+    selected: selected,
+    onSelected: (_) => onSelected(),
+    backgroundColor: paperRaised,
+    selectedColor: fieldFill,
+    side: selected ? const BorderSide(color: accentBlue) : BorderSide.none,
+    shape: panelShape(cut: AppCorner.small),
+    labelStyle: AppText.action.copyWith(color: selected ? accentBlue : muted),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Tombol
 // ---------------------------------------------------------------------------

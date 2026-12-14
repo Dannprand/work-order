@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../facility/facility_forms_page.dart';
+import '../facility/facility_job_sheets.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/processing_loading.dart';
+import '../shared/share_file.dart';
 import '../shared/ui.dart';
+import 'request_attachment_image.dart';
 import 'request_model.dart';
 import 'request_widgets.dart';
 
@@ -35,6 +39,12 @@ class TicketActions extends StatelessWidget {
   /// Work order Building & Facility tidak punya chat.
   bool get _hasChat => !ticket.isFacility;
 
+  /// Menu kelola (ubah, PDF, hapus) untuk staf Building & Facility.
+  bool get _hasStaffMenu =>
+      ticket.isFacility &&
+      isAssignedTask &&
+      (controller.isFacilityStaff || controller.isSuperAdmin);
+
   Future<void> _run(
     BuildContext context,
     Future<String?> Function() action,
@@ -64,10 +74,209 @@ class TicketActions extends StatelessWidget {
     }
   }
 
+  Future<void> _facilityUpdate(
+    BuildContext context, {
+    required String title,
+    required String noteLabel,
+    required String action,
+    String? status,
+  }) => showSheet<bool>(
+    context,
+    FacilityUpdateSheet(
+      controller: controller,
+      job: ticket,
+      title: title,
+      noteLabel: noteLabel,
+      action: action,
+      status: status,
+    ),
+  );
+
+  Future<void> _withdraw(BuildContext context) async {
+    final confirmed = await showSheet<bool>(
+      context,
+      SheetFrame(
+        title: 'Tarik laporan?',
+        subtitle:
+            'Laporan ${ticket.number} dihapus dan tidak akan dikerjakan. '
+            'Hanya bisa selama belum diambil petugas.',
+        children: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: primaryButton(danger),
+            child: const Text('Tarik laporan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) await _delete(context);
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    String? error;
+    await ProcessingActions.run(
+      context,
+      () async => error = await controller.deleteFacilityJob(ticket),
+    );
+    if (!context.mounted) return;
+    if (error != null) {
+      showMessage(context, error!);
+      return;
+    }
+    showMessage(context, 'Work order ${ticket.number} dihapus.');
+    Navigator.pop(context);
+  }
+
+  Future<void> _staffMenu(BuildContext context) async {
+    final choice = await showSheet<String>(
+      context,
+      SheetFrame(
+        title: 'Kelola ${ticket.number}',
+        children: [
+          Panel(
+            children: [
+              if (ticket.facility != null)
+                PanelRow(
+                  icon: Icons.edit_outlined,
+                  title: 'Ubah data work order',
+                  onTap: () => Navigator.pop(context, 'edit'),
+                ),
+              PanelRow(
+                icon: Icons.description_outlined,
+                title: 'Formulir 007 / 008',
+                subtitle: 'Laporan kerusakan dan permintaan barang/jasa',
+                onTap: () => Navigator.pop(context, 'forms'),
+              ),
+              PanelRow(
+                icon: Icons.picture_as_pdf_outlined,
+                title: 'Unduh formulir 002 (PDF)',
+                onTap: () => Navigator.pop(context, 'pdf'),
+              ),
+              PanelRow(
+                icon: Icons.delete_outline_rounded,
+                iconColor: danger,
+                title: 'Hapus work order',
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case 'edit':
+        final saved = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) =>
+                FacilityJobEditPage(controller: controller, job: ticket),
+          ),
+        );
+        if (saved == true && context.mounted) {
+          showMessage(context, 'Perubahan disimpan.');
+        }
+      case 'forms':
+        pushPage(
+          context,
+          FacilityFormsPage(controller: controller, job: ticket),
+        );
+      case 'pdf':
+        await downloadAndShare(
+          context,
+          () => controller.facilityJobPdf(ticket),
+          fallbackName: '${ticket.number}.pdf',
+          mimeType: 'application/pdf',
+        );
+      case 'delete':
+        final confirmed = await showSheet<bool>(
+          context,
+          SheetFrame(
+            title: 'Hapus ${ticket.number}?',
+            subtitle: 'Work order beserta riwayatnya dihapus permanen.',
+            children: [
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: primaryButton(danger),
+                child: const Text('Hapus work order'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true && context.mounted) await _delete(context);
+    }
+  }
+
+  List<_ActionSpec> _facilitySpecs(BuildContext context) {
+    _ActionSpec primary(String label, VoidCallback onPressed) =>
+        (label: label, onPressed: onPressed, primary: true, color: _accent);
+    _ActionSpec secondary(String label, VoidCallback onPressed) =>
+        (label: label, onPressed: onPressed, primary: false, color: _accent);
+
+    if (!isAssignedTask) {
+      // Pelapor hanya bisa menarik laporan yang belum diambil.
+      return ticket.status == TicketStatus.open
+          ? [
+              (
+                label: 'Tarik laporan',
+                onPressed: () => _withdraw(context),
+                primary: false,
+                color: danger,
+              ),
+            ]
+          : const [];
+    }
+    final handles = controller.handlesFacilityJob(ticket);
+    return switch (ticket.status) {
+      TicketStatus.open => [
+        primary(
+          'Ambil work order',
+          () => showSheet<bool>(
+            context,
+            FacilityTakeSheet(controller: controller, job: ticket),
+          ),
+        ),
+      ],
+      TicketStatus.active when handles => [
+        secondary(
+          'Kirim progres',
+          () => _facilityUpdate(
+            context,
+            title: 'Kirim progres',
+            noteLabel: 'Apa yang sudah dikerjakan?',
+            action: 'Kirim progres',
+          ),
+        ),
+        primary(
+          'Selesaikan',
+          () => _facilityUpdate(
+            context,
+            title: 'Selesaikan work order',
+            noteLabel: 'Hasil pekerjaan',
+            action: 'Tandai selesai',
+            status: 'done',
+          ),
+        ),
+      ],
+      TicketStatus.done when handles => [
+        primary(
+          'Buka kembali',
+          () => _facilityUpdate(
+            context,
+            title: 'Buka kembali',
+            noteLabel: 'Apa yang masih perlu dikerjakan?',
+            action: 'Buka kembali',
+            status: 'in_progress',
+          ),
+        ),
+      ],
+      _ => const [],
+    };
+  }
+
   List<_ActionSpec> _specs(BuildContext context) {
-    // Status work order dan peminjaman diubah lewat alur masing-masing,
-    // yang belum tersedia di aplikasi.
-    if (ticket.isFacility || ticket.isLoan) return const [];
+    // Status peminjaman diubah lewat halaman peminjaman.
+    if (ticket.isLoan) return const [];
+    if (ticket.isFacility) return _facilitySpecs(context);
 
     _ActionSpec primary(String label, VoidCallback onPressed) =>
         (label: label, onPressed: onPressed, primary: true, color: _accent);
@@ -125,7 +334,22 @@ class TicketActions extends StatelessWidget {
         ? 'Chat dengan pengirim'
         : 'Chat dengan petugas';
 
+    final staffMenu = IconButton.outlined(
+      tooltip: 'Kelola work order',
+      onPressed: () => _staffMenu(context),
+      style: iconKeyButton(_accent),
+      icon: const Icon(Icons.more_horiz_rounded, size: 20),
+    );
+
     if (specs.isEmpty) {
+      if (_hasStaffMenu) {
+        return OutlinedButton.icon(
+          onPressed: () => _staffMenu(context),
+          style: secondaryButton(_accent),
+          icon: const Icon(Icons.more_horiz_rounded, size: 19),
+          label: const Text('Kelola work order'),
+        );
+      }
       if (!_hasChat) return const SizedBox.shrink();
       // Tanpa aksi lain, chat menjadi satu tombol lebar yang jelas.
       return Tooltip(
@@ -165,6 +389,9 @@ class TicketActions extends StatelessWidget {
                 style: iconKeyButton(_accent),
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
               ),
+              const SizedBox(width: 8),
+            ] else if (_hasStaffMenu) ...[
+              staffMenu,
               const SizedBox(width: 8),
             ],
             Expanded(child: _button(main)),
@@ -255,6 +482,26 @@ class TicketHistory extends StatelessWidget {
                               ),
                             ),
                             child: Text(event.note!, style: AppText.bodySmall),
+                          ),
+                        ],
+                        if (event.photos.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final photo in event.photos)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: SizedBox.square(
+                                    dimension: 56,
+                                    child: RequestAttachmentImage(
+                                      attachment: photo,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ],

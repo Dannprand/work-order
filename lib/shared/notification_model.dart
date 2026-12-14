@@ -4,4 +4,5 @@ typedef HelpdeskNotification = ({
   String description,
   bool read,
   String ticketKey,
+  DateTime at,
 });

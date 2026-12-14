@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -36,6 +38,8 @@ class _RequestChatPageState extends State<RequestChatPage> {
   final _messages = <ChatMessage>[];
   bool _loading = true;
   bool _sending = false;
+  bool _hasOlder = false;
+  bool _loadingOlder = false;
   String? _loadError;
 
   Color get _ticketColor => perspectiveColor(widget.isAssignedTask);
@@ -43,14 +47,31 @@ class _RequestChatPageState extends State<RequestChatPage> {
   /// Server menutup chat selama tiket berstatus selesai.
   bool get _closed => widget.ticket.status == TicketStatus.done;
 
+  StreamSubscription<void>? _changes;
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _load();
+    _changes = widget.controller.changes
+        .where(
+          (change) =>
+              change.type == 'message.created' &&
+              HelpdeskController.changeKey(change) == widget.ticket.key,
+        )
+        .listen((_) => _loadNewer());
+  }
+
+  /// Daftar terbalik: ujung atas daftar adalah batas gulir terjauh.
+  void _onScroll() {
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 120) _loadOlder();
   }
 
   @override
   void dispose() {
+    _changes?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -62,12 +83,13 @@ class _RequestChatPageState extends State<RequestChatPage> {
       _loadError = null;
     });
     try {
-      final messages = await widget.controller.messages(widget.ticket);
+      final page = await widget.controller.messages(widget.ticket);
       if (!mounted) return;
       setState(() {
         _messages
           ..clear()
-          ..addAll(messages);
+          ..addAll(page.messages);
+        _hasOlder = page.hasMore;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -78,6 +100,75 @@ class _RequestChatPageState extends State<RequestChatPage> {
       });
     }
   }
+
+  /// Pesan baru dari server ditambahkan di bawah tanpa membuang pesan lama
+  /// yang sudah dimuat.
+  Future<void> _loadNewer() async {
+    if (_loading) return;
+    try {
+      final page = await widget.controller.messages(widget.ticket);
+      if (!mounted) return;
+      final known = {for (final message in _messages) message.id};
+      final newest = _messages.isEmpty ? null : _messages.last.id;
+      setState(() {
+        _messages.addAll([
+          for (final message in page.messages)
+            if (!known.contains(message.id) &&
+                (newest == null || message.id > newest))
+              message,
+        ]);
+      });
+    } on ApiException {
+      // Gagal diam-diam: pesan tetap muncul saat chat dibuka lagi.
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (!_hasOlder || _loadingOlder || _messages.isEmpty) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final page = await widget.controller.messages(
+        widget.ticket,
+        before: _messages.first.id,
+      );
+      if (!mounted) return;
+      final known = {for (final message in _messages) message.id};
+      setState(() {
+        // Daftar terbalik menjaga posisi gulir saat pesan lama ditambahkan
+        // di atas.
+        _messages.insertAll(0, [
+          for (final message in page.messages)
+            if (!known.contains(message.id)) message,
+        ]);
+        _hasOlder = page.hasMore && page.messages.isNotEmpty;
+      });
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
+  }
+
+  /// Baris paling atas: tombol atau penanda memuat pesan lama.
+  Widget _olderRow() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Center(
+      child: _loadingOlder
+          ? const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            )
+          : TextButton.icon(
+              onPressed: _loadOlder,
+              style: TextButton.styleFrom(
+                foregroundColor: _ticketColor,
+                textStyle: AppText.action,
+              ),
+              icon: const Icon(Icons.history_rounded, size: 18),
+              label: const Text('Muat pesan sebelumnya'),
+            ),
+    ),
+  );
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
@@ -308,8 +399,9 @@ class _RequestChatPageState extends State<RequestChatPage> {
         shrinkWrap: true,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(pageInset, 16, pageInset, 8),
-        itemCount: rows.length,
+        itemCount: rows.length + (_hasOlder ? 1 : 0),
         itemBuilder: (context, index) {
+          if (index == rows.length) return _olderRow();
           final position = rows.length - 1 - index;
           final row = rows[position];
           final message = row.message;

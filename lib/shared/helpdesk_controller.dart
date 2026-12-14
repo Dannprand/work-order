@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
+import '../api/api_config.dart';
 import '../api/api_mapping.dart';
+import '../api/realtime_client.dart';
+import '../facility/facility_form_model.dart';
+import '../facility/facility_job_model.dart';
+import '../inventory/facility_asset_model.dart';
 import '../loan/loan_model.dart';
 import '../profile/profile_attribute.dart';
 import '../request/request_model.dart';
@@ -16,7 +23,15 @@ enum LoadState { loading, ready, failed }
 const _maxPages = 10;
 
 class HelpdeskController extends ChangeNotifier {
-  HelpdeskController({required this.api, required this._user});
+  /// [realtimeConnector] mengganti WebSocket sungguhan di test; bila
+  /// diberikan, real-time aktif walau `REVERB_APP_KEY` kosong.
+  HelpdeskController({
+    required this.api,
+    required this._user,
+    this.realtimeConnector,
+  });
+
+  final RealtimeConnector? realtimeConnector;
 
   final ApiClient api;
   Json _user;
@@ -43,6 +58,14 @@ class HelpdeskController extends ChangeNotifier {
           _metadata['it_unit_id'] != null &&
           _user['department_id'] == _metadata['it_unit_id']);
 
+  /// Staf Building & Facility (dan Super Admin) mengelola inventaris
+  /// Building & Facility.
+  bool get isFacilityStaff =>
+      _user['role'] == 'super_admin' ||
+      (_user['role'] == 'staff' &&
+          _metadata['facility_unit_id'] != null &&
+          _user['department_id'] == _metadata['facility_unit_id']);
+
   Json _metadata = const {};
   List<ServiceUnit> serviceUnits = const [];
 
@@ -51,6 +74,17 @@ class HelpdeskController extends ChangeNotifier {
 
   bool get _facilityAccess => _metadata['facility_access'] == true;
 
+  bool get isSuperAdmin => _user['role'] == 'super_admin';
+
+  /// Pilihan jenis pekerjaan, lingkup, lantai, dan inventaris dari daftar
+  /// work order terakhir yang dimuat.
+  FacilityJobOptions facilityOptions = const FacilityJobOptions();
+
+  /// Hanya petugas yang mengambil work order (atau Super Admin) yang boleh
+  /// mengirim progres, menyelesaikan, dan membuka kembali.
+  bool handlesFacilityJob(HelpdeskTicket job) =>
+      isSuperAdmin || job.assigneeIds.contains(userId);
+
   String get _facilityName => facilityName(_metadata);
 
   List<HelpdeskTicket> requests = const [];
@@ -58,8 +92,8 @@ class HelpdeskController extends ChangeNotifier {
   LoadState state = LoadState.loading;
   String? loadError;
 
-  /// Belum ada endpoint notifikasi; daftar terisi setelah real-time
-  /// tersambung.
+  /// Server tidak menyimpan notifikasi untuk aplikasi; daftar ini dibentuk
+  /// dari event real-time selama aplikasi terbuka.
   final notifications = ValueNotifier<List<HelpdeskNotification>>(const []);
 
   Map<TicketStatus, int> _countsFor(List<HelpdeskTicket> tickets) {
@@ -94,6 +128,7 @@ class HelpdeskController extends ChangeNotifier {
       loans = [for (final row in loanRows) loanFromJson(row)];
       state = LoadState.ready;
       loadError = null;
+      _syncRealtime();
       return null;
     } on ParallelWaitError<
       (List<Json>?, List<HelpdeskTicket>?, List<Json>?),
@@ -121,22 +156,34 @@ class HelpdeskController extends ChangeNotifier {
     final tickets = await _allPages(
       (page) => api.tickets(page: page, mine: true),
     );
-    final jobs = _facilityAccess
-        ? await _allPages((page) => api.facilityJobs(page: page))
-        : const <Json>[];
+    // Seperti tiket: yang masih terbuka untuk diambil, ditambah yang sedang
+    // saya kerjakan. Work order selesai ada di halaman "Semua work order".
+    final (open, running) = isFacilityStaff || _facilityAccess
+        ? await (_facilityJobs('open'), _facilityJobs('in_progress')).wait
+        : (const <Json>[], const <Json>[]);
     return [
       for (final json in tickets) ticketFromJson(json, api, assignedView: true),
-      for (final json in jobs)
+      for (final json in [...open, ...running])
         if (facilityJobFromJson(
               json,
               api,
               assignedView: true,
               unitName: _facilityName,
             )
-            case final job when job.assigneeIds.contains(userId))
+            case final job
+            when job.status == TicketStatus.open ||
+                job.assigneeIds.contains(userId))
           job,
     ];
   }
+
+  Future<List<Json>> _facilityJobs(String status) => _allPages((page) async {
+    final json = await api.facilityJobs(page: page, status: status);
+    if (page == 1) {
+      facilityOptions = facilityJobOptionsFromJson(json['options']);
+    }
+    return json;
+  });
 
   Future<List<Json>> _allPages(Future<Json> Function(int page) load) async {
     final rows = <Json>[];
@@ -148,11 +195,15 @@ class HelpdeskController extends ChangeNotifier {
     return rows;
   }
 
+  /// Detail yang dibuka dari luar kedua daftar, misalnya work order selesai
+  /// dari halaman "Semua work order".
+  final _opened = <String, HelpdeskTicket>{};
+
   HelpdeskTicket? findTicket(String key) {
     for (final ticket in [...requests, ...assignedTickets]) {
       if (ticket.key == key) return ticket;
     }
-    return null;
+    return _opened[key];
   }
 
   /// Memuat detail lengkap dan riwayat satu tiket, lalu memperbaruinya di
@@ -165,7 +216,7 @@ class HelpdeskController extends ChangeNotifier {
         api.get('$path/${ticket.id}/activities'),
       ).wait;
       final json = (detail['data'] ?? detail) as Json;
-      final events = eventsFromJson(activities['data']);
+      final events = eventsFromJson(activities['data'], api);
 
       HelpdeskTicket parse({required bool assignedView}) {
         final parsed = ticket.isFacility
@@ -195,6 +246,7 @@ class HelpdeskController extends ChangeNotifier {
           details: parsed.details,
           events: events,
           isLoan: parsed.isLoan,
+          facility: parsed.facility,
         );
       }
 
@@ -206,6 +258,10 @@ class HelpdeskController extends ChangeNotifier {
         for (final t in assignedTickets)
           t.key == ticket.key ? parse(assignedView: true) : t,
       ];
+      if (!requests.any((t) => t.key == ticket.key) &&
+          !assignedTickets.any((t) => t.key == ticket.key)) {
+        _opened[ticket.key] = parse(assignedView: true);
+      }
       notifyListeners();
       return null;
     } on ParallelWaitError<(Json?, Json?), dynamic> catch (e) {
@@ -216,6 +272,7 @@ class HelpdeskController extends ChangeNotifier {
 
   /// Menjalankan satu aksi tiket, lalu memuat ulang detail dan daftar.
   Future<String?> _act(HelpdeskTicket ticket, Future<void> action) async {
+    _markOwn(ticket.key);
     try {
       await action;
     } on ApiException catch (e) {
@@ -296,21 +353,23 @@ class HelpdeskController extends ChangeNotifier {
       );
       created = ticketFromJson(json, api, assignedView: false);
     }
+    _markOwn(created.key);
     await refresh();
     return findTicket(created.key) ?? created;
   }
 
-  Future<List<ChatMessage>> messages(HelpdeskTicket ticket) async {
-    final json = await api.messages(ticket.id);
-    final rows = json['data'];
-    return [
-      if (rows is List)
-        for (final row in rows)
-          if (row is Json) messageFromJson(row, myId: userId),
-    ];
-  }
+  /// Pesan terbaru, atau yang lebih lama dari id [before].
+  /// Melempar [ApiException].
+  Future<({List<ChatMessage> messages, bool hasMore})> messages(
+    HelpdeskTicket ticket, {
+    int? before,
+  }) async => messagePageFromJson(
+    await api.messages(ticket.id, before: before),
+    myId: userId,
+  );
 
   Future<ChatMessage> sendMessage(HelpdeskTicket ticket, String body) async {
+    _markOwn(ticket.key);
     final json = await api.sendMessage(ticket.id, body: body);
     final message = messageFromJson(
       (json['data'] ?? json) as Json,
@@ -387,7 +446,8 @@ class HelpdeskController extends ChangeNotifier {
     return findLoan(created.id) ?? created;
   }
 
-  Future<String?> _loanAct(Future<void> Function() action) async {
+  Future<String?> _loanAct(Loan loan, Future<void> Function() action) async {
+    _markOwn('ticket-${loan.ticketId}');
     try {
       await action();
     } on ApiException catch (e) {
@@ -397,17 +457,17 @@ class HelpdeskController extends ChangeNotifier {
   }
 
   Future<String?> approveLoan(Loan loan) =>
-      _loanAct(() => api.approveLoan(loan.id));
+      _loanAct(loan, () => api.approveLoan(loan.id));
 
   Future<String?> rejectLoan(Loan loan, String note) =>
-      _loanAct(() => api.rejectLoan(loan.id, note: note));
+      _loanAct(loan, () => api.rejectLoan(loan.id, note: note));
 
   Future<String?> cancelLoan(Loan loan, String note) =>
-      _loanAct(() => api.cancelLoan(loan.id, note: note));
+      _loanAct(loan, () => api.cancelLoan(loan.id, note: note));
 
   /// Serah terima: foto peminjam diunggah dulu, lalu status jadi Dipinjam.
   Future<String?> checkoutLoan(Loan loan, XFile photo, String? note) =>
-      _loanAct(() async {
+      _loanAct(loan, () async {
         final photoId = await _upload(
           TicketAttachment.file(photo),
           inline: true,
@@ -420,10 +480,214 @@ class HelpdeskController extends ChangeNotifier {
     Map<int, LoanCondition> conditions,
     String? note,
   ) => _loanAct(
+    loan,
     () => api.returnLoan(loan.id, {
       for (final MapEntry(:key, :value) in conditions.entries) key: value.name,
     }, note: note),
   );
+
+  /// Menambah barang inventaris IT. Melempar [ApiException] bila gagal,
+  /// termasuk galat validasi 422 per field.
+  Future<void> createAsset({
+    required String code,
+    required String name,
+    String? serial,
+    String? location,
+  }) => api.createAsset(
+    code: code,
+    name: name,
+    serial: serial,
+    location: location,
+  );
+
+  /// Satu halaman inventaris Building & Facility. Melempar [ApiException].
+  Future<FacilityAssetPage> loadFacilityAssets({
+    int page = 1,
+    String? query,
+    FacilityFilter filter = const FacilityFilter(),
+  }) async => facilityAssetPageFromJson(
+    await api.facilityAssets(
+      page: page,
+      query: query,
+      filters: facilityFilterToQuery(filter),
+    ),
+  );
+
+  /// Menyimpan barang baru ([FacilityAsset.id] null) atau perubahan.
+  /// Melempar [ApiException] bila gagal.
+  Future<FacilityAsset> saveFacilityAsset(FacilityAsset asset) async {
+    final body = facilityAssetToJson(asset);
+    final json = asset.id == null
+        ? await api.createFacilityAsset(body)
+        : await api.updateFacilityAsset(asset.id!, body);
+    return facilityAssetFromJson((json['data'] ?? json) as Json);
+  }
+
+  Future<String?> deleteFacilityAsset(FacilityAsset asset) async {
+    try {
+      await api.deleteFacilityAsset(asset.id!);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// CSV dengan filter yang sama seperti daftar. Melempar [ApiException].
+  // ------------------------------------------- Work order Building & Facility
+
+  /// Mengambil work order sekaligus mengisi klasifikasi dan catatan pertama.
+  Future<String?> takeFacilityJob(
+    HelpdeskTicket job,
+    FacilityClassification classification,
+    String note,
+  ) => _act(
+    job,
+    api.takeFacilityJob(job.id, facilityTakeToJson(classification, note)),
+  );
+
+  /// Progres dengan foto opsional. [status] `done` menyelesaikan,
+  /// `in_progress` membuka kembali.
+  Future<String?> postFacilityUpdate(
+    HelpdeskTicket job, {
+    required String note,
+    String? status,
+    List<TicketAttachment> photos = const [],
+  }) async {
+    final List<int> photoIds;
+    try {
+      photoIds = [
+        for (final photo in photos) await _upload(photo, inline: true),
+      ];
+    } on ApiException catch (e) {
+      return e.message;
+    }
+    return _act(
+      job,
+      api.postFacilityUpdate(
+        job.id,
+        note: note,
+        status: status,
+        photoIds: photoIds,
+      ),
+    );
+  }
+
+  /// Edit penuh oleh staf Building & Facility. Melempar [ApiException]
+  /// agar galat validasi bisa ditampilkan per isian.
+  Future<void> updateFacilityJob(
+    HelpdeskTicket job,
+    FacilityJobInfo info,
+  ) async {
+    _markOwn(job.key);
+    await api.updateFacilityJob(job.id, facilityJobToJson(info));
+    await refresh();
+    await loadTicket(job);
+  }
+
+  /// Staf menghapus; pelapor menarik laporannya selama masih terbuka.
+  Future<String?> deleteFacilityJob(HelpdeskTicket job) async {
+    _markOwn(job.key);
+    try {
+      await api.deleteFacilityJob(job.id);
+    } on ApiException catch (e) {
+      return e.message;
+    }
+    _opened.remove(job.key);
+    return refresh();
+  }
+
+  /// Formulir 002 dalam PDF. Melempar [ApiException].
+  Future<ApiFile> facilityJobPdf(HelpdeskTicket job) =>
+      api.facilityJobPdf(job.id);
+
+  /// Formulir 007/008 milik work order. Melempar [ApiException].
+  Future<List<FacilityForm>> facilityForms(HelpdeskTicket job) async {
+    final json = await api.facilityJobForms(job.id);
+    return [
+      for (final row in pageFromJson(json).rows) facilityFormFromJson(row),
+    ];
+  }
+
+  /// Formulir baru yang sudah diisi server dari work order.
+  /// Melempar [ApiException].
+  Future<FacilityForm> newFacilityForm(
+    HelpdeskTicket job,
+    FacilityFormType type,
+  ) async {
+    final json = await api.facilityFormDefaults(
+      job.id,
+      facilityFormTypeToApi(type),
+    );
+    return FacilityForm(
+      type: type,
+      data: facilityFormDataFromJson(json['data'] ?? json),
+    );
+  }
+
+  /// Membuat atau memperbarui formulir. Melempar [ApiException], termasuk
+  /// galat validasi per field (`data.unit`, `data.items.0.name`, ...).
+  Future<FacilityForm> saveFacilityForm(
+    HelpdeskTicket job,
+    FacilityForm form,
+  ) async {
+    final data = facilityFormDataToJson(form.type, form.data);
+    final json = form.id == null
+        ? await api.createFacilityForm(
+            job.id,
+            facilityFormTypeToApi(form.type),
+            data,
+          )
+        : await api.updateFacilityForm(form.id!, data);
+    return facilityFormFromResponse(json);
+  }
+
+  Future<String?> deleteFacilityForm(FacilityForm form) async {
+    try {
+      await api.deleteFacilityForm(form.id!);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Formulir dalam PDF. Melempar [ApiException].
+  Future<ApiFile> facilityFormPdf(FacilityForm form) =>
+      api.facilityFormPdf(form.id!);
+
+  /// Satu halaman semua work order untuk staf. Melempar [ApiException].
+  Future<
+    ({
+      List<HelpdeskTicket> rows,
+      bool hasMore,
+      int total,
+      Map<String, int> counts,
+      FacilityJobOptions options,
+    })
+  >
+  loadFacilityJobs({
+    int page = 1,
+    String? query,
+    FacilityJobFilter filter = const FacilityJobFilter(),
+  }) async {
+    final result = facilityJobPageFromJson(
+      await api.facilityJobs(
+        page: page,
+        query: query,
+        filters: facilityJobFilterToQuery(filter),
+      ),
+      api,
+      unitName: _facilityName,
+    );
+    facilityOptions = result.options;
+    return result;
+  }
+
+  /// CSV dengan filter yang sama seperti daftar. Melempar [ApiException].
+  Future<ApiFile> exportFacilityJobs(String? query, FacilityJobFilter filter) =>
+      api.exportFacilityJobs({'q': query, ...facilityJobFilterToQuery(filter)});
+
+  Future<ApiFile> exportFacilityAssets(String? query, FacilityFilter filter) =>
+      api.exportFacilityAssets({'q': query, ...facilityFilterToQuery(filter)});
 
   /// Hanya staf IT, dan hanya saat barang tidak sedang dipesan atau dipinjam.
   Future<String?> setAssetStatus(LoanAsset asset, AssetStatus status) async {
@@ -456,6 +720,7 @@ class HelpdeskController extends ChangeNotifier {
             title: item.title,
             ticketKey: item.ticketKey,
             description: item.description,
+            at: item.at,
             read: true,
           )
         else
@@ -463,8 +728,168 @@ class HelpdeskController extends ChangeNotifier {
     ];
   }
 
+  /// Membuka tiket dari notifikasi walau tidak ada di kedua daftar,
+  /// misalnya tiket peminjaman. Melempar [ApiException].
+  Future<HelpdeskTicket?> fetchTicket(String key) async {
+    if (findTicket(key) case final known?) return known;
+    final [source, id] = key.split('-');
+    final isFacility = source == TicketSource.facility.name;
+    final json = await api.get(
+      '${isFacility ? 'facility-jobs' : 'tickets'}/$id',
+    );
+    final data = (json['data'] ?? json) as Json;
+    final ticket = isFacility
+        ? facilityJobFromJson(
+            data,
+            api,
+            assignedView: true,
+            unitName: _facilityName,
+          )
+        : ticketFromJson(data, api, assignedView: true);
+    _opened[key] = ticket;
+    return ticket;
+  }
+
+  // ------------------------------------------------------------ Real-time
+
+  RealtimeClient? _realtime;
+  StreamSubscription<RealtimeMessage>? _realtimeListener;
+  final _changes = StreamController<RealtimeChange>.broadcast();
+  final _pendingChanges = <RealtimeChange>[];
+  Timer? _realtimeDebounce;
+  int _nextNotificationId = 1;
+  bool _disposed = false;
+
+  /// Perubahan dari server, dikirim setelah daftar dimuat ulang. Halaman
+  /// detail dan chat memakainya untuk memuat ulang isinya.
+  Stream<RealtimeChange> get changes => _changes.stream;
+
+  /// Aksi sendiri juga memicu event; tidak perlu jadi notifikasi.
+  final _ownActions = <String, DateTime>{};
+
+  void _markOwn(String key) => _ownActions[key] = DateTime.now();
+
+  bool _isOwn(String key) {
+    final at = _ownActions[key];
+    return at != null &&
+        DateTime.now().difference(at) < const Duration(seconds: 15);
+  }
+
+  bool get _realtimeEnabled =>
+      realtimeConnector != null || ApiConfig.realtimeEnabled;
+
+  /// Menyambung (sekali) dan menyesuaikan channel dengan metadata terbaru.
+  void _syncRealtime() {
+    if (!_realtimeEnabled || _disposed) return;
+    final client = _realtime ??= _startRealtime();
+    client.setChannels(
+      realtimeChannels(
+        userId: userId,
+        role: _user['role'],
+        metadata: _metadata,
+        isItStaff: isItStaff,
+      ),
+    );
+  }
+
+  RealtimeClient _startRealtime() {
+    final client = RealtimeClient(
+      uri: RealtimeClient.buildUri(
+        host: ApiConfig.reverbHost,
+        port: ApiConfig.reverbPort,
+        appKey: ApiConfig.reverbAppKey,
+        tls: ApiConfig.reverbUseTls,
+      ),
+      authorize: (socketId, channel) async =>
+          channelAuthFromJson(await api.authorizeChannel(socketId, channel)),
+      connect: realtimeConnector,
+      // Event yang terlewat selama terputus tidak dikirim ulang server.
+      onReconnected: () => refresh(),
+    );
+    _realtimeListener = client.messages.listen(_onRealtime);
+    client.start();
+    return client;
+  }
+
+  void _onRealtime(RealtimeMessage message) {
+    // Laravel bisa mengirim nama event dengan titik di depan.
+    if (!message.event.endsWith('helpdesk.changed')) return;
+    _pendingChanges.add(realtimeChangeFromJson(message.data));
+    // Satu aksi bisa memicu beberapa event; muat ulang sekali saja.
+    _realtimeDebounce?.cancel();
+    _realtimeDebounce = Timer(
+      const Duration(milliseconds: 400),
+      _applyRealtime,
+    );
+  }
+
+  Future<void> _applyRealtime() async {
+    final batch = [..._pendingChanges];
+    _pendingChanges.clear();
+    await refresh();
+    if (_disposed) return;
+    for (final change in batch) {
+      _notify(change);
+      _changes.add(change);
+    }
+  }
+
+  /// Kunci tiket dari event: work order atau tiket (termasuk peminjaman).
+  static String? changeKey(RealtimeChange change) => switch (change) {
+    (jobId: final int id, ticketId: _, type: _) => 'facility-$id',
+    (ticketId: final int id, jobId: _, type: _) => 'ticket-$id',
+    _ => null,
+  };
+
+  void _notify(RealtimeChange change) {
+    final key = changeKey(change);
+    if (key == null || _isOwn(key)) return;
+    final ticket = findTicket(key);
+    final loan = loans.where((loan) => 'ticket-${loan.ticketId}' == key);
+    final isFacility = key.startsWith('facility');
+    final title = switch (change.type) {
+      'message.created' => 'Pesan baru',
+      'loan.changed' => switch (loan.firstOrNull?.status) {
+        final status? => 'Peminjaman: ${status.label.toLowerCase()}',
+        null => 'Peminjaman diperbarui',
+      },
+      final type when type.endsWith('.created') =>
+        isFacility ? 'Laporan kerusakan baru' : 'Tiket baru masuk',
+      'ticket.assigned' => 'Petugas tiket diperbarui',
+      _ => switch (ticket?.status) {
+        TicketStatus.done =>
+          isFacility ? 'Work order selesai' : 'Tiket selesai',
+        TicketStatus.active =>
+          isFacility ? 'Work order diproses' : 'Tiket diproses',
+        TicketStatus.open => isFacility ? 'Work order dibuka' : 'Tiket dibuka',
+        _ => isFacility ? 'Work order diperbarui' : 'Tiket diperbarui',
+      },
+    };
+    final description = switch (ticket) {
+      final ticket? => '${ticket.number} · ${ticket.title}',
+      null when loan.isNotEmpty => loan.first.title,
+      null => isFacility ? 'Work order Building & Facility' : 'Tiket',
+    };
+    notifications.value = [
+      (
+        id: _nextNotificationId++,
+        title: title,
+        description: description,
+        ticketKey: key,
+        at: DateTime.now(),
+        read: false,
+      ),
+      ...notifications.value.take(49),
+    ];
+  }
+
   @override
   void dispose() {
+    _disposed = true;
+    _realtimeDebounce?.cancel();
+    _realtimeListener?.cancel();
+    _realtime?.dispose();
+    _changes.close();
     notifications.dispose();
     super.dispose();
   }

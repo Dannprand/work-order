@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../home/notifications_page.dart';
 import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
 import 'branding.dart';
 import 'helpdesk_controller.dart';
-import 'ui.dart' show compactButton;
+import 'processing_loading.dart';
+import 'ui.dart' show compactButton, showMessage;
 
 export 'design_system.dart';
 
@@ -35,14 +37,26 @@ class HelpdeskPageFrame extends StatelessWidget {
           notifications: controller.notifications,
           // Aksi lokal: langsung diterapkan tanpa overlay loading.
           onRead: (id) async => controller.markNotificationsRead(id),
-          onOpen: (ticketKey) {
-            final ticket = controller.findTicket(ticketKey);
-            if (ticket == null) return;
+          onOpen: (ticketKey) async {
+            // Tiket dari notifikasi bisa tidak ada di kedua daftar, misalnya
+            // tiket peminjaman atau work order yang sudah selesai.
+            HelpdeskTicket? ticket = controller.findTicket(ticketKey);
+            if (ticket == null) {
+              await ProcessingActions.run(context, () async {
+                try {
+                  ticket = await controller.fetchTicket(ticketKey);
+                } on ApiException catch (e) {
+                  if (context.mounted) showMessage(context, e.message);
+                }
+              });
+            }
+            final found = ticket;
+            if (found == null || !context.mounted) return;
             Navigator.of(context).push<void>(
               MaterialPageRoute(
                 builder: (_) => RequestDetailPage(
                   controller: controller,
-                  ticket: ticket,
+                  ticket: found,
                   isAssignedTask: controller.assignedTickets.any(
                     (task) => task.key == ticketKey,
                   ),

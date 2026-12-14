@@ -496,13 +496,13 @@ class _LoanManagePageState extends State<LoanManagePage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _StatusChip(
+                FilterChoiceChip(
                   label: 'Semua (${all.length})',
                   selected: _filter == null,
                   onSelected: () => setState(() => _filter = null),
                 ),
                 for (final status in statuses)
-                  _StatusChip(
+                  FilterChoiceChip(
                     label: '${status.label} (${count(status)})',
                     selected: _filter == status,
                     onSelected: () => setState(() => _filter = status),
@@ -514,32 +514,6 @@ class _LoanManagePageState extends State<LoanManagePage> {
         ),
       );
     },
-  );
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) => ChoiceChip(
-    showCheckmark: false,
-    label: Text(label),
-    selected: selected,
-    onSelected: (_) => onSelected(),
-    backgroundColor: paperRaised,
-    selectedColor: fieldFill,
-    side: selected ? const BorderSide(color: accentBlue) : BorderSide.none,
-    shape: panelShape(cut: AppCorner.small),
-    labelStyle: AppText.action.copyWith(color: selected ? accentBlue : muted),
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
   );
 }
 
@@ -1011,68 +985,202 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    int count(AssetStatus status) =>
-        assets.where((asset) => asset.status == status).length;
     final empty = placeholder(
       emptyTitle: 'Belum ada barang',
       empty: 'Barang inventaris IT akan muncul di sini.',
     );
     return RequestPageShell(
       title: 'Inventaris IT',
-      body: RefreshIndicator(
-        onRefresh: load,
-        child: ListView(
-          padding: pagePadding,
-          children: [
-            searchField('Cari nama, kode, lokasi, atau serial'),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _StatusChip(
-                  label: 'Semua (${assets.length})',
-                  selected: _filter == null,
-                  onSelected: () => setState(() => _filter = null),
-                ),
-                for (final status in AssetStatus.values)
-                  if (count(status) > 0)
-                    _StatusChip(
-                      label: '${status.label} (${count(status)})',
-                      selected: _filter == status,
-                      onSelected: () => setState(() => _filter = status),
-                    ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (empty != null)
-              empty
-            else
-              for (final (index, asset) in visible.indexed) ...[
-                if (index > 0) const SizedBox(height: 8),
-                RecordCard(
-                  cardKey: ValueKey('inventory-asset-${asset.id}'),
-                  leading: LeadingIcon(asset.icon),
-                  title: asset.name,
-                  subtitle: _assetLine(asset),
-                  status: _assetTag(asset.status),
-                  details: [
-                    if (asset.borrower != null)
-                      Text('Dipinjam ${asset.borrower}', style: AppText.meta),
-                    if (asset.serial != null)
-                      Text('Serial ${asset.serial}', style: AppText.meta),
-                  ],
-                  // Barang yang dipesan atau dipinjam diatur lewat peminjaman.
-                  onTap:
-                      asset.status == AssetStatus.available ||
-                          asset.status == AssetStatus.maintenance
-                      ? () => _toggle(asset)
-                      : null,
-                ),
-              ],
-          ],
-        ),
+      body: Column(
+        children: [
+          Expanded(child: _list(empty)),
+          BottomBar(
+            children: [
+              FilledButton.icon(
+                onPressed: _add,
+                style: primaryButton(),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Tambah barang'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
+
+  Future<void> _add() async {
+    final added = await showSheet<bool>(
+      context,
+      _AssetFormSheet(controller: controller),
+    );
+    if (added != true || !mounted) return;
+    showMessage(context, 'Barang ditambahkan.');
+    await load();
+  }
+
+  Widget _list(Widget? empty) {
+    int count(AssetStatus status) =>
+        assets.where((asset) => asset.status == status).length;
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(
+        padding: pagePadding,
+        children: [
+          searchField('Cari nama, kode, lokasi, atau serial'),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterChoiceChip(
+                label: 'Semua (${assets.length})',
+                selected: _filter == null,
+                onSelected: () => setState(() => _filter = null),
+              ),
+              for (final status in AssetStatus.values)
+                if (count(status) > 0)
+                  FilterChoiceChip(
+                    label: '${status.label} (${count(status)})',
+                    selected: _filter == status,
+                    onSelected: () => setState(() => _filter = status),
+                  ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (empty != null)
+            empty
+          else
+            for (final (index, asset) in visible.indexed) ...[
+              if (index > 0) const SizedBox(height: 8),
+              RecordCard(
+                cardKey: ValueKey('inventory-asset-${asset.id}'),
+                leading: LeadingIcon(asset.icon),
+                title: asset.name,
+                subtitle: _assetLine(asset),
+                status: _assetTag(asset.status),
+                details: [
+                  if (asset.borrower != null)
+                    Text('Dipinjam ${asset.borrower}', style: AppText.meta),
+                  if (asset.serial != null)
+                    Text('Serial ${asset.serial}', style: AppText.meta),
+                ],
+                // Barang yang dipesan atau dipinjam diatur lewat peminjaman.
+                onTap:
+                    asset.status == AssetStatus.available ||
+                        asset.status == AssetStatus.maintenance
+                    ? () => _toggle(asset)
+                    : null,
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Tambah barang inventaris IT. Galat validasi server tampil per isian.
+class _AssetFormSheet extends StatefulWidget {
+  const _AssetFormSheet({required this.controller});
+
+  final HelpdeskController controller;
+
+  @override
+  State<_AssetFormSheet> createState() => _AssetFormSheetState();
+}
+
+class _AssetFormSheetState extends State<_AssetFormSheet> {
+  final _form = GlobalKey<FormState>();
+  final _code = TextEditingController();
+  final _name = TextEditingController();
+  final _serial = TextEditingController();
+  final _location = TextEditingController();
+  ApiException? _error;
+
+  @override
+  void dispose() {
+    for (final field in [_code, _name, _serial, _location]) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _optional(TextEditingController field) {
+    final value = field.text.trim();
+    return value.isEmpty ? null : value;
+  }
+
+  Future<void> _save() async {
+    setState(() => _error = null);
+    if (!_form.currentState!.validate()) return;
+    var saved = false;
+    await ProcessingActions.run(context, () async {
+      try {
+        await widget.controller.createAsset(
+          code: _code.text.trim(),
+          name: _name.text.trim(),
+          serial: _optional(_serial),
+          location: _optional(_location),
+        );
+        saved = true;
+      } on ApiException catch (e) {
+        _error = e;
+      }
+    });
+    if (!mounted) return;
+    if (saved) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {});
+      if (_error case final error? when !error.isValidation) {
+        showMessage(context, error.message);
+      }
+    }
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label,
+    String key, {
+    bool required = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(
+      controller: controller,
+      style: AppText.field,
+      decoration: fieldStyle(required ? label : '$label (opsional)')
+          .copyWith(errorText: _error?.firstError(key)),
+      validator: required
+          ? (value) => (value?.trim().isEmpty ?? true)
+                ? 'Bagian ini wajib diisi.'
+                : null
+          : null,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => SheetFrame(
+    title: 'Tambah barang IT',
+    subtitle: 'Barang baru langsung berstatus tersedia untuk dipinjam.',
+    children: [
+      Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _field(_code, 'Kode barang', 'code', required: true),
+            _field(_name, 'Nama barang', 'name', required: true),
+            _field(_serial, 'Nomor seri', 'serial'),
+            _field(_location, 'Lokasi', 'location'),
+          ],
+        ),
+      ),
+      const SizedBox(height: 6),
+      FilledButton(
+        onPressed: _save,
+        style: primaryButton(),
+        child: const Text('Simpan barang'),
+      ),
+    ],
+  );
 }

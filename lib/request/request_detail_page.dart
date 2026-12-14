@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../shared/helpdesk_controller.dart';
@@ -34,10 +36,25 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   HelpdeskTicket get _ticket =>
       widget.controller.findTicket(widget.ticket.key) ?? widget.ticket;
 
+  StreamSubscription<void>? _changes;
+
   @override
   void initState() {
     super.initState();
     _load();
+    // Daftar yang dimuat ulang hanya berisi ringkasan; rincian dan riwayat
+    // perlu dimuat lagi saat tiket ini berubah di server.
+    _changes = widget.controller.changes
+        .where(
+          (change) => HelpdeskController.changeKey(change) == widget.ticket.key,
+        )
+        .listen((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _changes?.cancel();
+    super.dispose();
   }
 
   /// Daftar hanya memuat ringkasan; rincian, lampiran dan riwayat dimuat

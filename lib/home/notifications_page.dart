@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../request/request_model.dart';
 import '../request/request_page_shell.dart';
+import '../request/request_widgets.dart' show formatTicketDate;
 import '../shared/branding.dart';
 import '../shared/notification_model.dart';
 import '../shared/ui.dart';
@@ -239,6 +240,8 @@ class _NotificationCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(item.description, style: AppText.meta),
+                        const SizedBox(height: 4),
+                        Text(formatTicketDate(item.at), style: AppText.meta),
                       ],
                     ),
                   ),

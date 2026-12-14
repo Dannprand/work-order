@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../facility/facility_job_model.dart';
+
 import '../shared/design_system.dart';
 
 /// Gambar tiket: dari server (dimuat dengan token) atau foto yang baru
@@ -84,7 +86,14 @@ enum Urgency {
   final String label;
 }
 
-typedef TicketEvent = ({String title, String actor, DateTime at, String? note});
+/// Satu entri riwayat. [photos] berisi foto progres work order.
+typedef TicketEvent = ({
+  String title,
+  String actor,
+  DateTime at,
+  String? note,
+  List<TicketAttachment> photos,
+});
 
 class HelpdeskTicket {
   const HelpdeskTicket({
@@ -106,6 +115,7 @@ class HelpdeskTicket {
     this.details = const {},
     this.events = const [],
     this.isLoan = false,
+    this.facility,
   });
 
   final int id;
@@ -130,6 +140,9 @@ class HelpdeskTicket {
   final List<TicketEvent> events;
   final bool isLoan;
 
+  /// Hanya untuk work order Building & Facility.
+  final FacilityJobInfo? facility;
+
   /// Kunci unik lintas sumber, karena tiket dan work order bisa berbagi id.
   String get key => '${source.name}-$id';
 
@@ -141,7 +154,13 @@ class HelpdeskTicket {
 
   /// Riwayat selalu diawali pembuatan tiket.
   List<TicketEvent> get history => [
-    (title: 'Tiket dibuat', actor: requestedBy, at: createdAt, note: null),
+    (
+      title: isFacility ? 'Laporan dibuat' : 'Tiket dibuat',
+      actor: requestedBy,
+      at: createdAt,
+      note: null,
+      photos: const [],
+    ),
     ...events,
   ];
 
