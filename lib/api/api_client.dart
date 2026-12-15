@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
@@ -49,6 +49,13 @@ class ApiClient {
 
   final http.Client _http;
   final TokenStore _store;
+
+  /// Mencetak setiap request ke konsol `flutter run` (hanya mode debug):
+  /// method, path, status, durasi, dan *bentuk* JSON balasan (nama field +
+  /// tipe, tanpa nilai) untuk mencocokkan field server dengan `api_mapping`.
+  /// Nilai tidak dicetak supaya token dan data pribadi tidak masuk log.
+  /// Test mematikannya di `flutter_test_config.dart`.
+  static bool debugLog = kDebugMode;
 
   /// Dipanggil saat server membalas 401 (token kedaluwarsa atau dicabut),
   /// supaya aplikasi bisa kembali ke halaman login.
@@ -583,22 +590,82 @@ class ApiClient {
     // Server tetap membalas galat sebagai JSON selama Accept-nya JSON.
     if (!acceptJson) request.headers['Accept'] = '*/*, application/json';
 
+    final started = DateTime.now();
+    final label = '$method ${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}';
     final http.Response response;
     try {
       response = await http.Response.fromStream(
         await _http.send(request).timeout(ApiConfig.requestTimeout),
       ).timeout(ApiConfig.requestTimeout);
     } on TimeoutException {
+      _log('$label → timeout');
       throw const ApiException(null, 'Server tidak merespons. Coba lagi.');
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      _log('$label → tidak terhubung (${e.message})');
       throw const ApiException(
         null,
         'Tidak dapat terhubung ke server. Periksa koneksi jaringan.',
       );
     }
 
-    if (response.statusCode >= 400) throw _error(response);
+    if (debugLog) {
+      final ms = DateTime.now().difference(started).inMilliseconds;
+      _log('$label → ${response.statusCode} (${ms}ms) ${_bodyShape(response)}');
+    }
+    if (response.statusCode >= 400) {
+      final error = _error(response);
+      _log('$label → galat ditampilkan: ${error.message}');
+      throw error;
+    }
     return response;
+  }
+
+  static void _log(String line) {
+    if (debugLog) debugPrint('[API] $line', wrapWidth: 900);
+  }
+
+  /// Bentuk balasan untuk log: JSON → struktur field, selain itu tipe + ukuran.
+  static String _bodyShape(http.Response response) {
+    if (response.bodyBytes.isEmpty) return '(kosong)';
+    final type = response.headers['content-type'] ?? '';
+    if (!type.contains('json')) {
+      return '[$type, ${response.bodyBytes.length} B]';
+    }
+    try {
+      return jsonShape(jsonDecode(utf8.decode(response.bodyBytes)));
+    } on FormatException {
+      return '[JSON tidak valid, ${response.bodyBytes.length} B]';
+    }
+  }
+
+  /// `{"data":[{"id":1,"name":"A"}],"token":"x"}` → `{data: [1× {id: int,
+  /// name: str}], token: str}`.
+  @visibleForTesting
+  static String jsonShape(Object? value, [int depth = 0]) => switch (value) {
+    null => 'null',
+    bool() => 'bool',
+    int() => 'int',
+    double() => 'double',
+    String() => 'str',
+    List() when value.isEmpty => '[]',
+    // Elemen daftar bisa berbeda bentuk; gabungkan field dari semuanya.
+    List() => '[${value.length}× ${jsonShape(_mergeMaps(value), depth)}]',
+    Map() when depth >= 5 => '{…}',
+    Map() =>
+      '{${[for (final MapEntry(:key, value: v) in value.entries) '$key: ${jsonShape(v, depth + 1)}'].join(', ')}}',
+    _ => value.runtimeType.toString(),
+  };
+
+  static Object? _mergeMaps(List<Object?> list) {
+    if (!list.every((e) => e is Map)) return list.first;
+    final merged = <String, Object?>{};
+    for (final item in list.cast<Map>()) {
+      for (final MapEntry(:key, :value) in item.entries) {
+        // Pakai contoh yang bukan null bila ada, supaya tipenya terlihat.
+        if (merged[key] == null) merged['$key'] = value;
+      }
+    }
+    return merged;
   }
 
   Json _json(http.Response response) {

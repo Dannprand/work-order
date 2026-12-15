@@ -212,11 +212,12 @@ class HelpdeskController extends ChangeNotifier {
   /// kedua daftar. Mengembalikan pesan galat bila gagal.
   Future<String?> loadTicket(HelpdeskTicket ticket) async {
     try {
-      final path = ticket.isFacility ? 'facility-jobs' : 'tickets';
-      final (detail, activities) = await (
-        api.get('$path/${ticket.id}'),
-        api.get('$path/${ticket.id}/activities'),
-      ).wait;
+      final (detail, activities) = ticket.isFacility
+          ? await (
+              api.facilityJob(ticket.id),
+              api.facilityJobActivities(ticket.id),
+            ).wait
+          : await (api.ticket(ticket.id), api.ticketActivities(ticket.id)).wait;
       final json = (detail['data'] ?? detail) as Json;
       final events = eventsFromJson(activities['data'], api);
 
@@ -770,11 +771,13 @@ class HelpdeskController extends ChangeNotifier {
     }
   }
 
-  /// Tiket `kind = loan` untuk membuka percakapan peminjaman.
+  /// Tiket `kind = loan` untuk membuka percakapan peminjaman. Hanya dipanggil
+  /// untuk peminjaman yang punya tiket.
   Future<HelpdeskTicket> loanTicket(Loan loan) async {
-    final known = findTicket('ticket-${loan.ticketId}');
+    final ticketId = loan.ticketId!;
+    final known = findTicket('ticket-$ticketId');
     if (known != null) return known;
-    final json = await api.get('tickets/${loan.ticketId}');
+    final json = await api.ticket(ticketId);
     return ticketFromJson(
       (json['data'] ?? json) as Json,
       api,
@@ -903,11 +906,10 @@ class HelpdeskController extends ChangeNotifier {
   /// misalnya tiket peminjaman. Melempar [ApiException].
   Future<HelpdeskTicket?> fetchTicket(String key) async {
     if (findTicket(key) case final known?) return known;
-    final [source, id] = key.split('-');
+    final [source, rawId] = key.split('-');
+    final id = int.parse(rawId);
     final isFacility = source == TicketSource.facility.name;
-    final json = await api.get(
-      '${isFacility ? 'facility-jobs' : 'tickets'}/$id',
-    );
+    final json = await (isFacility ? api.facilityJob(id) : api.ticket(id));
     final data = (json['data'] ?? json) as Json;
     final ticket = isFacility
         ? facilityJobFromJson(
@@ -1054,6 +1056,13 @@ class HelpdeskController extends ChangeNotifier {
       ),
       ...notifications.value.take(49),
     ];
+  }
+
+  /// Request yang masih berjalan bisa selesai setelah logout (mis. 401 di
+  /// tengah pull-to-refresh menutup sesi); hasilnya diabaikan saja.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   @override
