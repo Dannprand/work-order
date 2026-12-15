@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Biru header (`blue` di design_system.dart), sama dengan splash Flutter. -->
-    <color name="splash_background">#3E4999</color>
+    <color name="splash_background">#1F5F8F</color>
 </resources>

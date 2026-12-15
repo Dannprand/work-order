@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_mapping.dart';
-import '../request/request_page_shell.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
+import 'auth_scaffold.dart';
 
 final _nikPattern = RegExp(r'^[A-Za-z0-9]{3,30}$');
 final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -78,11 +78,6 @@ mixin _ServerErrors<T extends StatefulWidget> on State<T> {
   InputDecoration fieldFor(String label, String field, {String? hint}) =>
       fieldStyle(label, hint: hint).copyWith(errorText: errorFor(field));
 }
-
-Widget _formList(List<Widget> children) => ListView(
-  padding: const EdgeInsets.fromLTRB(pageInset, 16, pageInset, 24),
-  children: children,
-);
 
 // ---------------------------------------------------------------------------
 // Daftar akun
@@ -328,14 +323,14 @@ class _RegisterPageState extends State<RegisterPage>
   );
 
   @override
-  Widget build(BuildContext context) => RequestPageShell(
-    title: 'Daftar akun',
-    body: _formList([
+  Widget build(BuildContext context) => AuthScaffold(
+    children: [
+      const AuthTitle('Daftar akun', subtitle: 'Ciputra Hospital Helpdesk'),
       switch (_sent) {
         null => _detailsStep(),
         final sent => _codeStep(sent),
       },
-    ]),
+    ],
   );
 }
 
@@ -380,9 +375,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
   void _openReset() => pushPage(context, ResetPasswordPage(api: widget.api));
 
   @override
-  Widget build(BuildContext context) => RequestPageShell(
-    title: 'Lupa kata sandi',
-    body: _formList([
+  Widget build(BuildContext context) => AuthScaffold(
+    children: [
+      const AuthTitle('Lupa kata sandi'),
       if (_sent) ...[
         const Text('Periksa email Anda', style: AppText.intro),
         const SizedBox(height: 8),
@@ -445,7 +440,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
             ],
           ),
         ),
-    ]),
+    ],
   );
 }
 
@@ -498,9 +493,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage>
   }
 
   @override
-  Widget build(BuildContext context) => RequestPageShell(
-    title: 'Atur ulang kata sandi',
-    body: _formList([
+  Widget build(BuildContext context) => AuthScaffold(
+    children: [
+      const AuthTitle('Atur ulang kata sandi'),
       Form(
         key: _form,
         onChanged: clearErrors,
@@ -556,6 +551,6 @@ class _ResetPasswordPageState extends State<ResetPasswordPage>
           ],
         ),
       ),
-    ]),
+    ],
   );
 }

@@ -1,13 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:lottie/lottie.dart';
 
 import '../api/api_client.dart';
 import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
 import 'account_pages.dart';
+import 'auth_scaffold.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.api, required this.onSignIn});
@@ -55,77 +53,13 @@ class _LoginPageState extends State<LoginPage> {
     if (error != null && mounted) setState(() => _credentialsError = error);
   }
 
-  // Form langsung berada di atas lembar isi; hanya bidang input yang putih.
+  // Gambar gedung mengambil porsi lebih besar di Login, karena ini layar
+  // pertama yang dilihat; halaman akun lain memakai gambar yang lebih pendek.
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: DecoratedBox(
-      decoration: helpdeskBackground,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final viewportHeight = constraints.maxHeight;
-          final headerHeight = math.max(220.0, viewportHeight * 0.5);
-          final sheetHeight = math.max(0.0, viewportHeight - headerHeight);
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: viewportHeight),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: headerHeight,
-                    // Logo menumpuk di pojok kiri atas ilustrasi agar tidak
-                    // memakan satu baris sendiri.
-                    child: const CurvedHeader(
-                      padding: EdgeInsets.fromLTRB(pageInset, 8, pageInset, 4),
-                      child: Stack(
-                        children: [
-                          Center(child: _HelpdeskIllustration()),
-                          AppLogo(size: 34, color: Colors.white),
-                        ],
-                      ),
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: sheetHeight),
-                    child: HeaderSheet(
-                      child: SafeArea(
-                        top: false,
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 424),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                pageInset,
-                                24,
-                                pageInset,
-                                0,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Padding(
-                                    // Tanpa kartu, jadi cukup sedikit inset tambahan.
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    child: _buildForm(context),
-                                  ),
-                                  const _LoginFooter(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    ),
+  Widget build(BuildContext context) => AuthScaffold(
+    heroFraction: 0.38,
+    showBack: false,
+    children: [_buildForm(context), const _LoginFooter()],
   );
 
   Widget _buildForm(BuildContext context) => Form(
@@ -224,30 +158,30 @@ InputDecoration _fieldDecoration(String label, IconData icon) =>
       suffixIconColor: muted,
     );
 
-class _HelpdeskIllustration extends StatelessWidget {
-  const _HelpdeskIllustration();
-
-  @override
-  Widget build(BuildContext context) => Lottie.asset(
-    'assets/animations/Help desk - transparent.lottie',
-    width: 150,
-    height: 150,
-    fit: BoxFit.contain,
-    repeat: true,
-    animate: !MediaQuery.disableAnimationsOf(context),
-  );
-}
-
 class _FormBrand extends StatelessWidget {
   const _FormBrand();
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Row(
     children: [
-      Text('Login', style: AppText.figure.copyWith(fontSize: 26)),
-      const SizedBox(height: 4),
-      const Text('Ciputra Hospital Helpdesk', style: AppText.meta),
+      // Tempat mendarat logo putih dari Splash (Hero), kini berwarna asli.
+      const AppLogo(size: 44),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Login',
+                style: AppText.figure.copyWith(fontSize: 26),
+              ),
+            ),
+            const Text('Ciputra Hospital Helpdesk', style: AppText.meta),
+          ],
+        ),
+      ),
     ],
   );
 }

@@ -64,15 +64,21 @@ class _RequestPageHeader extends StatelessWidget {
 /// Tombol kembali bulat tembus pandang di atas header biru, sama di semua
 /// halaman turunan.
 class BackCircleButton extends StatelessWidget {
-  const BackCircleButton({super.key});
+  const BackCircleButton({super.key, this.onPhoto = false});
+
+  /// Di atas foto warnanya tidak bisa diandalkan, jadi tombolnya putih
+  /// pekat dengan ikon gelap agar selalu terbaca.
+  final bool onPhoto;
 
   @override
   Widget build(BuildContext context) => IconButton.filled(
     tooltip: 'Kembali',
     onPressed: () => Navigator.maybePop(context),
     style: IconButton.styleFrom(
-      backgroundColor: Colors.white.withValues(alpha: 0.16),
-      foregroundColor: Colors.white,
+      backgroundColor: onPhoto
+          ? fieldFill
+          : Colors.white.withValues(alpha: 0.16),
+      foregroundColor: onPhoto ? ink : Colors.white,
       fixedSize: const Size.square(44),
     ),
     icon: const Icon(Icons.chevron_left_rounded, size: 24),

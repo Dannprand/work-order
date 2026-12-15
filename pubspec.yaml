@@ -34,7 +34,6 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  lottie: ^3.8.2
   image_picker: ^1.2.4
   http: ^1.7.0
   flutter_secure_storage: ^11.2.0
@@ -63,14 +62,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/animations/Help desk - transparent.lottie
     - assets/fonts/OFL-Poppins.txt
     - assets/fonts/OFL-JetBrainsMono.txt
-    - assets/images/epson.jpg
     - assets/images/helpdesk_logo.png
     - assets/images/helpdesk_logo_icon.png
-    - assets/images/hp.jpg
-    - assets/images/thermal.jpg
+    - assets/images/login_hero.jpg
   fonts:
     # Poppins tidak punya versi variable; setiap bobot yang dipakai di-bundle.
     - family: Poppins

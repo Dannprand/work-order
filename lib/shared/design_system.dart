@@ -2,52 +2,55 @@ import 'package:flutter/material.dart';
 
 /// Satu sumber token visual Ciputra Hospital Helpdesk.
 ///
-/// Nilai mengikuti tema Dusk versi terang di `DESIGN.md`. File lain cukup
-/// memakai konstanta di sini, jangan menulis ulang warna atau ukuran mentah.
+/// Nilai mengikuti `DESIGN.md`: struktur tema Dusk versi terang dengan palet
+/// biru langit dari ilustrasi gedung Ciputra Hospital Surabaya (hue 205-211).
+/// File lain cukup memakai konstanta di sini, jangan menulis ulang warna atau
+/// ukuran mentah.
 
 // ---------------------------------------------------------------------------
 // Warna
 // ---------------------------------------------------------------------------
 
-/// Teks utama (Dusk `well-ink`).
-const ink = Color(0xff151820);
+/// Teks utama: biru-hitam fasad kaca gedung.
+const ink = Color(0xff13202c);
 
-/// Teks pendukung abu-abu dingin.
-const muted = Color(0xff545b69);
+/// Teks pendukung abu-abu kebiruan (6.2:1 pada `mist`).
+const muted = Color(0xff4d5c6a);
 
-/// Biru periwinkle dalam: satu aksi utama per layar, navigasi aktif, fokus
-/// (Dusk `accent-deep`, kontras 7.0:1 pada `mist`).
-const blue = Color(0xff3e4999);
+/// Biru langit yang didalamkan: satu aksi utama per layar, navigasi aktif,
+/// fokus (6.1:1 pada `mist`, teks putih 6.8:1).
+const blue = Color(0xff1f5f8f);
 
 /// Aksi tiket memakai sinyal yang sama.
 const accentBlue = blue;
 
-/// Konteks tugas yang ditugaskan kepada saya: biru yang lebih dalam.
-const navy = Color(0xff2c337b);
+/// Konteks tugas yang ditugaskan kepada saya: biru fasad yang lebih dalam.
+const navy = Color(0xff173452);
 
-/// Latar halaman: abu-abu kebiruan pucat (seperti Affirm), selaras dengan
-/// biru utama; kartu putih berdiri di atasnya tanpa garis.
-const mist = Color(0xfff1f3f7);
+/// Latar halaman: langit pucat, selaras dengan biru utama; kartu putih
+/// berdiri di atasnya tanpa garis.
+const mist = Color(0xffeef3f7);
 
 /// Latar tingkat dua: baki segmented control dan isian.
-const paperRaised = Color(0xffe6e9f0);
+const paperRaised = Color(0xffe1e9f0);
 
-/// Pemisah baris dan bingkai tipis (Dusk `well-rule`).
-const ticketLine = Color(0xffdce0e8);
+/// Pemisah baris dan bingkai tipis.
+const ticketLine = Color(0xffd8e1e9);
 
 /// Muka kartu dan tombol sekunder (Dusk `card`).
 const fieldFill = Color(0xffffffff);
 
-/// Basuhan periwinkle untuk pilihan aktif (Dusk `accent-soft`).
-const softBlue = Color(0xffd9e0fb);
+/// Basuhan biru langit untuk pilihan aktif.
+const softBlue = Color(0xffd4e6f2);
 
 /// Tombol nonaktif dan baki yang lebih dalam.
-const paperSunken = Color(0xffdde1e9);
+const paperSunken = Color(0xffd6e0e9);
 
 /// Garis yang lebih tegas: pegangan lembar bawah, border tombol sekunder.
-const ruleStrong = Color(0xffbfc6d1);
+const ruleStrong = Color(0xffb7c5d1);
 
-/// Sinyal kedua Dusk: apricot untuk yang terbuka atau menunggu. Teks memakai
+/// Sinyal kedua: apricot, cahaya senja di ilustrasi gedung, untuk yang
+/// terbuka atau menunggu. Teks memakai
 /// `apricotInk` (5.7:1 pada kartu); `apricot` hanya di atas slate.
 const apricot = Color(0xfff4ba87);
 const apricotInk = Color(0xff985521);
@@ -71,23 +74,23 @@ const ratingStar = Color(0xffb57c0f);
 // Slate: satu-satunya permukaan gelap, paling banyak satu per layar
 // ---------------------------------------------------------------------------
 
-/// Panel gelap: ringkasan Beranda dan slip detail tiket (Dusk `paper`).
-const slate = Color(0xff151820);
+/// Panel gelap (penampil foto): biru-hitam fasad.
+const slate = Color(0xff13202c);
 
 /// Bagian terangkat di atas slate.
-const slateRaised = Color(0xff1f2330);
+const slateRaised = Color(0xff1d2d3c);
 
 /// Teks utama di atas slate.
 const slateInk = Color(0xfff4f1ed);
 
-/// Teks pendukung di atas slate (kontras 7.1:1).
-const slateMuted = Color(0xff999fa9);
+/// Teks pendukung di atas slate (kontras 6.8:1).
+const slateMuted = Color(0xff9aa8b5);
 
-/// Periwinkle terang: sinyal biru di atas slate (9.1:1).
-const slateSignal = Color(0xffa0b0f4);
+/// Biru langit terang: sinyal biru di atas slate (9.3:1).
+const slateSignal = Color(0xff9cc8e6);
 
 /// Lapisan penghalang layar saat memproses (`mist`, nyaris pekat).
-const processingScrim = Color(0xeaf1f3f7);
+const processingScrim = Color(0xeaeef3f7);
 
 // ---------------------------------------------------------------------------
 // Tata letak dan bentuk

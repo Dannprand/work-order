@@ -31,7 +31,6 @@ import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
 import 'package:helpdesk/shared/ui.dart' show PanelRow, pushPage;
 import 'package:helpdesk/home/home_page.dart';
-import 'package:lottie/lottie.dart';
 
 import 'fake_backend.dart';
 
@@ -198,11 +197,6 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
-    await tester.runAsync(
-      () =>
-          AssetLottie('assets/animations/Help desk - transparent.lottie')
-              .load(),
-    );
     final backend = FakeBackend();
     await tester.pumpWidget(MyApp(api: backend.client()));
     expect(
@@ -212,14 +206,16 @@ void main() {
     expect(find.byKey(const ValueKey('splash-logo')), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('animated-splash-screen')), findsNothing);
+    // Ilustrasi gedung menggantikan animasi; logo dan judul ada di lembar.
+    expect(find.byKey(const ValueKey('auth-hero')), findsOneWidget);
+    expect(find.byType(CurvedHeader), findsNothing);
+    // Gambar mulai dari atas layar dan berlanjut di belakang lengkung
+    // lembar; logo ada di lembar, bukan di atas bagian gambar yang terlihat.
+    final hero = tester.getRect(find.byKey(const ValueKey('auth-hero')));
+    expect(hero.top, 0);
     expect(
-      tester.getSize(find.byType(CurvedHeader)).height,
-      closeTo(tester.getSize(find.byType(Scaffold)).height / 2, 1),
-    );
-    final illustration = tester.widget<RawLottie>(find.byType(RawLottie));
-    expect(
-      illustration.composition?.duration.inMilliseconds,
-      closeTo(3000, 50),
+      tester.getTopLeft(find.byType(AppLogo)).dy,
+      greaterThan(hero.bottom - sheetRadius.topLeft.y),
     );
     expect(find.text('Version 1.0.0'), findsOneWidget);
 
@@ -277,7 +273,7 @@ void main() {
     expect(find.text('Tugas saya'), findsOneWidget);
     expect(find.text('WO-0103'), findsOneWidget);
     expect(find.text('WO-0104'), findsNothing);
-    expect(_filterColor(tester), const Color(0xff2c337b));
+    expect(_filterColor(tester), navy);
 
     await _openTab(tester, 'Beranda');
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
@@ -324,7 +320,7 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
     await tester.tap(find.text('Terapkan'));
     await tester.pumpAndSettle();
-    expect(_filterColor(tester), const Color(0xff3e4999));
+    expect(_filterColor(tester), blue);
     expect(find.text('Penggantian keyboard'), findsOneWidget);
     expect(find.text('Printer administrasi offline'), findsNothing);
 
@@ -432,10 +428,7 @@ void main() {
     final requestBubble = tester.widget<Container>(
       find.byKey(const ValueKey('outgoing-chat-bubble')),
     );
-    expect(
-      (requestBubble.decoration! as BoxDecoration).color,
-      const Color(0xff3e4999),
-    );
+    expect((requestBubble.decoration! as BoxDecoration).color, blue);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kembali'));
@@ -504,10 +497,7 @@ void main() {
     final taskBubble = tester.widget<Container>(
       find.byKey(const ValueKey('outgoing-chat-bubble')),
     );
-    expect(
-      (taskBubble.decoration! as BoxDecoration).color,
-      const Color(0xff2c337b),
-    );
+    expect((taskBubble.decoration! as BoxDecoration).color, navy);
   });
 
   testWidgets('Chat memuat pesan server dan menandai pesan saya', (
