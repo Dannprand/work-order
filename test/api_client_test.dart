@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/api/api_client.dart';
+import 'package:helpdesk/api/api_mapping.dart';
+import 'package:helpdesk/loan/loan_model.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 
 import 'fake_backend.dart';
@@ -38,5 +40,99 @@ void main() {
     controller.dispose();
 
     expect(await pending, isNotNull);
+  });
+
+  // Bentuk-bentuk di bawah disalin dari log perangkat (15-12-2026).
+  group('Bentuk asli server', () {
+    final api = FakeBackend().client();
+
+    test('metadata.staff memakai unit_ids', () {
+      final [member] = staffFromMetadata({
+        'staff': [
+          {
+            'id': 4,
+            'name': 'Andi',
+            'role': 'staff',
+            'unit_ids': [1, 3],
+          },
+        ],
+      });
+      expect((member.id, member.name), (4, 'Andi'));
+      expect(member.unitIds, [1, 3]);
+    });
+
+    test('peminjaman: kondisi dan catatan pengembalian terbaca', () {
+      final loan = loanFromJson({
+        'id': 1,
+        'ticket_id': 9,
+        'requester_id': 3,
+        'status': 'returned',
+        'due_at': '2026-12-20T00:00:00.000000Z',
+        'checked_out_at': '2026-12-10T02:00:00.000000Z',
+        'returned_at': '2026-12-12T02:00:00.000000Z',
+        'purpose': 'Rapat',
+        'return_note': 'Lengkap dengan charger',
+        'created_at': '2026-12-09T02:00:00.000000Z',
+        'ticket': {'id': 9, 'number': 'TK-0009', 'title': 'Pinjam'},
+        'requester': {
+          'id': 3,
+          'name': 'Rina',
+          'department': {'id': 2, 'name': 'Keuangan'},
+        },
+        'items': [
+          {
+            'id': 1,
+            'asset_id': 7,
+            'return_condition': 'damaged',
+            'asset': {'id': 7, 'code': 'LP-01', 'name': 'Laptop'},
+          },
+        ],
+      });
+      expect(loan.note, 'Lengkap dengan charger');
+      expect(loan.items.single.condition, LoanCondition.damaged);
+      expect(loan.until, isNotNull);
+      expect(loan.ticketId, 9);
+    });
+
+    test('riwayat work order: detail menjadi catatan', () {
+      final events = eventsFromJson([
+        {
+          'id': 1,
+          'action': 'progress',
+          'detail': 'Kabel diganti',
+          'created_at': '2026-12-15T02:00:00.000000Z',
+          'user': {'id': 5, 'name': 'Budi'},
+          'photos': [],
+        },
+      ], api);
+      expect(events.single.note, 'Kabel diganti');
+      expect(events.single.actor, 'Budi');
+    });
+
+    test('dashboard tiket', () {
+      final stats = dashboardFromJson({
+        'counts': {'complete': 5, 'in_progress': 2, 'open': 1},
+        'total': 8,
+        'unassigned': 1,
+        'my_tasks': 2,
+        'open_tickets': [{}, {}],
+        'volume': {
+          'weekday': [0, 0, 0, 0, 0, 0, 0],
+          'daily': [
+            {'date': '2026-12-01', 'n': 3},
+            {'date': '2026-12-02', 'n': 5},
+          ],
+        },
+        'assets_total': 9,
+        'loans_pending': 1,
+        'facility_open': 4,
+      });
+      expect(stats.total, 8);
+      expect(stats.untaken, 1);
+      expect([for (final d in stats.volume) d.count], [3, 5]);
+      expect(stats.loans, [(label: 'Menunggu persetujuan', value: 1)]);
+      expect(stats.itAssets, [(label: 'Total', value: 9)]);
+      expect(stats.facilityJobs, [(label: 'Masih terbuka', value: 4)]);
+    });
   });
 }

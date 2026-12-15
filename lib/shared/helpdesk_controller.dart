@@ -60,13 +60,18 @@ class HelpdeskController extends ChangeNotifier {
           _metadata['it_unit_id'] != null &&
           _user['department_id'] == _metadata['it_unit_id']);
 
-  /// Staf Building & Facility (dan Super Admin) mengelola inventaris
-  /// Building & Facility.
+  /// Staf Building & Facility (dan Super Admin) mengelola work order dan
+  /// inventaris Building & Facility. Server menentukannya lewat
+  /// `metadata.facility_access`; departemen hanya cadangan bila tidak ada.
   bool get isFacilityStaff =>
       _user['role'] == 'super_admin' ||
       (_user['role'] == 'staff' &&
-          _metadata['facility_unit_id'] != null &&
-          _user['department_id'] == _metadata['facility_unit_id']);
+          switch (_metadata['facility_access']) {
+            final bool access => access,
+            _ =>
+              _metadata['facility_unit_id'] != null &&
+                  _user['department_id'] == _metadata['facility_unit_id'],
+          });
 
   Json _metadata = const {};
   List<ServiceUnit> serviceUnits = const [];
@@ -313,9 +318,9 @@ class HelpdeskController extends ChangeNotifier {
     for (final member in staffFromMetadata(_metadata))
       if (member.id != userId &&
           !ticket.assigneeIds.contains(member.id) &&
-          (member.unitId == null ||
+          (member.unitIds.isEmpty ||
               ticket.unitId == null ||
-              member.unitId == ticket.unitId))
+              member.unitIds.contains(ticket.unitId)))
         member,
   ];
 

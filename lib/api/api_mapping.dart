@@ -71,21 +71,18 @@ String urgencyToApi(Urgency urgency) => switch (urgency) {
 };
 
 /// `metadata.staff`: orang yang bisa ditambahkan atau menerima pengalihan.
-/// Bentuknya belum pernah terlihat dari server; unit dibaca dari
-/// `department_id`, `department.id` atau `unit_id`.
+/// Server mengirim `{ id, name, role, unit_ids: [..] }` (terlihat
+/// 15-12-2026); `department_id` tetap dibaca sebagai cadangan.
 List<StaffMember> staffFromMetadata(Json metadata) => [
   for (final person in _list(metadata['staff']))
     if ((_int(person['id']), _name(person)) case (final id?, final name?))
       (
         id: id,
         name: name,
-        unitId:
-            _int(person['department_id']) ??
-            switch (person['department']) {
-              final Map<String, dynamic> department => _int(department['id']),
-              _ => null,
-            } ??
-            _int(person['unit_id']),
+        unitIds: switch (person['unit_ids']) {
+          final List<dynamic> ids => [for (final unit in ids) ?_int(unit)],
+          _ => [?_int(person['department_id'])],
+        },
       ),
 ];
 
@@ -192,7 +189,7 @@ HelpdeskTicket ticketFromJson(
     assignedStaff: [
       for (final a in assignees)
         if ((_int(a['id']), _name(a)) case (final id?, final name?))
-          (id: id, name: name, unitId: null),
+          (id: id, name: name, unitIds: const []),
     ],
     unitId: switch (json['unit']) {
       final Map<String, dynamic> unit => _int(unit['id']),
@@ -425,7 +422,10 @@ List<TicketEvent> eventsFromJson(Object? activities, ApiClient api) {
       },
       actor: _name(activity['user'] ?? activity['actor']) ?? '-',
       at: _date(activity['created_at']),
-      note: _text(activity['note']) ?? _text(activity['body']),
+      note:
+          _text(activity['note']) ??
+          _text(activity['body']) ??
+          _text(activity['detail']),
       photos: _images(activity['photos'], api),
     ));
   }
@@ -622,7 +622,8 @@ Loan loanFromJson(Json json) {
                 ? item['asset'] as Json
                 : item,
           ),
-          condition: switch (item['condition'] ??
+          condition: switch (item['return_condition'] ??
+              item['condition'] ??
               (item['pivot'] is Map ? item['pivot']['condition'] : null)) {
             'good' => LoanCondition.good,
             'damaged' => LoanCondition.damaged,
@@ -635,7 +636,7 @@ Loan loanFromJson(Json json) {
     borrowedAt: _optionalDate(json['checked_out_at'] ?? json['borrowed_at']),
     returnedAt: _optionalDate(json['returned_at']),
     until: _optionalDate(json['due_at'] ?? json['until']),
-    note: _text(json['note']),
+    note: _text(json['return_note']) ?? _text(json['note']),
     ticketId:
         _int(json['ticket_id']) ??
         (ticket is Map ? _int(ticket['id']) : null) ??
@@ -921,11 +922,11 @@ RegisterCode registerCodeFromJson(Json json, {required String email}) => (
 
 // ------------------------------------------------------------- Dashboard
 //
-// Postman hanya menyebut isi `GET /dashboard` (mode, hitungan, tiket yang
-// belum diambil, tugas saya, volume tiket, angka peminjaman; untuk
-// Building & Facility: hitungan work order, yang belum diambil, kondisi
-// inventaris) tanpa contoh balasan. Nama field di bawah adalah dugaan yang
-// longgar; bagian yang tidak terbaca tidak ditampilkan.
+// Bentuk dashboard tiket terlihat dari server pada 15-12-2026: `counts`,
+// `total`, `unassigned`, `my_tasks`, `volume.daily[{date, n}]`,
+// `loans_*`, `assets_*`, `facility_open`/`facility_new`. Mode Building &
+// Facility (`mode: facility`) belum pernah terlihat, jadi nama lain tetap
+// dicoba; bagian yang tidak terbaca tidak ditampilkan.
 
 /// `from`/`to` (YYYY-MM-DD, tanggal Jakarta) untuk [period].
 ({String? from, String? to}) dashboardRangeToApi(
@@ -994,20 +995,24 @@ DashboardStats dashboardFromJson(Json json) {
     }
   }
 
+  final rawVolume =
+      data['volume'] ?? data['ticket_volume'] ?? data['tickets_per_day'];
+  // Server mengirim `volume: { weekday, hour, daily }`; yang dipakai harian.
+  final volumeSource = rawVolume is Map && rawVolume['daily'] != null
+      ? rawVolume['daily']
+      : rawVolume;
   final volume = <DashboardDay>[
-    for (final (key, count) in _countEntries(
-      data['volume'] ?? data['ticket_volume'] ?? data['tickets_per_day'],
-    ))
+    for (final (key, count) in _countEntries(volumeSource))
       if (DateTime.tryParse(key) case final day?) (day: day, count: count),
   ]..sort((a, b) => a.day.compareTo(b.day));
   // Bentuk daftar memakai `date`/`day` sebagai kunci tanggal.
   if (volume.isEmpty) {
-    for (final item in _list(
-      data['volume'] ?? data['ticket_volume'] ?? data['tickets_per_day'],
-    )) {
+    for (final item in _list(volumeSource)) {
       if ((
             DateTime.tryParse('${item['date'] ?? item['day'] ?? ''}'),
-            _countOf(item['count'] ?? item['total'] ?? item['value']),
+            _countOf(
+              item['n'] ?? item['count'] ?? item['total'] ?? item['value'],
+            ),
           )
           case (final day?, final count?)) {
         volume.add((day: day, count: count));
@@ -1016,15 +1021,30 @@ DashboardStats dashboardFromJson(Json json) {
     volume.sort((a, b) => a.day.compareTo(b.day));
   }
 
+  List<DashboardFigure> figures(List<(String, String)> keys) => [
+    for (final (key, label) in keys)
+      if (_countOf(data[key]) case final value?) (label: label, value: value),
+  ];
+
   return DashboardStats(
     isFacility: isFacility,
     statusCounts: statusCounts,
+    serverTotal: _int(data['total']),
+    // `open_tickets` adalah daftar contoh, bukan jumlah; `unassigned` jumlahnya.
     untaken: _countOf(
-      data['open_tickets'] ?? data['open_jobs'] ?? data['untaken'],
+      data['unassigned'] ??
+          data['open_tickets'] ??
+          data['open_jobs'] ??
+          data['untaken'],
     ),
     myTasks: _countOf(data['my_tasks']),
     volume: volume,
     loans: [
+      ...figures([
+        ('loans_pending', LoanStatus.waiting.label),
+        ('loans_active', LoanStatus.borrowed.label),
+        ('loans_period', 'Dalam periode'),
+      ]),
       for (final (key, count) in _countEntries(data['loans']))
         (
           label: switch (key) {
@@ -1056,6 +1076,16 @@ DashboardStats dashboardFromJson(Json json) {
           value: count,
         ),
     ],
+    itAssets: figures([
+      ('assets_total', 'Total'),
+      ('assets_available', 'Tersedia'),
+      ('assets_borrowed', 'Dipinjam'),
+      ('assets_other', 'Lainnya'),
+    ]),
+    facilityJobs: figures([
+      ('facility_open', 'Masih terbuka'),
+      ('facility_new', 'Masuk periode ini'),
+    ]),
   );
 }
 

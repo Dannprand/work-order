@@ -1610,14 +1610,18 @@ void main() {
         'to': day(now),
       });
       expect(inSection('Statistik unit'), findsOneWidget);
-      expect(inSection('19'), findsOneWidget); // 4 + 3 + 12
+      expect(inSection('19'), findsOneWidget); // `total` dari server
       expect(inSection('Total tiket'), findsOneWidget);
       expect(inSection('Belum diambil'), findsOneWidget);
       expect(inSection('Terbuka 4'), findsOneWidget);
       expect(inSection('Diproses 3'), findsOneWidget);
       expect(inSection('Selesai 12'), findsOneWidget);
       expect(inSection('Menunggu persetujuan'), findsOneWidget);
-      expect(inSection('Terlambat'), findsOneWidget);
+      expect(inSection('Dalam periode'), findsOneWidget);
+      expect(inSection('Barang IT'), findsOneWidget);
+      expect(inSection('Tersedia'), findsOneWidget);
+      expect(inSection('Work order Building & Facility'), findsOneWidget);
+      expect(inSection('Masuk periode ini'), findsOneWidget);
 
       // Ketuk kolom kedua (2 Des, 7 tiket) untuk membaca angkanya.
       final chart = find.byKey(const ValueKey('dashboard-volume-chart'));
@@ -1634,7 +1638,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('dashboard-period-all')));
       await tester.pumpAndSettle();
       expect(backend.dashboardRequests.last, isEmpty);
-      expect(inSection('52'), findsOneWidget); // 9 + 3 + 40
+      expect(inSection('52'), findsOneWidget);
     });
 
     testWidgets('staf Building & Facility melihat work order dan inventaris', (

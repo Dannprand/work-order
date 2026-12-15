@@ -86,9 +86,9 @@ enum Urgency {
   final String label;
 }
 
-/// Staf dari `metadata.staff` atau petugas sebuah tiket. [unitId] null
+/// Staf dari `metadata.staff` atau petugas sebuah tiket. [unitIds] kosong
 /// berarti unit kerjanya tidak diketahui.
-typedef StaffMember = ({int id, String name, int? unitId});
+typedef StaffMember = ({int id, String name, List<int> unitIds});
 
 /// Satu entri riwayat. [photos] berisi foto progres work order.
 typedef TicketEvent = ({

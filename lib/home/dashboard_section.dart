@@ -205,6 +205,16 @@ class _Stats extends StatelessWidget {
           title: 'Kondisi inventaris',
           children: [_FigureRow(figures: stats.inventory)],
         ),
+      if (stats.itAssets.isNotEmpty)
+        _Card(
+          title: 'Barang IT',
+          children: [_FigureRow(figures: stats.itAssets)],
+        ),
+      if (stats.facilityJobs.isNotEmpty)
+        _Card(
+          title: 'Work order Building & Facility',
+          children: [_FigureRow(figures: stats.facilityJobs)],
+        ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,7 +262,8 @@ class _FigureRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final perRow = math.min(figures.length, 3);
+      // Empat angka dibagi 2 + 2, bukan 3 + 1.
+      final perRow = figures.length == 4 ? 2 : math.min(figures.length, 3);
       final width = (constraints.maxWidth - (perRow - 1) * 12) / perRow;
       return Wrap(
         spacing: 12,

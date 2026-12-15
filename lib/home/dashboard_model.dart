@@ -41,6 +41,9 @@ class DashboardStats {
     this.volume = const [],
     this.loans = const [],
     this.inventory = const [],
+    this.itAssets = const [],
+    this.facilityJobs = const [],
+    this.serverTotal,
   });
 
   /// Mode Building & Facility: work order dan kondisi inventaris.
@@ -56,7 +59,17 @@ class DashboardStats {
   final List<DashboardFigure> loans;
   final List<DashboardFigure> inventory;
 
-  int get total => statusCounts.values.fold(0, (sum, count) => sum + count);
+  /// Barang inventaris IT: total, tersedia, dipinjam, lainnya.
+  final List<DashboardFigure> itAssets;
+
+  /// Ringkasan work order Building & Facility di dashboard tiket.
+  final List<DashboardFigure> facilityJobs;
+
+  /// `total` dari server; bila tidak ada, dijumlahkan dari [statusCounts].
+  final int? serverTotal;
+
+  int get total =>
+      serverTotal ?? statusCounts.values.fold(0, (sum, count) => sum + count);
 
   bool get isEmpty =>
       statusCounts.isEmpty &&
@@ -64,5 +77,7 @@ class DashboardStats {
       myTasks == null &&
       volume.isEmpty &&
       loans.isEmpty &&
-      inventory.isEmpty;
+      inventory.isEmpty &&
+      itAssets.isEmpty &&
+      facilityJobs.isEmpty;
 }

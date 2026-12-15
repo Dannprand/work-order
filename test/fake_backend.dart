@@ -80,9 +80,25 @@ class FakeBackend {
     'max_upload_kb': 2048,
     'facility_access': false,
     'staff': [
-      {'id': 1, 'name': 'Staf Helpdesk', 'department_id': 1},
-      {'id': 2, 'name': 'Rina Lestari', 'department_id': 1},
-      {'id': 5, 'name': 'Budi Santoso', 'department_id': 8},
+      // Bentuk asli server (terlihat 15-12-2026).
+      {
+        'id': 1,
+        'name': 'Staf Helpdesk',
+        'role': 'staff',
+        'unit_ids': [1],
+      },
+      {
+        'id': 2,
+        'name': 'Rina Lestari',
+        'role': 'staff',
+        'unit_ids': [1],
+      },
+      {
+        'id': 5,
+        'name': 'Budi Santoso',
+        'role': 'staff',
+        'unit_ids': [8],
+      },
     ],
   };
 
@@ -806,7 +822,7 @@ class FakeBackend {
         if (role == 'requester') {
           return _json({'message': 'This action is unauthorized.'}, 403);
         }
-        // Bentuk balasan belum pernah dilihat dari server sungguhan; ini
+        // Mode Building & Facility belum pernah terlihat dari server; ini
         // mengikuti dugaan di `dashboardFromJson`.
         if (_isFacility) {
           return _json({
@@ -816,25 +832,50 @@ class FakeBackend {
             'inventory': {'good': 2, 'damaged': 1},
           });
         }
+        // Bentuk asli server (terlihat 15-12-2026), dengan angka contoh.
         final narrow = request.url.queryParameters.containsKey('from');
         return _json({
           'counts': {
-            'open': narrow ? 4 : 9,
-            'in_progress': 3,
             'complete': narrow ? 12 : 40,
+            'in_progress': 3,
+            'open': narrow ? 4 : 9,
           },
-          'open_tickets': [tickets[103]],
+          'period': {
+            'from': request.url.queryParameters['from'],
+            'to': request.url.queryParameters['to'],
+          },
+          'total': narrow ? 19 : 52,
+          'unassigned': 1,
           'my_tasks': 2,
-          'volume': [
-            {'date': '2026-12-01', 'count': 2},
-            {'date': '2026-12-02', 'count': 7},
-            {'date': '2026-12-03', 'count': 0},
-            {'date': '2026-12-04', 'count': 4},
-          ],
-          'loans': {'pending': 1, 'borrowed': 1, 'late': 0},
+          'open_tickets': [tickets[103]],
+          'recent_activities': [],
+          'volume': {
+            'weekday': [0, 2, 7, 0, 4, 0, 0],
+            'hour': List.filled(24, 0),
+            'daily': [
+              {'date': '2026-12-01', 'n': 2},
+              {'date': '2026-12-02', 'n': 7},
+              {'date': '2026-12-03', 'n': 0},
+              {'date': '2026-12-04', 'n': 4},
+            ],
+          },
+          'assets_available': 6,
+          'assets_total': 9,
+          'assets_borrowed': 2,
+          'assets_other': 1,
+          'loans_pending': 1,
+          'loans_active': 2,
+          'loans_period': 5,
+          'active_loans': [],
+          'facility_open': 4,
+          'facility_new': 3,
         });
       case ('GET', 'metadata', 1):
-        return _json(metadata);
+        // Seperti server: akses Building & Facility ditentukan per user.
+        return _json({
+          ...metadata,
+          'facility_access': role == 'super_admin' || departmentId == 8,
+        });
       case ('GET', 'my-requests', 1):
         return _json(
           _page(
