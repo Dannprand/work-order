@@ -73,30 +73,42 @@ class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
           container: true,
           liveRegion: true,
           label: 'Sedang memproses permintaan',
-          child: SizedBox.square(
-            dimension: 92,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                RotationTransition(
-                  key: const ValueKey('loading-spinner'),
-                  // Linear agar sambungan antar putaran tidak tersentak.
-                  turns: _rotationController,
-                  child: const RepaintBoundary(
-                    child: CustomPaint(
-                      size: Size.square(92),
-                      painter: _LoadingSpinnerPainter(),
+          // Lambang membesar lembut saat overlay muncul, bersamaan dengan
+          // pudar masuk lapisan di belakangnya.
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(
+              begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0.88,
+              end: 1,
+            ),
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: SizedBox.square(
+              dimension: 92,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  RotationTransition(
+                    key: const ValueKey('loading-spinner'),
+                    // Linear agar sambungan antar putaran tidak tersentak.
+                    turns: _rotationController,
+                    child: const RepaintBoundary(
+                      child: CustomPaint(
+                        size: Size.square(92),
+                        painter: _LoadingSpinnerPainter(),
+                      ),
                     ),
                   ),
-                ),
-                Image.asset(
-                  'assets/images/helpdesk_logo_icon.png',
-                  key: const ValueKey('loading-logo'),
-                  width: 54,
-                  height: 54,
-                  fit: BoxFit.contain,
-                ),
-              ],
+                  Image.asset(
+                    'assets/images/helpdesk_logo_icon.png',
+                    key: const ValueKey('loading-logo'),
+                    width: 54,
+                    height: 54,
+                    fit: BoxFit.contain,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

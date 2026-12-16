@@ -27,9 +27,12 @@ const accentBlue = blue;
 /// Konteks tugas yang ditugaskan kepada saya: biru fasad yang lebih dalam.
 const navy = Color(0xff173452);
 
-/// Latar halaman: langit pucat, selaras dengan biru utama; kartu putih
-/// berdiri di atasnya tanpa garis.
+/// Langit pucat: latar sekunder (penanda peran, gelembung, baki ringan).
 const mist = Color(0xffeef3f7);
+
+/// Latar isi halaman di bawah header biru dan lembar form akun: putih.
+/// Kartu di atasnya dipisahkan garis `ticketLine`.
+const pageSurface = Color(0xffffffff);
 
 /// Latar tingkat dua: baki segmented control dan isian.
 const paperRaised = Color(0xffe1e9f0);
@@ -70,6 +73,21 @@ const unreadDot = Color(0xffe5484d);
 /// Bintang penilaian (kontras 3.6:1 sebagai grafik).
 const ratingStar = Color(0xffb57c0f);
 
+/// Warna baris paling atas dan paling bawah ilustrasi gedung, kiri ke kanan.
+/// Menyambung gambar yang ditampilkan utuh di layar akun tanpa garis batas.
+const heroSky = [
+  Color(0xff94b2ca),
+  Color(0xff83abc5),
+  Color(0xff7ca3c0),
+  Color(0xff739ab9),
+  Color(0xff7192b1),
+  Color(0xff5f85aa),
+  Color(0xff597ca2),
+  Color(0xff557397),
+  Color(0xff5b7492),
+];
+const heroGround = [Color(0xff96855a), Color(0xff8b7e16)];
+
 // ---------------------------------------------------------------------------
 // Slate: satu-satunya permukaan gelap, paling banyak satu per layar
 // ---------------------------------------------------------------------------
@@ -89,8 +107,8 @@ const slateMuted = Color(0xff9aa8b5);
 /// Biru langit terang: sinyal biru di atas slate (9.3:1).
 const slateSignal = Color(0xff9cc8e6);
 
-/// Lapisan penghalang layar saat memproses (`mist`, nyaris pekat).
-const processingScrim = Color(0xeaeef3f7);
+/// Lapisan penghalang layar saat memproses (`pageSurface`, nyaris pekat).
+const processingScrim = Color(0xeaffffff);
 
 // ---------------------------------------------------------------------------
 // Tata letak dan bentuk

@@ -98,9 +98,10 @@ class SectionHeader extends StatelessWidget {
 // Permukaan dan baris
 // ---------------------------------------------------------------------------
 
-/// Kartu putih bersudut lembut di atas latar abu-abu kebiruan, tanpa garis
-/// tepi. Selisih warna kartu dan latar sudah cukup memisahkan keduanya.
+/// Kartu putih bersudut lembut di atas latar putih, jadi dipisahkan garis
+/// tepi tipis `ticketLine`.
 const cardShape = RoundedRectangleBorder(
+  side: BorderSide(color: ticketLine),
   borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
 );
 
@@ -583,6 +584,267 @@ InputDecoration searchFieldStyle(
   border: _fieldBorder(ruleStrong),
   enabledBorder: _fieldBorder(ruleStrong),
   focusedBorder: _fieldBorder(focusColor, 1.5),
+);
+
+/// Bilah cari dan filter bersama (pola tab Tiket dan Tugas): kolom cari
+/// selebar sisa ruang, lalu tombol filter persegi di sebelahnya. Tombol terisi
+/// warna aksen selama ada filter aktif.
+class SearchFilterBar extends StatelessWidget {
+  const SearchFilterBar({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onFilter,
+    this.activeFilters = 0,
+    this.onChanged,
+    this.onSubmitted,
+    this.onCleared,
+    this.accent = accentBlue,
+    this.fieldKey,
+    this.filterKey,
+    this.filterTooltip = 'Filter',
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final VoidCallback onFilter;
+  final int activeFilters;
+
+  /// Pencarian lokal: dipanggil setiap ketikan.
+  final ValueChanged<String>? onChanged;
+
+  /// Pencarian ke server: dipanggil saat menekan cari di keyboard.
+  final ValueChanged<String>? onSubmitted;
+
+  /// Dipanggil setelah tombol hapus pencarian mengosongkan kolom.
+  final VoidCallback? onCleared;
+
+  final Color accent;
+  final Key? fieldKey;
+  final Key? filterKey;
+  final String filterTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = activeFilters > 0;
+    return Row(
+      children: [
+        Expanded(
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) => TextField(
+              key: fieldKey,
+              controller: controller,
+              onChanged: onChanged,
+              onSubmitted: onSubmitted,
+              style: AppText.field,
+              textInputAction: TextInputAction.search,
+              decoration: searchFieldStyle(
+                hint,
+                focusColor: accent,
+                suffixIcon: value.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        onPressed: () {
+                          controller.clear();
+                          onCleared?.call();
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          key: filterKey,
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: active ? accent : Colors.white,
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            border: Border.all(color: active ? accent : ticketLine),
+          ),
+          child: Semantics(
+            value: active ? '$activeFilters filter aktif' : null,
+            child: IconButton(
+              tooltip: filterTooltip,
+              onPressed: onFilter,
+              icon: const Icon(Icons.tune_rounded, size: 21),
+              color: active ? Colors.white : accent,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Satu kelompok di lembar filter: judul, lalu "Semua" dan tiap pilihan.
+class FilterGroup<T> extends StatelessWidget {
+  const FilterGroup({
+    super.key,
+    required this.title,
+    required this.options,
+    required this.selected,
+    required this.label,
+    required this.onSelect,
+    this.allLabel = 'Semua',
+    this.optionKey,
+  });
+
+  final String title;
+  final List<T> options;
+  final T? selected;
+  final String Function(T) label;
+  final ValueChanged<T?> onSelect;
+
+  /// Null bila kelompok ini wajib memilih salah satu (tanpa "Semua").
+  final String? allLabel;
+  final Key Function(T)? optionKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: AppText.section),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (allLabel case final all?)
+              FilterChoiceChip(
+                label: all,
+                selected: selected == null,
+                onSelected: () => onSelect(null),
+              ),
+            for (final option in options)
+              FilterChoiceChip(
+                key: optionKey?.call(option),
+                label: label(option),
+                selected: selected == option,
+                onSelected: () => onSelect(option),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Chip status cepat di bawah [SearchFilterBar]: satu ketukan menyaring
+/// daftar. Pilihan yang sama juga ada di lembar filter.
+class StatusChipRow<T> extends StatelessWidget {
+  const StatusChipRow({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.label,
+    required this.onSelect,
+    this.allLabel = 'Semua',
+    this.optionKey,
+  });
+
+  final List<T> options;
+  final T? selected;
+  final String Function(T) label;
+  final ValueChanged<T?> onSelect;
+
+  /// Null bila salah satu pilihan sudah berarti "semua".
+  final String? allLabel;
+  final Key Function(T)? optionKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (allLabel case final all?)
+          FilterChoiceChip(
+            label: all,
+            selected: selected == null,
+            onSelected: () => onSelect(null),
+          ),
+        for (final option in options)
+          FilterChoiceChip(
+            key: optionKey?.call(option),
+            label: label(option),
+            selected: selected == option,
+            onSelected: () => onSelect(option),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Tombol bawah lembar filter: Atur ulang dan Terapkan.
+class FilterSheetActions extends StatelessWidget {
+  const FilterSheetActions({
+    super.key,
+    required this.onReset,
+    required this.onApply,
+  });
+
+  final VoidCallback onReset;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 10,
+    children: [
+      Expanded(
+        child: OutlinedButton(
+          onPressed: onReset,
+          style: secondaryButton(),
+          child: const Text('Atur ulang'),
+        ),
+      ),
+      Expanded(
+        child: FilledButton(
+          onPressed: onApply,
+          style: primaryButton(),
+          child: const Text('Terapkan'),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Baris jumlah hasil, dengan aksi kecil opsional di kanan (misalnya ekspor).
+class ResultCountRow extends StatelessWidget {
+  const ResultCountRow(this.text, {super.key, this.action});
+
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        Expanded(child: Text(text, style: AppText.meta)),
+        ?action,
+      ],
+    ),
+  );
+}
+
+/// Aksi teks kecil di [ResultCountRow].
+Widget exportCsvButton(VoidCallback? onPressed) => TextButton.icon(
+  onPressed: onPressed,
+  style: TextButton.styleFrom(
+    foregroundColor: accentBlue,
+    minimumSize: const Size(0, 40),
+    textStyle: AppText.action,
+  ),
+  icon: const Icon(Icons.ios_share_rounded, size: 18),
+  label: const Text('Ekspor CSV'),
 );
 
 /// Pilihan tarik-turun yang serupa dengan isian teks.

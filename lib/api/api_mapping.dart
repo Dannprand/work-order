@@ -160,6 +160,13 @@ Map<String, String> _customFields(Object? value) {
   };
 }
 
+/// Id pengirim tiket (`requester`, atau `user` di bentuk lain).
+int? ticketRequesterId(Json json) =>
+    switch (json['requester'] ?? json['user']) {
+      final Map<String, dynamic> person => _int(person['id']),
+      _ => null,
+    };
+
 /// Tiket (`kind = support` atau `loan`).
 ///
 /// [assignedView]: dari "Tugas saya", sehingga [HelpdeskTicket.department]

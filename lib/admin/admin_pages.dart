@@ -111,55 +111,55 @@ class _UsersPageState extends State<UsersPage> {
     await _load();
   }
 
-  Widget _filters() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          FilterChoiceChip(
-            label: 'Semua peran',
-            selected: _role == null,
-            onSelected: () {
-              _role = null;
-              _load();
-            },
-          ),
-          for (final role in UserRole.values)
-            FilterChoiceChip(
-              key: ValueKey('user-role-${role.name}'),
-              label: switch (_roleCounts[role]) {
-                final count? => '${role.label} ($count)',
-                null => role.label,
-              },
-              selected: _role == role,
-              onSelected: () {
-                _role = _role == role ? null : role;
-                _load();
-              },
+  String _roleLabel(UserRole role) => switch (_roleCounts[role]) {
+    final count? => '${role.label} ($count)',
+    null => role.label,
+  };
+
+  int get _activeFilters =>
+      (_role == null ? 0 : 1) + (_status == UserStatusFilter.all ? 0 : 1);
+
+  Future<void> _openFilter() async {
+    var role = _role;
+    var status = _status;
+    final applied = await showSheet<bool>(
+      context,
+      StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SheetFrame(
+          title: 'Filter pengguna',
+          children: [
+            FilterGroup<UserRole>(
+              title: 'Peran',
+              options: UserRole.values,
+              selected: role,
+              label: _roleLabel,
+              onSelect: (value) => setSheetState(() => role = value),
             ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final status in UserStatusFilter.values)
-            FilterChoiceChip(
-              key: ValueKey('user-status-${status.name}'),
-              label: status.label,
-              selected: _status == status,
-              onSelected: () {
-                _status = status;
-                _load();
-              },
+            FilterGroup<UserStatusFilter>(
+              title: 'Status',
+              options: UserStatusFilter.values,
+              selected: status,
+              allLabel: null,
+              label: (value) => value.label,
+              onSelect: (value) =>
+                  setSheetState(() => status = value ?? UserStatusFilter.all),
             ),
-        ],
+            FilterSheetActions(
+              onReset: () => setSheetState(() {
+                role = null;
+                status = UserStatusFilter.all;
+              }),
+              onApply: () => Navigator.pop(sheetContext, true),
+            ),
+          ],
+        ),
       ),
-    ],
-  );
+    );
+    if (applied != true || !mounted) return;
+    _role = role;
+    _status = status;
+    await _load();
+  }
 
   List<Widget> _results() {
     if (_loading) return const [ListSkeleton()];
@@ -228,17 +228,37 @@ class _UsersPageState extends State<UsersPage> {
             child: ListView(
               padding: pagePadding,
               children: [
-                TextField(
+                SearchFilterBar(
                   controller: _search,
-                  textInputAction: TextInputAction.search,
+                  hint: 'Cari nama, NIK, email, departemen',
                   onSubmitted: (_) => _load(),
-                  style: AppText.field,
-                  decoration: searchFieldStyle(
-                    'Cari nama, NIK, email, departemen',
-                  ),
+                  onCleared: _load,
+                  onFilter: _openFilter,
+                  filterTooltip: 'Filter peran dan status',
+                  activeFilters: _activeFilters,
                 ),
-                const SizedBox(height: 12),
-                _filters(),
+                StatusChipRow<UserRole>(
+                  options: UserRole.values,
+                  selected: _role,
+                  allLabel: 'Semua peran',
+                  label: _roleLabel,
+                  optionKey: (value) => ValueKey('user-role-${value.name}'),
+                  onSelect: (value) {
+                    _role = value;
+                    _load();
+                  },
+                ),
+                StatusChipRow<UserStatusFilter>(
+                  optionKey: (value) => ValueKey('user-status-${value.name}'),
+                  options: UserStatusFilter.values,
+                  selected: _status,
+                  allLabel: null,
+                  label: (value) => value.label,
+                  onSelect: (value) {
+                    _status = value ?? UserStatusFilter.all;
+                    _load();
+                  },
+                ),
                 const SizedBox(height: 14),
                 ..._results(),
               ],

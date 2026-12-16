@@ -10,103 +10,78 @@ import '../shared/branding.dart';
 /// `Ciputra-Hospital-Surabaya-cartoon-dreamworks.jpg`).
 const _heroAsset = 'assets/images/login_hero.jpg';
 
+/// Perbandingan lebar dan tinggi gambar (1280 x 853).
+const _heroAspect = 1280 / 853;
+
 /// Kerangka Login, Daftar akun, Lupa dan Atur ulang kata sandi: ilustrasi
-/// gedung di atas, lalu lembar form `mist` bersudut atas melengkung yang
-/// menumpuk ke gambar. Tidak ada teks di atas gambar karena warna langitnya
-/// berubah-ubah, sehingga kontrasnya tidak terjamin; judul ada di lembar.
+/// gedung ditampilkan utuh (tanpa dipotong) tepat di atas lembar form putih
+/// yang menempel di bawah. Ruang di atasnya disambung dengan warna langit
+/// gambar. Tidak ada teks di atas gambar.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({
-    super.key,
-    required this.children,
-    this.heroFraction = 0.26,
-    this.showBack = true,
-  });
+  const AuthScaffold({super.key, required this.children, this.showBack = true});
 
   final List<Widget> children;
-
-  /// Tinggi gambar sebagai bagian dari tinggi layar.
-  final double heroFraction;
 
   final bool showBack;
 
   @override
   Widget build(BuildContext context) {
-    // Tinggi gambar dihitung dari layar penuh, bukan ruang yang tersisa,
-    // agar tidak melompat saat keyboard terbuka.
-    final screen = MediaQuery.sizeOf(context).height;
-    final heroHeight = math.max(150.0, screen * heroFraction);
+    // Keyboard ditangani sebagai jarak bawah di dalam gulungan, bukan dengan
+    // mengecilkan Scaffold, agar gambar di belakang tidak ikut melompat.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final screen = MediaQuery.sizeOf(context);
+    // Selebar layar; dibatasi di layar lebar agar form tidak terdorong habis.
+    final imageHeight = math.min(
+      screen.width / _heroAspect,
+      screen.height * 0.6,
+    );
     return Scaffold(
-      backgroundColor: mist,
+      resizeToAvoidBottomInset: false,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         // Langit di bagian atas gambar terang, jadi ikon bilah status gelap.
         value: SystemUiOverlayStyle.dark,
-        child: LayoutBuilder(
-          builder: (context, viewport) => SingleChildScrollView(
-            child: Stack(
-              children: [
-                Positioned(
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(colors: heroSky),
+          ),
+          child: Stack(
+            children: [
+              LayoutBuilder(
+                builder: (context, viewport) => SingleChildScrollView(
+                  padding: EdgeInsets.only(bottom: keyboard),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: math.max(0, viewport.maxHeight - keyboard),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _HospitalImage(height: imageHeight),
+                        // Warna tanah gambar terlihat di sudut lengkung lembar.
+                        DecoratedBox(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(colors: heroGround),
+                          ),
+                          child: _FormSheet(children: children),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (showBack)
+                const Positioned(
                   top: 0,
                   left: 0,
-                  right: 0,
-                  // Gambar berlanjut di belakang sudut lembar yang melengkung.
-                  height: heroHeight + sheetRadius.topLeft.y,
-                  child: _HospitalImage(
-                    height: heroHeight + sheetRadius.topLeft.y,
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(height: heroHeight),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: math.max(0, viewport.maxHeight - heroHeight),
-                      ),
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: mist,
-                          borderRadius: sheetRadius,
-                        ),
-                        child: SafeArea(
-                          top: false,
-                          // Isi mulai dari atas lembar, bukan di tengahnya.
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 424),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  pageInset,
-                                  24,
-                                  pageInset,
-                                  16,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: children,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (showBack)
-                  const Positioned(
-                    top: 0,
-                    left: 0,
-                    child: SafeArea(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(pageInset - 6, 8, 0, 0),
-                        child: BackCircleButton(onPhoto: true),
-                      ),
+                  child: SafeArea(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(pageInset - 6, 8, 0, 0),
+                      child: BackCircleButton(onPhoto: true),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
@@ -114,7 +89,37 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-/// Judul halaman akun di lembar form.
+class _FormSheet extends StatelessWidget {
+  const _FormSheet({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    key: const ValueKey('auth-sheet'),
+    decoration: const BoxDecoration(
+      color: pageSurface,
+      borderRadius: sheetRadius,
+    ),
+    child: SafeArea(
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 424),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(pageInset, 22, pageInset, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Judul halaman akun di tengah lembar form.
 class AuthTitle extends StatelessWidget {
   const AuthTitle(this.title, {super.key, this.subtitle});
 
@@ -122,19 +127,24 @@ class AuthTitle extends StatelessWidget {
   final String? subtitle;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Semantics(
-        header: true,
-        child: Text(title, style: AppText.figure.copyWith(fontSize: 24)),
-      ),
-      if (subtitle case final subtitle?) ...[
-        const SizedBox(height: 4),
-        Text(subtitle, style: AppText.meta),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppText.figure.copyWith(fontSize: 24),
+          ),
+        ),
+        if (subtitle case final subtitle?) ...[
+          const SizedBox(height: 2),
+          Text(subtitle, textAlign: TextAlign.center, style: AppText.meta),
+        ],
       ],
-      const SizedBox(height: 16),
-    ],
+    ),
   );
 }
 
@@ -143,25 +153,29 @@ class _HospitalImage extends StatelessWidget {
 
   final double height;
 
-  /// Perbandingan lebar dan tinggi gambar (1280 x 853).
-  static const _aspect = 1280 / 853;
-
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
     final ratio = MediaQuery.devicePixelRatioOf(context);
-    // Lebar gambar setelah `cover`: mengikuti tinggi atau lebar layar,
-    // mana yang lebih besar. Ukuran decode dibatasi ke situ.
-    final shown = math.max(MediaQuery.sizeOf(context).width, height * _aspect);
-    return ColoredBox(
-      // Warna langit selama gambar dimuat.
-      color: softBlue,
+    // Tepi atas gambar dipudarkan sedikit agar menyatu dengan warna langit
+    // di atasnya; jaraknya pendek supaya gedung tidak ikut pudar.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.transparent, Colors.black],
+        stops: [0, 0.1],
+      ).createShader(bounds),
       child: Image.asset(
         _heroAsset,
         key: const ValueKey('auth-hero'),
-        fit: BoxFit.cover,
-        // Gedung ada di kanan tengah gambar; geser potongannya ke sana.
-        alignment: const Alignment(0.35, 0),
-        cacheWidth: math.min(1280, (shown * ratio).round()),
+        width: width,
+        height: height,
+        // Seluruh gambar terlihat; tidak ada bagian yang dipotong.
+        fit: BoxFit.contain,
+        alignment: Alignment.bottomCenter,
+        cacheWidth: math.min(1280, (width * ratio).round()),
         excludeFromSemantics: true,
         gaplessPlayback: true,
       ),

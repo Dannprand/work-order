@@ -160,9 +160,22 @@ class HelpdeskController extends ChangeNotifier {
 
   Future<List<HelpdeskTicket>> _loadAssigned() async {
     if (!isStaff) return const [];
-    final tickets = await _allPages(
-      (page) => api.tickets(page: page, mine: true),
-    );
+    // Tiket: antrean terbuka unit saya (belum diambil siapa pun) ditambah
+    // yang sedang saya kerjakan. `mine=1` hanya berisi yang kedua, jadi
+    // tiket baru ke unit saya baru terlihat lewat `status=open`.
+    final [working, queue] = await Future.wait([
+      _allPages((page) => api.tickets(page: page, mine: true)),
+      _allPages((page) => api.tickets(page: page, status: 'open')),
+    ]);
+    final ids = <Object?>{};
+    final tickets = [
+      for (final json in working)
+        if (ids.add(json['id'])) json,
+      // Antrean server ikut memuat permintaan saya sendiri; itu sudah ada
+      // di "Tiket saya".
+      for (final json in queue)
+        if (ticketRequesterId(json) != userId && ids.add(json['id'])) json,
+    ];
     // Seperti tiket: yang masih terbuka untuk diambil, ditambah yang sedang
     // saya kerjakan. Work order selesai ada di halaman "Semua work order".
     final (open, running) = isFacilityStaff || _facilityAccess

@@ -109,7 +109,12 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
   Future<void> _openFilter() async {
     final filter = await showSheet<FacilityFilter>(
       context,
-      _FilterSheet(filter: _filter, divisions: _divisions, floors: _floors),
+      _FilterSheet(
+        filter: _filter,
+        divisions: _divisions,
+        floors: _floors,
+        counts: _counts,
+      ),
     );
     if (filter == null || !mounted) return;
     _filter = filter;
@@ -145,57 +150,6 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
     if (changed == true && mounted) await _load();
   }
 
-  Widget _toolbar() {
-    final active = _filter.activeCount;
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            key: const ValueKey('facility-filter-button'),
-            onPressed: _openFilter,
-            style: compactOutlinedButton(),
-            icon: const Icon(Icons.tune_rounded, size: 18),
-            label: Text(active == 0 ? 'Filter' : 'Filter ($active)'),
-          ),
-        ),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: _rows.isEmpty ? null : _export,
-            style: compactOutlinedButton(),
-            icon: const Icon(Icons.ios_share_rounded, size: 18),
-            label: const Text('Ekspor CSV'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Ringkasan kondisi dari server; mengetuknya menyaring daftar.
-  Widget _conditionChips() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final condition in FacilityCondition.values)
-        if (_counts[condition] case final count? when count > 0)
-          FilterChoiceChip(
-            label: '${condition.label} ($count)',
-            selected: _filter.condition == condition,
-            onSelected: () {
-              _filter = FacilityFilter(
-                condition: _filter.condition == condition ? null : condition,
-                company: _filter.company,
-                ownership: _filter.ownership,
-                division: _filter.division,
-                floor: _filter.floor,
-                sort: _filter.sort,
-              );
-              _load();
-            },
-          ),
-    ],
-  );
-
   List<Widget> _results() {
     if (_loading) return const [ListSkeleton()];
     if (_error != null) {
@@ -223,11 +177,10 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
       ];
     }
     return [
-      Text(
+      ResultCountRow(
         'Menampilkan ${_rows.length} dari $_total barang',
-        style: AppText.meta,
+        action: exportCsvButton(_export),
       ),
-      const SizedBox(height: 8),
       for (final (index, asset) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         RecordCard(
@@ -269,17 +222,35 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
             child: ListView(
               padding: pagePadding,
               children: [
-                TextField(
+                SearchFilterBar(
                   controller: _search,
-                  textInputAction: TextInputAction.search,
+                  hint: 'Cari no. inventaris atau nama',
                   onSubmitted: (_) => _load(),
-                  style: AppText.field,
-                  decoration: searchFieldStyle('Cari no. inventaris atau nama'),
+                  onCleared: _load,
+                  onFilter: _openFilter,
+                  filterKey: const ValueKey('facility-filter-button'),
+                  filterTooltip: 'Filter inventaris',
+                  activeFilters: _filter.activeCount,
                 ),
-                const SizedBox(height: 12),
-                _toolbar(),
-                const SizedBox(height: 12),
-                _conditionChips(),
+                StatusChipRow<FacilityCondition>(
+                  options: [
+                    for (final condition in FacilityCondition.values)
+                      if ((_counts[condition] ?? 0) > 0) condition,
+                  ],
+                  selected: _filter.condition,
+                  label: (value) => '${value.label} (${_counts[value]})',
+                  onSelect: (value) {
+                    _filter = FacilityFilter(
+                      condition: value,
+                      company: _filter.company,
+                      ownership: _filter.ownership,
+                      division: _filter.division,
+                      floor: _filter.floor,
+                      sort: _filter.sort,
+                    );
+                    _load();
+                  },
+                ),
                 const SizedBox(height: 14),
                 ..._results(),
               ],
@@ -307,11 +278,15 @@ class _FilterSheet extends StatefulWidget {
     required this.filter,
     required this.divisions,
     required this.floors,
+    required this.counts,
   });
 
   final FacilityFilter filter;
   final List<String> divisions;
   final List<String> floors;
+
+  /// Jumlah per kondisi dari server, ditampilkan di pilihan kondisi.
+  final Map<FacilityCondition, int> counts;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -369,7 +344,10 @@ class _FilterSheetState extends State<_FilterSheet> {
         'Kondisi',
         FacilityCondition.values,
         _condition,
-        (value) => value.label,
+        (value) => switch (widget.counts[value]) {
+          final count? => '${value.label} ($count)',
+          null => value.label,
+        },
         (value) => _condition = value,
       ),
       _group(

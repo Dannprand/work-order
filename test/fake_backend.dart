@@ -529,12 +529,16 @@ class FakeBackend {
     ];
   }
 
-  /// Tiket yang sedang dikerjakan saya atau terbuka di unit saya; sama
-  /// seperti `GET /tickets?mine=1` untuk staf ICT.
-  bool _isMine(Map<String, dynamic> ticket) =>
-      ticket['requester']['id'] != 1 &&
-      (ticket['status'] == 'open' ||
-          (ticket['assignees'] as List).any((a) => a['id'] == 1));
+  /// `mine=1`: tiket yang sedang saya kerjakan (saya salah satu petugas).
+  bool _isWorking(Map<String, dynamic> ticket) =>
+      (ticket['assignees'] as List).any((a) => a['id'] == 1);
+
+  /// Tanpa `mine`: staf melihat antrean unitnya ditambah permintaannya
+  /// sendiri; Super Admin melihat semua (Postman: GET /tickets).
+  bool _isVisible(Map<String, dynamic> ticket) =>
+      role == 'super_admin' ||
+      ticket['requester']['id'] == 1 ||
+      (role == 'staff' && ticket['unit']['id'] == departmentId);
 
   ApiClient client({TokenStore? store}) => ApiClient(
     tokenStore: store ?? MemoryTokenStore(),
@@ -896,7 +900,19 @@ class FakeBackend {
       case ('GET', 'tickets', 1):
         return _json(
           _page(
-            tickets.values.where(_isMine).toList()
+            tickets.values
+                .where(
+                  request.url.queryParameters['mine'] == '1'
+                      ? _isWorking
+                      : _isVisible,
+                )
+                .where(
+                  (ticket) => switch (request.url.queryParameters['status']) {
+                    final status? => ticket['status'] == status,
+                    null => true,
+                  },
+                )
+                .toList()
               ..sort((a, b) => b['created_at'].compareTo(a['created_at'])),
           ),
         );

@@ -4,8 +4,8 @@ import '../shared/ui.dart';
 import 'request_model.dart';
 import 'request_widgets.dart';
 
-/// Ikhtisar halaman daftar: perspektif (tiket saya atau tugas untuk saya),
-/// total sebagai angka fokus, dan sebaran status dengan legenda bertulisan.
+/// Ikhtisar halaman daftar: total sebagai angka fokus dan sebaran status
+/// dengan legenda bertulisan. Perspektifnya sudah disebut judul halaman.
 ///
 /// Panel kertas bergaris tipis, bukan blok berwarna: Dusk memakai warna
 /// penuh hanya sebagai sinyal, dan sebaran tetap terbaca lewat teks.
@@ -33,36 +33,20 @@ class RequestSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Judul halaman sudah menyebut "Tiket saya" atau "Tugas saya",
-              // jadi panel ini cukup menjelaskan perspektifnya.
-              Expanded(
-                child: Text(
-                  isAssigned
-                      ? 'Tiket dari departemen lain yang perlu saya kerjakan'
-                      : 'Tiket yang saya ajukan ke petugas lain',
-                  style: AppText.bodySmall,
+          Semantics(
+            label: isAssigned ? 'Total tugas $total' : 'Total tiket $total',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CountUp(total, style: AppText.figure),
+                const SizedBox(height: 4),
+                Text(
+                  isAssigned ? 'Total tugas' : 'Total tiket',
+                  style: AppText.caption,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Semantics(
-                label: isAssigned ? 'Total tugas $total' : 'Total tiket $total',
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    CountUp(total, style: AppText.figure),
-                    const SizedBox(height: 4),
-                    Text(
-                      isAssigned ? 'Total tugas' : 'Total tiket',
-                      style: AppText.caption,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 14),
           if (present.isEmpty)

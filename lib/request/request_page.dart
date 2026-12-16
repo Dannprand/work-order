@@ -141,7 +141,6 @@ class _RequestListPageState extends State<_RequestListPage> {
           StatefulBuilder(
             builder: (sheetContext, setSheetState) => SheetFrame(
               title: _isAssigned ? 'Filter tugas' : 'Filter tiket',
-              subtitle: 'Saring daftar berdasarkan status dan kategori.',
               children: [
                 group<TicketStatus>(
                   'Status',
@@ -209,54 +208,19 @@ class _RequestListPageState extends State<_RequestListPage> {
     ),
   );
 
-  Widget _searchFilterBar() => Row(
-    children: [
-      Expanded(
-        child: TextField(
-          key: const ValueKey('request-search-field'),
-          controller: _searchController,
-          onChanged: (value) => setState(() => _searchQuery = value),
-          style: AppText.field,
-          textInputAction: TextInputAction.search,
-          decoration: searchFieldStyle(
-            _isAssigned
-                ? 'Cari judul, nomor WO atau pengirim'
-                : 'Cari judul, nomor WO atau petugas',
-            focusColor: _pageAccent,
-            suffixIcon: _searchQuery.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Hapus pencarian',
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                  ),
-          ),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Container(
-        key: const ValueKey('request-filter-button'),
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: _hasFilter ? _pageAccent : Colors.white,
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          border: Border.all(color: _hasFilter ? _pageAccent : ticketLine),
-        ),
-        child: Semantics(
-          value: _hasFilter ? 'Filter aktif' : null,
-          child: IconButton(
-            tooltip: 'Filter status dan kategori',
-            onPressed: _openFilters,
-            icon: const Icon(Icons.tune_rounded, size: 21),
-            color: _hasFilter ? Colors.white : _pageAccent,
-          ),
-        ),
-      ),
-    ],
+  Widget _searchFilterBar() => SearchFilterBar(
+    controller: _searchController,
+    hint: _isAssigned
+        ? 'Cari judul, nomor WO atau pengirim'
+        : 'Cari judul, nomor WO atau petugas',
+    fieldKey: const ValueKey('request-search-field'),
+    filterKey: const ValueKey('request-filter-button'),
+    filterTooltip: 'Filter status dan kategori',
+    accent: _pageAccent,
+    activeFilters: [_filter, _categoryFilter].nonNulls.length,
+    onChanged: (value) => setState(() => _searchQuery = value),
+    onCleared: () => setState(() => _searchQuery = ''),
+    onFilter: _openFilters,
   );
 
   /// Keterangan filter aktif, agar daftar yang tersaring tidak membingungkan.

@@ -27,12 +27,6 @@ class FaqPage extends StatelessWidget {
     body: ListView(
       padding: pagePadding,
       children: [
-        const Text(
-          'Langkah cepat sebelum membuat tiket. Bila masalah berlanjut, '
-          'buat tiket ke unit terkait.',
-          style: AppText.meta,
-        ),
-        const SizedBox(height: 12),
         Panel(
           children: [
             for (final (question, answer) in _guides)

@@ -136,10 +136,7 @@ class HomePage extends StatelessWidget {
                       const SizedBox(height: 28),
                     ],
                     // 1. Aksi utama: membuat tiket ke unit tujuan, dua per baris.
-                    const SectionHeader(
-                      title: 'Butuh bantuan dari unit mana?',
-                      subtitle: 'Pilih unit untuk membuat tiket baru',
-                    ),
+                    const SectionHeader(title: 'Butuh bantuan dari unit mana?'),
                     if (units.isEmpty)
                       const InlineNotice(
                         'Belum ada unit yang menerima tiket.',

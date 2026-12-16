@@ -218,7 +218,6 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
                       PanelRow(
                         icon: Icons.history_rounded,
                         title: 'Peminjaman saya',
-                        subtitle: 'Lihat status dan riwayat pinjaman',
                         onTap: () => pushPage(
                           context,
                           MyLoansPage(controller: controller),
@@ -228,7 +227,6 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
                         PanelRow(
                           icon: Icons.assignment_outlined,
                           title: 'Kelola peminjaman',
-                          subtitle: 'Setujui, serahkan, dan terima kembali',
                           onTap: () => pushPage(
                             context,
                             LoanManagePage(controller: controller),
@@ -237,7 +235,6 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
                         PanelRow(
                           icon: Icons.inventory_2_outlined,
                           title: 'Inventaris IT',
-                          subtitle: 'Semua barang dan statusnya',
                           onTap: () => pushPage(
                             context,
                             AssetInventoryPage(controller: controller),
@@ -365,7 +362,6 @@ class _LoanFormPageState extends State<LoanFormPage> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Ajukan peminjaman',
-    subtitle: 'Barang diambil di ruang IT dan diserahkan oleh petugas.',
     children: [
       for (final asset in widget.assets) InfoRow(asset.name, _assetLine(asset)),
       const SizedBox(height: 12),
@@ -939,7 +935,47 @@ class AssetInventoryPage extends StatefulWidget {
 }
 
 class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
+  final _search = TextEditingController();
   AssetStatus? _filter;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  int _count(AssetStatus status) =>
+      assets.where((asset) => asset.status == status).length;
+
+  Future<void> _openFilter() async {
+    var selected = _filter;
+    final applied = await showSheet<bool>(
+      context,
+      StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SheetFrame(
+          title: 'Filter barang',
+          children: [
+            FilterGroup<AssetStatus>(
+              title: 'Status',
+              options: [
+                for (final status in AssetStatus.values)
+                  if (_count(status) > 0) status,
+              ],
+              selected: selected,
+              allLabel: 'Semua (${assets.length})',
+              label: (status) => '${status.label} (${_count(status)})',
+              onSelect: (value) => setSheetState(() => selected = value),
+            ),
+            FilterSheetActions(
+              onReset: () => setSheetState(() => selected = null),
+              onApply: () => Navigator.pop(sheetContext, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (applied == true && mounted) setState(() => _filter = selected);
+  }
 
   @override
   HelpdeskController get controller => widget.controller;
@@ -1020,32 +1056,29 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
   }
 
   Widget _list(Widget? empty) {
-    int count(AssetStatus status) =>
-        assets.where((asset) => asset.status == status).length;
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
         padding: pagePadding,
         children: [
-          searchField('Cari nama, kode, lokasi, atau serial'),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilterChoiceChip(
-                label: 'Semua (${assets.length})',
-                selected: _filter == null,
-                onSelected: () => setState(() => _filter = null),
-              ),
+          SearchFilterBar(
+            controller: _search,
+            hint: 'Cari nama, kode, lokasi, atau serial',
+            onChanged: (value) => setState(() => query = value),
+            onCleared: () => setState(() => query = ''),
+            onFilter: _openFilter,
+            filterTooltip: 'Filter status barang',
+            activeFilters: _filter == null ? 0 : 1,
+          ),
+          StatusChipRow<AssetStatus>(
+            options: [
               for (final status in AssetStatus.values)
-                if (count(status) > 0)
-                  FilterChoiceChip(
-                    label: '${status.label} (${count(status)})',
-                    selected: _filter == status,
-                    onSelected: () => setState(() => _filter = status),
-                  ),
+                if (_count(status) > 0) status,
             ],
+            selected: _filter,
+            allLabel: 'Semua (${assets.length})',
+            label: (status) => '${status.label} (${_count(status)})',
+            onSelect: (value) => setState(() => _filter = value),
           ),
           const SizedBox(height: 14),
           if (empty != null)
@@ -1161,7 +1194,6 @@ class _AssetFormSheetState extends State<_AssetFormSheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Tambah barang IT',
-    subtitle: 'Barang baru langsung berstatus tersedia untuk dipinjam.',
     children: [
       Form(
         key: _form,

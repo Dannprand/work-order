@@ -42,6 +42,41 @@ void main() {
     expect(await pending, isNotNull);
   });
 
+  test('Tiket baru ke unit saya masuk "Tugas saya" sebelum diambil', () async {
+    final backend = FakeBackend();
+    Map<String, dynamic> ticket(int id, int requester, int unit) => {
+      'id': id,
+      'number': 'WO-00$id',
+      'kind': 'support',
+      'title': 'Tiket $id',
+      'status': 'open',
+      'priority': 'normal',
+      'created_at': '2026-12-16T01:00:00.000000Z',
+      'requester': {'id': requester, 'name': 'Pengirim $id'},
+      'unit': {'id': unit, 'name': unit == 1 ? 'ICT' : 'Lain'},
+      'category': {'id': 11, 'name': 'Printer'},
+      'assignees': <Object>[],
+    };
+    // Dibuat Super Admin (id 99) ke ICT, belum diambil siapa pun.
+    backend.tickets[50] = ticket(50, 99, 1);
+    // Permintaan saya sendiri ke ICT: tetap di "Tiket saya" saja.
+    backend.tickets[51] = ticket(51, 1, 1);
+    // Antrean unit lain tidak terlihat oleh staf ICT.
+    backend.tickets[52] = ticket(52, 99, 9);
+    final api = backend.client();
+    await api.login(FakeBackend.nik, FakeBackend.password);
+    final controller = HelpdeskController(api: api, user: backend.user);
+    addTearDown(controller.dispose);
+
+    expect(await controller.refresh(), isNull);
+    final keys = controller.assignedTickets.map((t) => t.key).toSet();
+    expect(keys, contains('ticket-50'));
+    expect(keys, isNot(contains('ticket-51')));
+    expect(keys, isNot(contains('ticket-52')));
+    // Tiket yang sedang saya kerjakan tetap ada.
+    expect(keys, contains('ticket-104'));
+  });
+
   // Bentuk-bentuk di bawah disalin dari log perangkat (15-12-2026).
   group('Bentuk asli server', () {
     final api = FakeBackend().client();

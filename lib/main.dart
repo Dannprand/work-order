@@ -68,7 +68,7 @@ class MyApp extends StatelessWidget {
         labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
       ).apply(fontFamily: appFont),
-      scaffoldBackgroundColor: mist,
+      scaffoldBackgroundColor: pageSurface,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: HelpdeskPageTransitionsBuilder(),
@@ -248,8 +248,9 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   }
 
   void _endSession() {
+    // Controller dilepas oleh [_SessionLifetime] setelah Beranda selesai
+    // memudar keluar, karena halaman itu masih memakainya selama transisi.
     setState(() {
-      _controller?.dispose();
       _controller = null;
       _currentTab = 0;
       _ticketFilter = null;
@@ -273,15 +274,10 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
         PageRouteBuilder<void>(
           pageBuilder: (context, animation, secondaryAnimation) =>
               _pageFor(tab, filter: _ticketFilter),
-          transitionDuration: const Duration(milliseconds: 200),
-          reverseTransitionDuration: const Duration(milliseconds: 200),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final smoothAnimation = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOut,
-            );
-            return FadeTransition(opacity: smoothAnimation, child: child);
-          },
+          transitionDuration: AppMotion.swap,
+          reverseTransitionDuration: AppMotion.swap,
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              fadeSwap(child, animation),
         ),
       );
     }
@@ -310,17 +306,18 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
 
   @override
   void dispose() {
-    _controller?.dispose();
     if (widget.api == null) _api.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = _controller;
     final Widget page = _restoring
-        ? const ColoredBox(color: mist)
-        : _controller == null
+        ? const SizedBox.expand(key: ValueKey('session-restoring'))
+        : controller == null
         ? NavigatorPopHandler<Object?>(
+            key: const ValueKey('session-login'),
             onPopWithResult: (_) => _authNavigatorKey.currentState?.maybePop(),
             child: Navigator(
               key: _authNavigatorKey,
@@ -329,23 +326,38 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
               ),
             ),
           )
-        : Navigator(
-            key: _navigatorKey,
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) => _pageFor(_currentTab, filter: _ticketFilter),
+        : _SessionLifetime(
+            key: ObjectKey(controller),
+            controller: controller,
+            child: Navigator(
+              key: _navigatorKey,
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => _pageFor(_currentTab, filter: _ticketFilter),
+              ),
             ),
           );
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return ProcessingActions(
       runWithLoading: _runWithLoading,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          page,
+          // Latar putih di belakang navigator, agar celah saat halaman
+          // bergeser tidak tampil hitam.
+          const ColoredBox(color: pageSurface),
+          // Login ↔ Beranda (termasuk saat keluar) memudar silang.
+          AnimatedSwitcher(
+            duration: disableAnimations ? Duration.zero : AppMotion.swap,
+            transitionBuilder: fadeSwap,
+            child: page,
+          ),
           Positioned.fill(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              reverseDuration: const Duration(milliseconds: 280),
+              duration: disableAnimations ? Duration.zero : AppMotion.overlayIn,
+              reverseDuration: disableAnimations
+                  ? Duration.zero
+                  : AppMotion.overlayOut,
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) => FadeTransition(
@@ -365,4 +377,31 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
       ),
     );
   }
+}
+
+/// Memegang [HelpdeskController] sesi selama halamannya masih tampil, lalu
+/// melepasnya saat halaman itu benar-benar hilang (setelah pudar keluar).
+class _SessionLifetime extends StatefulWidget {
+  const _SessionLifetime({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+
+  final HelpdeskController controller;
+  final Widget child;
+
+  @override
+  State<_SessionLifetime> createState() => _SessionLifetimeState();
+}
+
+class _SessionLifetimeState extends State<_SessionLifetime> {
+  @override
+  void dispose() {
+    widget.controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

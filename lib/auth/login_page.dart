@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../shared/branding.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
 import 'account_pages.dart';
@@ -53,11 +52,8 @@ class _LoginPageState extends State<LoginPage> {
     if (error != null && mounted) setState(() => _credentialsError = error);
   }
 
-  // Gambar gedung mengambil porsi lebih besar di Login, karena ini layar
-  // pertama yang dilihat; halaman akun lain memakai gambar yang lebih pendek.
   @override
   Widget build(BuildContext context) => AuthScaffold(
-    heroFraction: 0.38,
     showBack: false,
     children: [_buildForm(context), const _LoginFooter()],
   );
@@ -72,8 +68,7 @@ class _LoginPageState extends State<LoginPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _FormBrand(),
-        const SizedBox(height: 16),
+        const AuthTitle('Login', subtitle: 'Ciputra Hospital Helpdesk'),
         TextFormField(
           controller: _nik,
           // NIK bisa berisi huruf, jadi bukan keyboard angka.
@@ -158,40 +153,12 @@ InputDecoration _fieldDecoration(String label, IconData icon) =>
       suffixIconColor: muted,
     );
 
-class _FormBrand extends StatelessWidget {
-  const _FormBrand();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      // Tempat mendarat logo putih dari Splash (Hero), kini berwarna asli.
-      const AppLogo(size: 44),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Login',
-                style: AppText.figure.copyWith(fontSize: 26),
-              ),
-            ),
-            const Text('Ciputra Hospital Helpdesk', style: AppText.meta),
-          ],
-        ),
-      ),
-    ],
-  );
-}
-
 class _LoginFooter extends StatelessWidget {
   const _LoginFooter();
 
   @override
   Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.only(top: 16, bottom: 8),
+    padding: EdgeInsets.only(top: 4),
     child: Text(
       'Version 1.0.0',
       textAlign: TextAlign.center,

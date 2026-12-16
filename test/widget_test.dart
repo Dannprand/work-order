@@ -206,17 +206,19 @@ void main() {
     expect(find.byKey(const ValueKey('splash-logo')), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('animated-splash-screen')), findsNothing);
-    // Ilustrasi gedung menggantikan animasi; logo dan judul ada di lembar.
+    // Ilustrasi gedung utuh di atas lembar form putih tanpa logo, yang
+    // menempel di bawah setinggi isinya.
     expect(find.byKey(const ValueKey('auth-hero')), findsOneWidget);
     expect(find.byType(CurvedHeader), findsNothing);
-    // Gambar mulai dari atas layar dan berlanjut di belakang lengkung
-    // lembar; logo ada di lembar, bukan di atas bagian gambar yang terlihat.
+    expect(find.byType(AppLogo), findsNothing);
     final hero = tester.getRect(find.byKey(const ValueKey('auth-hero')));
-    expect(hero.top, 0);
-    expect(
-      tester.getTopLeft(find.byType(AppLogo)).dy,
-      greaterThan(hero.bottom - sheetRadius.topLeft.y),
-    );
+    // Perbandingan gambar dipertahankan, jadi tidak ada yang dipotong.
+    expect(hero.width, 360);
+    expect(hero.height, closeTo(360 * 853 / 1280, 0.5));
+    expect(hero.top, greaterThanOrEqualTo(0));
+    final sheet = tester.getRect(find.byKey(const ValueKey('auth-sheet')));
+    expect(sheet.bottom, 640);
+    expect(sheet.top, closeTo(hero.bottom, 0.5));
     expect(find.text('Version 1.0.0'), findsOneWidget);
 
     // Validasi dan galat login.
@@ -284,7 +286,7 @@ void main() {
     // Tiket saya: tiket dan laporan Building & Facility dari /my-requests.
     await _openTab(tester, 'Tiket');
     expect(find.text('Tiket saya'), findsOneWidget);
-    expect(find.text('Tiket yang saya ajukan ke petugas lain'), findsOneWidget);
+    expect(find.text('Total tiket'), findsOneWidget);
     expect(
       tester
           .widget<SliverPersistentHeader>(find.byType(SliverPersistentHeader))
@@ -296,7 +298,7 @@ void main() {
     expectOnlyStatusIcons(requestCard);
     final requestCardShape =
         tester.widget<Material>(requestCard).shape! as RoundedRectangleBorder;
-    expect(requestCardShape.side, BorderSide.none);
+    expect(requestCardShape.side, const BorderSide(color: ticketLine));
     expect(
       requestCardShape.borderRadius,
       const BorderRadius.all(Radius.circular(18)),
@@ -436,10 +438,7 @@ void main() {
 
     // Tugas saya: detail dari server, lampiran gambar dan riwayat.
     await _openTab(tester, 'Tugas');
-    expect(
-      find.text('Tiket dari departemen lain yang perlu saya kerjakan'),
-      findsOneWidget,
-    );
+    expect(find.text('Total tugas'), findsOneWidget);
     expect(find.text(_shown('2026-12-02T01:05:00Z')), findsOneWidget);
     expect(find.text('Pengirim: Kartika Putri'), findsOneWidget);
     expect(find.text('Departemen asal: Sumber Daya Manusia'), findsOneWidget);
@@ -918,7 +917,14 @@ void main() {
     await tester.tap(find.text('Tandai dalam perawatan'));
     await tester.pumpAndSettle();
     expect(backend.assets[3]!['status'], 'maintenance');
+    // Chip status di halaman ikut menghitung ulang dan langsung menyaring.
     expect(find.text('Perawatan (2)'), findsOneWidget);
+    await tester.ensureVisible(find.text('Perawatan (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Perawatan (2)'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('inventory-asset-3')), findsOneWidget);
+    expect(find.text('Dipinjam Staf Helpdesk'), findsNothing);
   });
 
   testWidgets('Staf IT menambah barang; kode ganda ditolak server', (
@@ -988,12 +994,23 @@ void main() {
     expect(find.text('Genset 500 kVA'), findsOneWidget);
     expect(find.text('Muat lagi'), findsNothing);
 
-    // Ringkasan kondisi menyaring daftar di server.
+    // Chip kondisi di halaman menyaring daftar di server dan menandai
+    // tombol filter sebagai aktif.
     await tester.tap(find.text('Rusak (1)'));
     await tester.pumpAndSettle();
     expect(find.text('AC Split 2 PK'), findsOneWidget);
     expect(find.text('AC Split 1.5 PK'), findsNothing);
-    await tester.tap(find.text('Rusak (1)'));
+    expect(
+      (tester
+                  .widget<Container>(
+                    find.byKey(const ValueKey('facility-filter-button')),
+                  )
+                  .decoration!
+              as BoxDecoration)
+          .color,
+      accentBlue,
+    );
+    await tester.tap(find.text('Semua'));
     await tester.pumpAndSettle();
 
     // Tambah: nomor inventaris ganda ditolak, lalu diperbaiki.
@@ -1367,13 +1384,13 @@ void main() {
         (controller) => UsersPage(controller: controller),
       );
       expect(find.text('Menampilkan 5 dari 5 pengguna'), findsOneWidget);
+      // Chip peran dan status di halaman, di bawah kolom cari.
       expect(find.text('Staf (2)'), findsOneWidget);
-
       await tester.tap(find.byKey(const ValueKey('user-role-staff')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('admin-user-2')), findsOneWidget);
       expect(find.byKey(const ValueKey('admin-user-20')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('user-role-staff')));
+      await tester.tap(find.text('Semua peran'));
       await tester.tap(find.byKey(const ValueKey('user-status-inactive')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('admin-user-30')), findsOneWidget);
@@ -1732,9 +1749,7 @@ void main() {
       await press(tester, 'Kirim kode verifikasi');
       expect(backend.pendingRegistration!['username'], '20260001');
       expect(
-        find.text(
-          'Kode 6 angka dikirim ke budi@example.com. Berlaku 15 menit.',
-        ),
+        find.text('Kode dikirim ke budi@example.com (15 menit).'),
         findsOneWidget,
       );
       expect(find.text('Kirim ulang (60 dtk)'), findsOneWidget);
@@ -1794,7 +1809,7 @@ void main() {
       await tester.enterText(field('NIK atau email'), FakeBackend.nik);
       await press(tester, 'Kirim tautan');
       expect(backend.forgotRequests, [FakeBackend.nik]);
-      expect(find.text('Periksa email Anda'), findsOneWidget);
+      expect(find.textContaining('tautan reset sudah dikirim'), findsOneWidget);
 
       await press(tester, 'Tempel tautan dari email');
       await tester.enterText(field('Tautan dari email'), 'kode-salah');

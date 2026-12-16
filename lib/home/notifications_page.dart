@@ -34,7 +34,10 @@ class NotificationsPage extends StatelessWidget {
     bottom: const PreferredSize(
       preferredSize: Size.fromHeight(24),
       child: DecoratedBox(
-        decoration: BoxDecoration(color: mist, borderRadius: sheetRadius),
+        decoration: BoxDecoration(
+          color: pageSurface,
+          borderRadius: sheetRadius,
+        ),
         child: SizedBox(height: 24, width: double.infinity),
       ),
     ),

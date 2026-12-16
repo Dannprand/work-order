@@ -6,13 +6,13 @@ import 'design_system.dart';
 
 export 'design_system.dart';
 
-/// Latar semua halaman: abu-abu kebiruan `mist` yang rata. Tetap berbentuk gradien
+/// Latar semua halaman: `pageSurface` putih yang rata. Tetap berbentuk gradien
 /// (dua warna sama) karena `BackgroundSlice` melukis potongannya.
 const helpdeskBackground = BoxDecoration(
   gradient: LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [mist, mist],
+    colors: [pageSurface, pageSurface],
   ),
 );
 
@@ -67,7 +67,7 @@ class HeaderSheet extends StatelessWidget {
     child: ClipRRect(
       borderRadius: sheetRadius,
       child: ColoredBox(
-        color: mist,
+        color: pageSurface,
         child: MediaQuery.removePadding(
           context: context,
           removeTop: true,

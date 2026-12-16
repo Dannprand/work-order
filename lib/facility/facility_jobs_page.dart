@@ -108,7 +108,11 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
   Future<void> _openFilter() async {
     final filter = await showSheet<FacilityJobFilter>(
       context,
-      _JobFilterSheet(filter: _filter, options: _controller.facilityOptions),
+      _JobFilterSheet(
+        filter: _filter,
+        options: _controller.facilityOptions,
+        counts: _counts,
+      ),
     );
     if (filter == null || !mounted) return;
     _filter = filter;
@@ -152,11 +156,17 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
       ];
     }
     return [
-      Text(
+      ResultCountRow(
         'Menampilkan ${_rows.length} dari $_total work order',
-        style: AppText.meta,
+        action: exportCsvButton(
+          () => downloadAndShare(
+            context,
+            () => _controller.exportFacilityJobs(_query, _filter),
+            fallbackName: 'work-order-building-facility.csv',
+            mimeType: 'text/csv',
+          ),
+        ),
       ),
-      const SizedBox(height: 8),
       for (final (index, job) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         TicketCard(ticket: job, assignedView: true, onTap: () => _open(job)),
@@ -174,7 +184,7 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final active = _filter.activeCount;
+    final active = _filter.activeCount + (_filter.status == null ? 0 : 1);
     return RequestPageShell(
       title: 'Semua work order',
       body: RefreshIndicator(
@@ -182,70 +192,26 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
         child: ListView(
           padding: pagePadding,
           children: [
-            TextField(
+            SearchFilterBar(
               controller: _search,
-              textInputAction: TextInputAction.search,
+              hint: 'Cari nomor, deskripsi, lokasi',
               onSubmitted: (_) => _load(),
-              style: AppText.field,
-              decoration: searchFieldStyle('Cari nomor, deskripsi, lokasi'),
+              onCleared: _load,
+              onFilter: _openFilter,
+              filterTooltip: 'Filter work order',
+              activeFilters: active,
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilterChoiceChip(
-                  label: 'Semua',
-                  selected: _filter.status == null,
-                  onSelected: () {
-                    _filter = _filter.withStatus(null);
-                    _load();
-                  },
-                ),
-                for (final MapEntry(key: value, value: status)
-                    in _statuses.entries)
-                  FilterChoiceChip(
-                    label: switch (_counts[value]) {
-                      final count? => '${status.label} ($count)',
-                      null => status.label,
-                    },
-                    selected: _filter.status == value,
-                    onSelected: () {
-                      _filter = _filter.withStatus(value);
-                      _load();
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _openFilter,
-                    style: compactOutlinedButton(),
-                    icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: Text(active == 0 ? 'Filter' : 'Filter ($active)'),
-                  ),
-                ),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _rows.isEmpty
-                        ? null
-                        : () => downloadAndShare(
-                            context,
-                            () =>
-                                _controller.exportFacilityJobs(_query, _filter),
-                            fallbackName: 'work-order-building-facility.csv',
-                            mimeType: 'text/csv',
-                          ),
-                    style: compactOutlinedButton(),
-                    icon: const Icon(Icons.ios_share_rounded, size: 18),
-                    label: const Text('Ekspor CSV'),
-                  ),
-                ),
-              ],
+            StatusChipRow<String>(
+              options: _statuses.keys.toList(),
+              selected: _filter.status,
+              label: (value) => switch (_counts[value]) {
+                final count? => '${_statuses[value]!.label} ($count)',
+                null => _statuses[value]!.label,
+              },
+              onSelect: (value) {
+                _filter = _filter.withStatus(value);
+                _load();
+              },
             ),
             const SizedBox(height: 14),
             ..._results(),
@@ -257,16 +223,24 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
 }
 
 class _JobFilterSheet extends StatefulWidget {
-  const _JobFilterSheet({required this.filter, required this.options});
+  const _JobFilterSheet({
+    required this.filter,
+    required this.options,
+    required this.counts,
+  });
 
   final FacilityJobFilter filter;
   final FacilityJobOptions options;
+
+  /// Jumlah per status dari server, ditampilkan di pilihan status.
+  final Map<String, int> counts;
 
   @override
   State<_JobFilterSheet> createState() => _JobFilterSheetState();
 }
 
 class _JobFilterSheetState extends State<_JobFilterSheet> {
+  late String? _status = widget.filter.status;
   late String? _jobType = widget.filter.jobType;
   late String? _scope = widget.filter.scope;
   late FacilityScale? _scale = widget.filter.scale;
@@ -314,6 +288,16 @@ class _JobFilterSheetState extends State<_JobFilterSheet> {
     title: 'Filter work order',
     children: [
       _group(
+        'Status',
+        _statuses.keys.toList(),
+        _status,
+        (value) => switch (widget.counts[value]) {
+          final count? => '${_statuses[value]!.label} ($count)',
+          null => _statuses[value]!.label,
+        },
+        (value) => _status = value,
+      ),
+      _group(
         'Jenis pekerjaan',
         widget.options.jobTypes,
         _jobType,
@@ -356,10 +340,8 @@ class _JobFilterSheetState extends State<_JobFilterSheet> {
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: () => Navigator.pop(
-                context,
-                FacilityJobFilter(status: widget.filter.status),
-              ),
+              onPressed: () =>
+                  Navigator.pop(context, const FacilityJobFilter()),
               style: secondaryButton(),
               child: const Text('Atur ulang'),
             ),
@@ -369,7 +351,7 @@ class _JobFilterSheetState extends State<_JobFilterSheet> {
               onPressed: () => Navigator.pop(
                 context,
                 FacilityJobFilter(
-                  status: widget.filter.status,
+                  status: _status,
                   jobType: _jobType,
                   scope: _scope,
                   scale: _scale,

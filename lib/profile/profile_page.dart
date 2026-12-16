@@ -215,7 +215,6 @@ class _EmailEditSheetState extends State<_EmailEditSheet> {
   Widget build(BuildContext context) => SheetFrame(
     surfaceKey: const ValueKey('profile-edit-sheet'),
     title: 'Edit email profil',
-    subtitle: 'Masukkan kata sandi Anda untuk mengonfirmasi perubahan.',
     children: [
       Form(
         key: _formKey,

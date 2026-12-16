@@ -197,11 +197,6 @@ class _RegisterPageState extends State<RegisterPage>
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Isi data diri Anda. Kode verifikasi dikirim ke email.',
-          style: AppText.meta,
-        ),
-        const SizedBox(height: 16),
         TextFormField(
           controller: _nik,
           keyboardType: TextInputType.visiblePassword,
@@ -235,7 +230,7 @@ class _RegisterPageState extends State<RegisterPage>
               : 'Isi email yang valid.',
         ),
         formError(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         FilledButton(
           onPressed: _sendCode,
           style: primaryButton(),
@@ -251,12 +246,13 @@ class _RegisterPageState extends State<RegisterPage>
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Alamat tujuan tetap ditampilkan agar salah ketik email terlihat.
         Text(
-          'Kode 6 angka dikirim ke ${sent.email}. '
-          'Berlaku ${sent.expiresIn.inMinutes} menit.',
+          'Kode dikirim ke ${sent.email} (${sent.expiresIn.inMinutes} menit).',
+          textAlign: TextAlign.center,
           style: AppText.meta,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         TextFormField(
           controller: _code,
           keyboardType: TextInputType.number,
@@ -291,7 +287,7 @@ class _RegisterPageState extends State<RegisterPage>
               value == _password.text ? null : 'Kata sandi tidak sama.',
         ),
         formError(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         FilledButton(
           onPressed: _register,
           style: primaryButton(),
@@ -325,7 +321,7 @@ class _RegisterPageState extends State<RegisterPage>
   @override
   Widget build(BuildContext context) => AuthScaffold(
     children: [
-      const AuthTitle('Daftar akun', subtitle: 'Ciputra Hospital Helpdesk'),
+      const AuthTitle('Daftar akun'),
       switch (_sent) {
         null => _detailsStep(),
         final sent => _codeStep(sent),
@@ -379,20 +375,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
     children: [
       const AuthTitle('Lupa kata sandi'),
       if (_sent) ...[
-        const Text('Periksa email Anda', style: AppText.intro),
-        const SizedBox(height: 8),
+        // Kalimat ini tidak memastikan akunnya ada (aturan server).
         const Text(
-          'Bila akun aktif dan punya email, tautan untuk mengatur ulang kata '
-          'sandi sudah dikirim. Tautan berlaku 60 menit.',
+          'Bila akun terdaftar, tautan reset sudah dikirim ke email. '
+          'Berlaku 60 menit.',
+          textAlign: TextAlign.center,
           style: AppText.body,
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Buka tautannya di browser HP, atau tempelkan tautannya di '
-          'aplikasi ini.',
-          style: AppText.meta,
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         FilledButton(
           onPressed: _openReset,
           style: primaryButton(),
@@ -410,12 +400,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Masukkan NIK atau email akun Anda. Tautan untuk mengatur '
-                'ulang kata sandi dikirim ke email.',
-                style: AppText.meta,
-              ),
-              const SizedBox(height: 16),
               TextFormField(
                 controller: _login,
                 keyboardType: TextInputType.emailAddress,
@@ -426,7 +410,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
                 validator: (value) => _required(value, 'Isi NIK atau email.'),
               ),
               formError(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               FilledButton(
                 onPressed: _send,
                 style: primaryButton(),
@@ -502,12 +486,6 @@ class _ResetPasswordPageState extends State<ResetPasswordPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Salin tautan dari email lalu tempel di sini. Setelah diubah, '
-              'semua perangkat keluar dan Anda perlu masuk lagi.',
-              style: AppText.meta,
-            ),
-            const SizedBox(height: 16),
             TextFormField(
               controller: _link,
               keyboardType: TextInputType.url,
@@ -542,7 +520,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage>
                   value == _password.text ? null : 'Kata sandi tidak sama.',
             ),
             formError(),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: _save,
               style: primaryButton(),

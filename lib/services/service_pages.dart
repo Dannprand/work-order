@@ -503,12 +503,6 @@ class _ReviewPage extends StatelessWidget {
           child: ListView(
             padding: pagePadding,
             children: [
-              Text(
-                'Periksa kembali sebelum mengirim. Anda dapat kembali untuk '
-                'mengubah isian.',
-                style: AppText.meta,
-              ),
-              const SizedBox(height: 12),
               InfoCard(
                 children: [
                   const Text('Tujuan', style: AppText.section),

@@ -291,7 +291,6 @@ class _FacilityTakeSheetState extends State<FacilityTakeSheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Ambil work order',
-    subtitle: 'Klasifikasikan pekerjaan dan tulis rencana awal.',
     surfaceKey: const ValueKey('facility-take-sheet'),
     children: [
       FacilityClassificationFields(

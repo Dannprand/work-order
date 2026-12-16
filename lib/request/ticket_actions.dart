@@ -605,7 +605,6 @@ class _CompleteSheetState extends State<_CompleteSheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Selesaikan tugas',
-    subtitle: 'Pengirim dapat membuka kembali bila masalah belum beres.',
     children: [
       TextField(
         controller: _note,
