@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../request/request_page_shell.dart';
+import '../request/request_widgets.dart' show PersonAvatar;
 import '../shared/helpdesk_controller.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
@@ -193,6 +194,7 @@ class _UsersPageState extends State<UsersPage> {
         if (index > 0) const SizedBox(height: 8),
         RecordCard(
           cardKey: ValueKey('admin-user-${user.id}'),
+          leading: PersonAvatar(name: user.name, color: user.role.color),
           title: user.name,
           subtitle: user.username,
           status: user.isActive
@@ -203,6 +205,7 @@ class _UsersPageState extends State<UsersPage> {
             if (user.email != null) Text(user.email!, style: AppText.meta),
           ],
           footer: user.department ?? 'Tanpa departemen',
+          stubColor: user.isActive ? user.role.tint : dangerTint,
           onTap: () => _openForm(user),
         ),
       ],
@@ -580,6 +583,7 @@ class _UserFormPageState extends State<UserFormPage> {
               padding: pagePadding,
               children: [
                 FormSection(
+                  step: 1,
                   title: 'Identitas',
                   children: [
                     _field(
@@ -617,7 +621,9 @@ class _UserFormPageState extends State<UserFormPage> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
                 FormSection(
+                  step: 2,
                   title: 'Akses',
                   children: [
                     _roleField(),
@@ -641,7 +647,9 @@ class _UserFormPageState extends State<UserFormPage> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 12),
                 FormSection(
+                  step: 3,
                   title: 'Kata sandi',
                   children: [
                     _field(
@@ -664,6 +672,7 @@ class _UserFormPageState extends State<UserFormPage> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
                 if (!_isNew && !_isSelf)
                   OutlinedButton.icon(
                     onPressed: _delete,
@@ -820,11 +829,16 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
         if (index > 0) const SizedBox(height: 8),
         RecordCard(
           cardKey: ValueKey('admin-department-${department.id}'),
+          leading: PersonAvatar(
+            name: department.name,
+            color: department.acceptsTickets ? success : blue,
+          ),
           title: department.name,
           status: department.acceptsTickets
               ? const Tag('Menerima tiket', color: success, tint: successTint)
               : null,
           footer: _counts(department).isEmpty ? null : _counts(department),
+          stubColor: department.acceptsTickets ? successTint : softBlue,
           onTap: () => _open(department),
         ),
       ],

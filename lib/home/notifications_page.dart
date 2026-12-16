@@ -21,7 +21,7 @@ class NotificationsPage extends StatelessWidget {
   final ValueChanged<int?> onRead;
   final ValueChanged<String>? onOpen;
 
-  // Sama dengan header halaman lain: biru, menekuk di bawah, judul putih.
+  // Sama dengan kepala halaman lain: putih, judul gelap.
   Widget _appBar(BuildContext context) => SliverAppBar(
     key: const ValueKey('notifications-sliver-app-bar'),
     pinned: true,
@@ -29,19 +29,8 @@ class NotificationsPage extends StatelessWidget {
     automaticallyImplyLeading: false,
     toolbarHeight: 78,
     titleSpacing: pageInset,
-    backgroundColor: blue,
-    // Awal lembar isi yang melengkung, sama dengan halaman lain.
-    bottom: const PreferredSize(
-      preferredSize: Size.fromHeight(24),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: pageSurface,
-          borderRadius: sheetRadius,
-        ),
-        child: SizedBox(height: 24, width: double.infinity),
-      ),
-    ),
-    systemOverlayStyle: SystemUiOverlayStyle.light,
+    backgroundColor: pageSurface,
+    systemOverlayStyle: SystemUiOverlayStyle.dark,
     surfaceTintColor: Colors.transparent,
     scrolledUnderElevation: 0,
     title: Row(
@@ -53,7 +42,7 @@ class NotificationsPage extends StatelessWidget {
             header: true,
             child: Text(
               'Notifikasi',
-              style: AppText.pageTitle.copyWith(color: Colors.white),
+              style: AppText.pageTitle.copyWith(color: ink),
             ),
           ),
         ),
@@ -107,7 +96,7 @@ class NotificationsPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
       decoration: helpdeskBackground,
-      // Bagian atas tidak diberi SafeArea: header biru mengisi bilah status.
+      // Bagian atas diurus SliverAppBar.
       child: SafeArea(
         top: false,
         child: Center(

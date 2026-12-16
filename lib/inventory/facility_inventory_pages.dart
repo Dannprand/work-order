@@ -197,6 +197,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
             if (asset.place != null) Text(asset.place!, style: AppText.meta),
           ],
           footer: [asset.company, ?asset.division].join(' · '),
+          stubColor: asset.condition.tint,
           onTap: () => _openDetail(asset),
         ),
       ],
@@ -506,17 +507,16 @@ class _FacilityAssetDetailPageState extends State<FacilityAssetDetailPage> {
               child: ListView(
                 padding: pagePadding,
                 children: [
+                  HeroSlip(
+                    color: asset.condition.color,
+                    icon: Icons.inventory_2_outlined,
+                    title: asset.name,
+                    status: asset.condition.label,
+                    stubText: asset.inventoryNo,
+                  ),
+                  const SizedBox(height: 12),
                   InfoCard(
                     children: [
-                      Text(asset.name, style: AppText.intro),
-                      const SizedBox(height: 2),
-                      Text(asset.inventoryNo, style: AppText.meta),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _conditionTag(asset.condition),
-                      ),
-                      cardDivider,
                       InfoRow('Merek', text(asset.brand)),
                       InfoRow('Model', text(asset.model)),
                       InfoRow('Nomor seri', text(asset.serialNumber)),
@@ -729,6 +729,7 @@ class _FacilityAssetFormPageState extends State<FacilityAssetFormPage> {
               padding: pagePadding,
               children: [
                 FormSection(
+                  step: 1,
                   title: 'Identitas barang',
                   children: [
                     _text('inventory_no', 'No. inventaris', required: true),
@@ -745,6 +746,7 @@ class _FacilityAssetFormPageState extends State<FacilityAssetFormPage> {
                 ),
                 const SizedBox(height: 12),
                 FormSection(
+                  step: 2,
                   title: 'Pencatatan',
                   children: [
                     _dropdown(
@@ -777,6 +779,7 @@ class _FacilityAssetFormPageState extends State<FacilityAssetFormPage> {
                 ),
                 const SizedBox(height: 12),
                 FormSection(
+                  step: 3,
                   title: 'Lokasi',
                   children: [
                     _text('location', 'Lokasi'),

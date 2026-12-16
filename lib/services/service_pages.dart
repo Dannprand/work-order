@@ -18,17 +18,6 @@ import 'service_model.dart';
 const _maxTicketPhotos = 20;
 const _maxFacilityPhotos = 6;
 
-/// Tombol Kamera dan Galeri: bidang biru muda yang lega, bukan garis tepi.
-final _photoButton = FilledButton.styleFrom(
-  backgroundColor: softBlue,
-  foregroundColor: blue,
-  minimumSize: const Size(0, 64),
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(AppRadius.compact),
-  ),
-  textStyle: AppText.action,
-);
-
 /// Alur lengkap membuat tiket: katalog, form, tinjau dan kirim, lalu sukses.
 Future<void> startNewTicket(
   BuildContext context,
@@ -100,7 +89,6 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
     ].where((section) => section.$2.isNotEmpty).toList();
     return RequestPageShell(
       title: 'Pilih layanan',
-      light: true,
       body: ListView(
         padding: pagePadding,
         children: [
@@ -330,7 +318,6 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     var step = 0;
     return RequestPageShell(
       title: widget.service.name,
-      light: true,
       body: Column(
         children: [
           Expanded(
@@ -453,7 +440,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _pick(camera: true),
-                                style: _photoButton,
+                                style: photoButton,
                                 icon: const Icon(Icons.photo_camera_outlined),
                                 label: const Text('Kamera'),
                               ),
@@ -463,7 +450,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                               child: OutlinedButton.icon(
                                 key: const ValueKey('pick-request-images'),
                                 onPressed: () => _pick(camera: false),
-                                style: _photoButton,
+                                style: photoButton,
                                 icon: const Icon(Icons.photo_library_outlined),
                                 label: const Text('Galeri'),
                               ),
@@ -537,7 +524,6 @@ class _ReviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RequestPageShell(
     title: service.isFacility ? 'Tinjau laporan' : 'Tinjau tiket',
-    light: true,
     body: Column(
       children: [
         Expanded(

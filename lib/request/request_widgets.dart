@@ -139,53 +139,6 @@ class StatusTag extends StatelessWidget {
         department: 'Departemen tujuan: ${ticket.department}',
       );
 
-/// Bentuk karcis: sudut lembut, dua coakan di sisi, dan garis putus yang
-/// memisahkan potongan bawah setinggi [stub].
-class TicketShape extends ShapeBorder {
-  const TicketShape({required this.stub});
-
-  final double stub;
-
-  static const _notch = 7.0;
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final y = rect.bottom - stub;
-    return Path.combine(
-      PathOperation.difference,
-      Path()..addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.card)),
-      ),
-      Path()
-        ..addOval(Rect.fromCircle(center: Offset(rect.left, y), radius: _notch))
-        ..addOval(
-          Rect.fromCircle(center: Offset(rect.right, y), radius: _notch),
-        ),
-    );
-  }
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    final line = Paint()
-      ..color = ruleStrong
-      ..strokeWidth = 1;
-    final y = rect.bottom - stub;
-    for (var x = rect.left + 14; x < rect.right - 14; x += 9) {
-      canvas.drawLine(Offset(x, y), Offset(x + 4, y), line);
-    }
-  }
-
-  @override
-  ShapeBorder scale(double t) => TicketShape(stub: stub * t);
-}
-
 /// Kartu tiket dan tugas yang dipakai di Beranda dan halaman daftar.
 class TicketCard extends StatelessWidget {
   const TicketCard({

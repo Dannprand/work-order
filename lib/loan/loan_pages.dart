@@ -47,7 +47,11 @@ class LoanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RecordCard(
     cardKey: ValueKey('loan-card-${loan.id}'),
-    leading: LeadingIcon(loan.icon),
+    leading: LeadingIcon(
+      loan.icon,
+      color: loan.isLate ? danger : loan.status.color,
+    ),
+    stubColor: loan.isLate ? dangerTint : loan.status.tint,
     title: loan.title,
     subtitle: loan.number ?? '${loan.items.length} barang',
     subtitleStyle: loan.number == null ? null : AppText.code,
@@ -65,24 +69,6 @@ class LoanCard extends StatelessWidget {
         pushPage(context, LoanDetailPage(controller: controller, id: loan.id)),
   );
 }
-
-/// Kepala kartu detail: ikon barang, nama, dan chip status.
-Widget _heading(IconData icon, String title, Widget tag) => Row(
-  children: [
-    LeadingIcon(icon, size: 48),
-    const SizedBox(width: 12),
-    Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: AppText.intro),
-          const SizedBox(height: 6),
-          tag,
-        ],
-      ),
-    ),
-  ],
-);
 
 /// Daftar barang dari server dengan keadaan memuat, gagal, dan kosong.
 abstract class _AssetListState<T extends StatefulWidget> extends State<T> {
@@ -217,6 +203,7 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
                     children: [
                       PanelRow(
                         icon: Icons.history_rounded,
+                        iconColor: blue,
                         title: 'Peminjaman saya',
                         onTap: () => pushPage(
                           context,
@@ -226,6 +213,7 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
                       if (controller.isItStaff) ...[
                         PanelRow(
                           icon: Icons.assignment_outlined,
+                          iconColor: apricotInk,
                           title: 'Kelola peminjaman',
                           onTap: () => pushPage(
                             context,
@@ -234,6 +222,7 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
                         ),
                         PanelRow(
                           icon: Icons.inventory_2_outlined,
+                          iconColor: success,
                           title: 'Inventaris IT',
                           onTap: () => pushPage(
                             context,
@@ -303,6 +292,7 @@ class _SelectableAsset extends StatelessWidget {
       leading: LeadingIcon(asset.icon),
       title: asset.name,
       subtitle: _assetLine(asset),
+      color: selected ? softBlue : fieldFill,
       status: Icon(
         selected ? Icons.check_circle_rounded : Icons.circle_outlined,
         color: selected ? accentBlue : ruleStrong,
@@ -684,11 +674,16 @@ class LoanDetailPage extends StatelessWidget {
               child: ListView(
                 padding: pagePadding,
                 children: [
+                  HeroSlip(
+                    color: loan.isLate ? danger : blue,
+                    icon: loan.icon,
+                    title: loan.title,
+                    status: loan.isLate ? 'Terlambat' : loan.status.label,
+                    stubText: loan.number ?? '${loan.items.length} barang',
+                  ),
+                  const SizedBox(height: 12),
                   InfoCard(
                     children: [
-                      _heading(loan.icon, loan.title, _loanTag(loan)),
-                      cardDivider,
-                      if (loan.number != null) InfoRow('Nomor', loan.number!),
                       InfoRow('Peminjam', loan.borrower),
                       if (loan.borrowerUnit != null)
                         InfoRow('Departemen asal', loan.borrowerUnit!),
@@ -818,9 +813,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     title: 'Serahkan barang',
     subtitle: 'Foto peminjam saat menerima barang.',
     children: [
-      OutlinedButton.icon(
+      FilledButton.icon(
         onPressed: _takePhoto,
-        style: secondaryButton(),
+        style: photoButton,
         icon: const Icon(Icons.photo_camera_outlined, size: 18),
         label: Text(_photo == null ? 'Foto peminjam' : 'Ganti foto'),
       ),
@@ -1088,7 +1083,7 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
               if (index > 0) const SizedBox(height: 8),
               RecordCard(
                 cardKey: ValueKey('inventory-asset-${asset.id}'),
-                leading: LeadingIcon(asset.icon),
+                leading: LeadingIcon(asset.icon, color: asset.status.color),
                 title: asset.name,
                 subtitle: _assetLine(asset),
                 status: _assetTag(asset.status),

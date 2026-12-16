@@ -119,7 +119,6 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
 
     return RequestPageShell(
       title: 'Detail',
-      light: true,
       body: Column(
         children: [
           Expanded(

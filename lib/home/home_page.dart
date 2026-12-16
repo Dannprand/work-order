@@ -7,8 +7,7 @@ import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
 import '../request/request_summary.dart';
 import '../request/request_widgets.dart';
-import '../services/service_model.dart';
-import '../services/service_pages.dart';
+import '../services/create_ticket_menu.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
@@ -73,14 +72,6 @@ class _HomePageState extends State<HomePage> {
     curve: Curves.easeOutCubic,
   );
 
-  Future<void> _createTicket(BuildContext context, [ServiceUnit? unit]) =>
-      startNewTicket(
-        context,
-        controller,
-        unit: unit,
-        onCreated: () => onNavigate(1),
-      );
-
   Future<void> _refresh(BuildContext context) async {
     final (error, _) = await (
       controller.refresh(),
@@ -118,7 +109,6 @@ class _HomePageState extends State<HomePage> {
       final myLoans = controller.myLoans
           .where((loan) => loan.status.isOpen)
           .toList();
-      final units = controller.serviceUnits;
       return HelpdeskPageFrame(
         title:
             'Halo, ${controller.profile[ProfileAttribute.name]!.trim().split(' ').first}',
@@ -138,11 +128,9 @@ class _HomePageState extends State<HomePage> {
             : null,
         overlay: controller.state == LoadState.failed
             ? null
-            : _CreateMenu(
-                units: units,
-                onUnit: (unit) => _createTicket(context, unit),
-                onLoan: () =>
-                    pushPage(context, LoanCatalogPage(controller: controller)),
+            : CreateTicketMenu(
+                controller: controller,
+                onCreated: () => onNavigate(1),
               ),
         body: controller.state == LoadState.failed
             ? EmptyState(
@@ -286,152 +274,6 @@ class _HomePageState extends State<HomePage> {
     padding: const EdgeInsets.symmetric(horizontal: pageInset),
     child: child,
   );
-}
-
-/// Tombol plus bulat di kanan bawah. Saat diketuk muncul pilihan tujuan tiket
-/// per unit dan pinjam barang.
-class _CreateMenu extends StatefulWidget {
-  const _CreateMenu({
-    required this.units,
-    required this.onUnit,
-    required this.onLoan,
-  });
-
-  final List<ServiceUnit> units;
-  final ValueChanged<ServiceUnit> onUnit;
-  final VoidCallback onLoan;
-
-  @override
-  State<_CreateMenu> createState() => _CreateMenuState();
-}
-
-class _CreateMenuState extends State<_CreateMenu> {
-  bool _open = false;
-
-  void _toggle() => setState(() => _open = !_open);
-
-  void _pick(VoidCallback action) {
-    setState(() => _open = false);
-    action();
-  }
-
-  Widget _option({
-    Key? key,
-    required String label,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) => FilledButton.icon(
-    key: key,
-    onPressed: () => _pick(onTap),
-    style: FilledButton.styleFrom(
-      backgroundColor: color,
-      foregroundColor: color == stone ? ink : Colors.white,
-      minimumSize: const Size(0, 48),
-      elevation: 3,
-      textStyle: AppText.action,
-    ),
-    icon: Icon(icon, size: 18),
-    label: Text(label),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
-    // Tombol kembali menutup menu lebih dulu.
-    return PopScope(
-      canPop: !_open,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _toggle();
-      },
-      child: Stack(
-        children: [
-          if (_open)
-            Positioned.fill(
-              child: Semantics(
-                button: true,
-                label: 'Tutup menu',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _toggle,
-                  child: ColoredBox(color: pageSurface.withValues(alpha: 0.85)),
-                ),
-              ),
-            ),
-          Positioned(
-            right: pageInset,
-            bottom: 12,
-            left: pageInset,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 10,
-              children: [
-                AnimatedSwitcher(
-                  duration: duration,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, 0.15),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: !_open
-                      ? const SizedBox.shrink()
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          spacing: 10,
-                          children: [
-                            for (final unit in widget.units)
-                              _option(
-                                key: ValueKey('home-unit-${unit.name}'),
-                                label: 'Tiket ke ${unit.name}',
-                                icon: unit.icon,
-                                color: unitColor(unit),
-                                onTap: () => widget.onUnit(unit),
-                              ),
-                            if (widget.units.isEmpty)
-                              const Text(
-                                'Belum ada unit yang menerima tiket.',
-                                style: AppText.meta,
-                              ),
-                            _option(
-                              label: 'Pinjam barang',
-                              icon: Icons.inventory_2_outlined,
-                              color: stone,
-                              onTap: widget.onLoan,
-                            ),
-                          ],
-                        ),
-                ),
-                IconButton.filled(
-                  key: const ValueKey('home-create'),
-                  tooltip: _open ? 'Tutup menu' : 'Buat tiket atau pinjam',
-                  onPressed: _toggle,
-                  style: IconButton.styleFrom(
-                    backgroundColor: blue,
-                    foregroundColor: Colors.white,
-                    fixedSize: const Size.square(52),
-                    elevation: 3,
-                  ),
-                  icon: AnimatedRotation(
-                    turns: _open ? 0.125 : 0,
-                    duration: duration,
-                    child: const Icon(Icons.add_rounded, size: 28),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Empty extends StatelessWidget {

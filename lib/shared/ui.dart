@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'design_system.dart';
@@ -272,10 +274,57 @@ class Tag extends StatelessWidget {
   );
 }
 
+/// Bentuk karcis: sudut lembut, dua coakan di sisi, dan garis putus yang
+/// memisahkan potongan bawah setinggi [stub].
+class TicketShape extends ShapeBorder {
+  const TicketShape({required this.stub});
+
+  final double stub;
+
+  static const _notch = 7.0;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final y = rect.bottom - stub;
+    return Path.combine(
+      PathOperation.difference,
+      Path()..addRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.card)),
+      ),
+      Path()
+        ..addOval(Rect.fromCircle(center: Offset(rect.left, y), radius: _notch))
+        ..addOval(
+          Rect.fromCircle(center: Offset(rect.right, y), radius: _notch),
+        ),
+    );
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final line = Paint()
+      ..color = ruleStrong
+      ..strokeWidth = 1;
+    final y = rect.bottom - stub;
+    for (var x = rect.left + 14; x < rect.right - 14; x += 9) {
+      canvas.drawLine(Offset(x, y), Offset(x + 4, y), line);
+    }
+  }
+
+  @override
+  ShapeBorder scale(double t) => TicketShape(stub: stub * t);
+}
+
 /// Kartu daftar yang dapat diketuk: tiket, tugas, peminjaman, barang.
 ///
 /// Urutan isi: judul, nomor atau keterangan singkat, chip status di kanan,
-/// lalu rincian, dan terakhir catatan waktu.
+/// lalu rincian. Catatan bawah ([footer]) menjadi potongan karcis berwarna.
 class RecordCard extends StatelessWidget {
   const RecordCard({
     super.key,
@@ -287,6 +336,8 @@ class RecordCard extends StatelessWidget {
     this.details = const [],
     this.footer,
     this.subtitleStyle,
+    this.stubColor = softBlue,
+    this.color = fieldFill,
     this.onTap,
   });
 
@@ -300,85 +351,184 @@ class RecordCard extends StatelessWidget {
   final Widget? status;
   final List<Widget> details;
   final String? footer;
+  final Color stubColor;
+  final Color color;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    key: cardKey,
-    color: Colors.white,
-    shape: cardShape,
-    elevation: cardElevation,
-    shadowColor: cardShadow,
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) => Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: AppText.cardTitle),
-                              if (subtitle != null) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  subtitle!,
-                                  style:
-                                      subtitleStyle ??
-                                      AppText.caption.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                              ],
+  Widget build(BuildContext context) {
+    final stub = math.max(36.0, MediaQuery.textScalerOf(context).scale(36));
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: AppText.cardTitle),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle!,
+                                style:
+                                    subtitleStyle ??
+                                    AppText.caption.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
                             ],
-                          ),
+                          ],
                         ),
-                        if (status != null) ...[
-                          const SizedBox(width: 10),
-                          // Chip panjang (mis. "Menunggu persetujuan") turun
-                          // baris alih-alih menghimpit judul di layar sempit.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: constraints.maxWidth * 0.55,
-                            ),
-                            child: status!,
+                      ),
+                      if (status != null) ...[
+                        const SizedBox(width: 10),
+                        // Chip panjang (mis. "Menunggu persetujuan") turun
+                        // baris alih-alih menghimpit judul di layar sempit.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * 0.55,
                           ),
-                        ],
+                          child: status!,
+                        ),
                       ],
+                    ],
+                  ),
+                ),
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  for (final detail in details)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: detail,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Material(
+      key: cardKey,
+      color: color,
+      shape: footer == null ? cardShape : TicketShape(stub: stub),
+      elevation: cardElevation,
+      shadowColor: cardShadow,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: footer == null
+            ? content
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  content,
+                  Container(
+                    height: stub,
+                    color: stubColor,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      footer!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption.copyWith(color: ink),
                     ),
                   ),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    for (final detail in details)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: detail,
-                      ),
-                  ],
-                  if (footer != null) ...[
-                    const SizedBox(height: 8),
-                    Text(footer!, style: AppText.caption),
-                  ],
                 ],
               ),
-            ),
-          ],
-        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// Kepala halaman detail: karcis berwarna berisi nama, status, dan potongan
+/// bawah untuk nomor, sejalan dengan slip detail tiket.
+class HeroSlip extends StatelessWidget {
+  const HeroSlip({
+    super.key,
+    required this.color,
+    required this.icon,
+    required this.title,
+    required this.status,
+    required this.stubText,
+  });
+
+  final Color color;
+  final IconData icon;
+  final String title;
+  final String status;
+  final String stubText;
+
+  @override
+  Widget build(BuildContext context) {
+    final stub = math.max(44.0, MediaQuery.textScalerOf(context).scale(44));
+    return Material(
+      color: color,
+      shape: TicketShape(stub: stub),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: CircleAvatar(
+                    radius: 22,
+                    backgroundColor: pageSurface,
+                    child: Icon(icon, color: color),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppText.intro.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 8),
+                      Tag(status, color: color, tint: pageSurface),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: stub,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  stubText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.code.copyWith(color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Kartu putih berisi beberapa informasi yang berkaitan.
@@ -441,10 +591,7 @@ class InlineNotice extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    decoration: ShapeDecoration(
-      color: Colors.white.withValues(alpha: 0.7),
-      shape: cardShape,
-    ),
+    decoration: ShapeDecoration(color: mist, shape: panelShape()),
     child: Row(
       children: [
         if (icon != null) ...[
@@ -587,16 +734,21 @@ InputDecoration searchFieldStyle(
   prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 46),
   suffixIcon: suffixIcon,
   filled: true,
-  fillColor: Colors.white,
+  fillColor: mist,
   isDense: true,
   contentPadding: const EdgeInsets.symmetric(vertical: 13),
-  border: _fieldBorder(ruleStrong),
-  enabledBorder: _fieldBorder(ruleStrong),
-  focusedBorder: _fieldBorder(focusColor, 1.5),
+  border: _searchBorder(BorderSide.none),
+  enabledBorder: _searchBorder(BorderSide.none),
+  focusedBorder: _searchBorder(BorderSide(color: focusColor, width: 1.5)),
+);
+
+OutlineInputBorder _searchBorder(BorderSide side) => OutlineInputBorder(
+  borderRadius: BorderRadius.circular(24),
+  borderSide: side,
 );
 
 /// Bilah cari dan filter bersama (pola tab Tiket dan Tugas): kolom cari
-/// selebar sisa ruang, lalu tombol filter persegi di sebelahnya. Tombol terisi
+/// selebar sisa ruang, lalu tombol filter bulat di sebelahnya. Tombol terisi
 /// warna aksen selama ada filter aktif.
 class SearchFilterBar extends StatelessWidget {
   const SearchFilterBar({
@@ -671,9 +823,8 @@ class SearchFilterBar extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: active ? accent : Colors.white,
-            borderRadius: BorderRadius.circular(AppRadius.field),
-            border: Border.all(color: active ? accent : ticketLine),
+            color: active ? accent : mist,
+            shape: BoxShape.circle,
           ),
           child: Semantics(
             value: active ? '$activeFilters filter aktif' : null,
@@ -896,7 +1047,7 @@ class AppDropdownField<T> extends StatelessWidget {
   );
 }
 
-/// Pilihan filter berbentuk baki: aktif bertepi biru, sisanya abu-abu.
+/// Pilihan filter berbentuk pil: aktif terisi biru, sisanya abu muda.
 class FilterChoiceChip extends StatelessWidget {
   const FilterChoiceChip({
     super.key,
@@ -915,11 +1066,11 @@ class FilterChoiceChip extends StatelessWidget {
     label: Text(label),
     selected: selected,
     onSelected: (_) => onSelected(),
-    backgroundColor: paperRaised,
-    selectedColor: fieldFill,
-    side: selected ? const BorderSide(color: accentBlue) : BorderSide.none,
-    shape: panelShape(cut: AppCorner.small),
-    labelStyle: AppText.action.copyWith(color: selected ? accentBlue : muted),
+    backgroundColor: mist,
+    selectedColor: blue,
+    side: BorderSide.none,
+    shape: const StadiumBorder(),
+    labelStyle: AppText.action.copyWith(color: selected ? Colors.white : ink),
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
   );
 }
@@ -953,6 +1104,17 @@ ButtonStyle _outlined(Color color, Size minimumSize, EdgeInsets? padding) =>
       textStyle: AppText.action.copyWith(fontSize: 14),
       shape: _pill,
     );
+
+/// Tombol Kamera dan Galeri: bidang biru muda yang lega, bukan garis tepi.
+final photoButton = FilledButton.styleFrom(
+  backgroundColor: softBlue,
+  foregroundColor: blue,
+  minimumSize: const Size(0, 64),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppRadius.compact),
+  ),
+  textStyle: AppText.action,
+);
 
 /// Aksi utama selebar wadah.
 ButtonStyle primaryButton([Color color = accentBlue]) =>

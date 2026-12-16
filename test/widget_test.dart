@@ -26,10 +26,10 @@ import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:helpdesk/request/request_widgets.dart';
 import 'package:helpdesk/services/service_pages.dart';
 import 'package:helpdesk/shared/animated_splash_screen.dart';
-import 'package:helpdesk/shared/branding.dart';
+import 'package:helpdesk/shared/design_system.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
-import 'package:helpdesk/shared/ui.dart' show PanelRow, pushPage;
+import 'package:helpdesk/shared/ui.dart' show PanelRow, TicketShape, pushPage;
 import 'package:helpdesk/home/home_page.dart';
 
 import 'fake_backend.dart';
@@ -135,7 +135,7 @@ void main() {
         MemoryTokenStore((token: FakeBackend.token, user: FakeBackend().user)),
       );
       expect(find.text('Masuk'), findsNothing);
-      expect(find.byKey(const ValueKey('home-create')), findsOneWidget);
+      expect(find.byKey(const ValueKey('create-menu')), findsOneWidget);
     });
 
     testWidgets('Token kedaluwarsa dihapus dan kembali ke Login', (
@@ -221,7 +221,7 @@ void main() {
       greaterThan(top('Penggantian keyboard')),
     );
     // Urutan bukan filter: tombol filter tidak menyala.
-    expect(_filterColor(tester), Colors.white);
+    expect(_filterColor(tester), mist);
 
     // Tiket contoh dibuat jauh sebelum hari ini.
     await tester.tap(filter);
@@ -264,7 +264,6 @@ void main() {
     // Ilustrasi gedung utuh di atas lembar form putih tanpa logo, yang
     // menempel di bawah dengan tinggi tetap.
     expect(find.byKey(const ValueKey('auth-hero')), findsOneWidget);
-    expect(find.byType(CurvedHeader), findsNothing);
     final hero = tester.getRect(find.byKey(const ValueKey('auth-hero')));
     // Perbandingan gambar dipertahankan, jadi tidak ada yang dipotong.
     expect(hero.width, 360);
@@ -308,19 +307,19 @@ void main() {
 
     // Beranda: tombol plus membuka pilihan unit dari metadata, termasuk
     // Building & Facility.
-    expect(find.byKey(const ValueKey('home-unit-ICT')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('home-create')));
+    expect(find.byKey(const ValueKey('create-unit-ICT')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('create-menu')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-unit-ICT')), findsOneWidget);
+    expect(find.byKey(const ValueKey('create-unit-ICT')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('home-unit-Building & Facility')),
+      find.byKey(const ValueKey('create-unit-Building & Facility')),
       findsOneWidget,
     );
     expect(find.text('Pinjam barang'), findsOneWidget);
     // Tombol kembali menutup menu, bukan aplikasi.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-unit-ICT')), findsNothing);
+    expect(find.byKey(const ValueKey('create-unit-ICT')), findsNothing);
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
     // Belum ada endpoint notifikasi, jadi tidak ada tanda belum dibaca.
     expect(
@@ -405,15 +404,25 @@ void main() {
     await tester.pumpAndSettle();
 
     // Buat tiket: kategori dari metadata, dikirim ke POST /tickets.
-    final createButton = find.widgetWithText(FilledButton, 'Buat tiket');
+    // Tombol plus sama dengan Beranda dan tetap di tempat saat digulir.
+    final createButton = find.byKey(const ValueKey('create-menu'));
     final createButtonPosition = tester.getTopLeft(createButton);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -180));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(createButton), createButtonPosition);
-    await tester.tap(createButton);
-    await tester.pumpAndSettle();
-    expect(find.text('Pilih layanan'), findsOneWidget);
+    Future<void> openUnit(String unit) async {
+      await tester.tap(createButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('create-unit-$unit')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih layanan'), findsOneWidget);
+    }
+
+    await openUnit('Building & Facility');
     expect(find.text('Laporkan kerusakan'), findsOneWidget);
+    await tester.tap(find.byType(BackCircleButton));
+    await tester.pumpAndSettle();
+    await openUnit('ICT');
     await tester.tap(find.text('Printer'));
     await tester.pumpAndSettle();
     Future<void> fill(String label, String value) async {

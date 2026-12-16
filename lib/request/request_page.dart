@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../services/service_pages.dart';
+import '../services/create_ticket_menu.dart';
 import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
@@ -82,15 +82,6 @@ class _RequestListPageState extends State<_RequestListPage> {
     _searchController.dispose();
     super.dispose();
   }
-
-  Future<void> _createRequest() => startNewTicket(
-    context,
-    widget.controller,
-    onCreated: () {
-      if (!mounted) return;
-      _resetFilters();
-    },
-  );
 
   void _resetFilters() {
     _searchController.clear();
@@ -365,7 +356,14 @@ class _RequestListPageState extends State<_RequestListPage> {
         selectedTab: _isAssigned ? 2 : 1,
         controller: widget.controller,
         onNavigate: widget.onNavigate,
-        onCreateTicket: _isAssigned ? null : _createRequest,
+        overlay: _isAssigned
+            ? null
+            : CreateTicketMenu(
+                controller: widget.controller,
+                onCreated: () {
+                  if (mounted) _resetFilters();
+                },
+              ),
         body: RefreshIndicator(
           onRefresh: _refresh,
           child: CustomScrollView(
@@ -392,7 +390,7 @@ class _RequestListPageState extends State<_RequestListPage> {
                   pageInset,
                   4,
                   pageInset,
-                  _isAssigned ? 20 : 84,
+                  _isAssigned ? 20 : 88,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([

@@ -417,7 +417,6 @@ class _RequestChatPageState extends State<RequestChatPage> {
   @override
   Widget build(BuildContext context) => RequestPageShell(
     title: 'Chat',
-    light: true,
     body: Column(
       children: [
         _contactCard(),

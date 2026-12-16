@@ -10,7 +10,7 @@ import '../request/request_widgets.dart' show PersonAvatar;
 import 'branding.dart';
 import 'helpdesk_controller.dart';
 import 'processing_loading.dart';
-import 'ui.dart' show compactButton, showMessage;
+import 'ui.dart' show showMessage;
 
 export 'design_system.dart';
 
@@ -23,7 +23,6 @@ class HelpdeskPageFrame extends StatelessWidget {
     required this.controller,
     required this.onNavigate,
     required this.body,
-    this.onCreateTicket,
     this.titleAction,
     this.overlay,
   });
@@ -33,12 +32,11 @@ class HelpdeskPageFrame extends StatelessWidget {
   final HelpdeskController controller;
   final void Function(int, {TicketStatus? filter}) onNavigate;
   final Widget body;
-  final VoidCallback? onCreateTicket;
 
   /// Tombol kecil di samping judul besar.
   final Widget? titleAction;
 
-  /// Lapisan di atas isi, misalnya menu tombol plus Beranda.
+  /// Lapisan di atas isi, misalnya menu tombol plus.
   final Widget? overlay;
 
   /// Kepala ala Wise: inisial (ke Profil), lonceng, lalu judul besar.
@@ -183,34 +181,7 @@ class HelpdeskPageFrame extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: pageMaxWidth),
                   child: Stack(
                     fit: StackFit.expand,
-                    children: [
-                      body,
-                      ?overlay,
-                      if (onCreateTicket != null)
-                        Positioned(
-                          right: pageInset,
-                          bottom: 10,
-                          child: FilledButton.icon(
-                            onPressed: onCreateTicket,
-                            // Bayangan memisahkan tombol yang melayang dari
-                            // daftar yang digulir di bawahnya.
-                            style: compactButton().copyWith(
-                              minimumSize: const WidgetStatePropertyAll(
-                                Size(0, 48),
-                              ),
-                              padding: const WidgetStatePropertyAll(
-                                EdgeInsets.symmetric(horizontal: 18),
-                              ),
-                              elevation: const WidgetStatePropertyAll(2),
-                              shadowColor: WidgetStatePropertyAll(
-                                ink.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            icon: const Icon(Icons.add_rounded, size: 20),
-                            label: const Text('Buat tiket'),
-                          ),
-                        ),
-                    ],
+                    children: [body, ?overlay],
                   ),
                 ),
               ),
