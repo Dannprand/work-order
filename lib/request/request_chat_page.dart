@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -219,82 +220,77 @@ class _RequestChatPageState extends State<RequestChatPage> {
     return rows;
   }
 
-  /// Lawan bicara di atas, lalu tiket yang dibicarakan di baki berwarna
-  /// muda di dalam kartu, seperti baris penawaran pada Affirm.
-  Widget _contactCard() => Container(
-    key: const ValueKey('chat-contact-card'),
-    margin: const EdgeInsets.symmetric(horizontal: pageInset),
-    padding: const EdgeInsets.all(12),
-    decoration: cardSurface,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+  /// Lawan bicara di atas, lalu tiket yang dibicarakan di potongan karcis.
+  Widget _contactCard() {
+    final stub = math.max(48.0, MediaQuery.textScalerOf(context).scale(48));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: pageInset),
+      child: Material(
+        key: const ValueKey('chat-contact-card'),
+        color: pageSurface,
+        shape: TicketShape(stub: stub),
+        elevation: cardElevation,
+        shadowColor: cardShadow,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PersonAvatar(name: _otherUser, color: _ticketColor),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
                 children: [
-                  Text(
-                    _otherUser,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.cardTitle.copyWith(
-                      fontWeight: FontWeight.w600,
+                  PersonAvatar(name: _otherUser, color: _ticketColor),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _otherUser,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.cardTitle.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          widget.isAssignedTask
+                              ? 'Pengirim tiket'
+                              : 'Petugas penanganan',
+                          style: AppText.caption,
+                        ),
+                      ],
                     ),
                   ),
-                  Text(
-                    widget.isAssignedTask
-                        ? 'Pengirim tiket'
-                        : 'Petugas penanganan',
-                    style: AppText.caption,
+                  const SizedBox(width: 8),
+                  StatusTag(widget.ticket.status),
+                ],
+              ),
+            ),
+            Container(
+              height: stub,
+              color: widget.ticket.status.tint,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Text(widget.ticket.number, style: AppText.code),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.ticket.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption.copyWith(color: ink),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            StatusTag(widget.ticket.status),
           ],
         ),
-        const SizedBox(height: 10),
-        DecoratedBox(
-          decoration: ShapeDecoration(
-            color: _ticketColor.withValues(alpha: 0.07),
-            shape: panelShape(cut: AppCorner.small),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-            child: Row(
-              children: [
-                LeadingIcon(
-                  Icons.confirmation_number_outlined,
-                  size: 32,
-                  color: _ticketColor,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.ticket.number, style: AppText.code),
-                      Text(
-                        widget.ticket.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.caption,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   // Kolom pesan berbentuk pil dan tombol kirim bulat, seperti tombol dan
   // isian pil pada referensi; tanpa bayangan.
@@ -328,18 +324,18 @@ class _RequestChatPageState extends State<RequestChatPage> {
                     hintStyle: AppText.bodySmall.copyWith(color: muted),
                     isDense: true,
                     filled: true,
-                    fillColor: fieldFill,
+                    fillColor: mist,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 13,
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
-                      borderSide: const BorderSide(color: ruleStrong),
+                      borderSide: BorderSide.none,
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
-                      borderSide: const BorderSide(color: ruleStrong),
+                      borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
@@ -421,6 +417,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
   @override
   Widget build(BuildContext context) => RequestPageShell(
     title: 'Chat',
+    light: true,
     body: Column(
       children: [
         _contactCard(),
@@ -443,7 +440,7 @@ class _ChatDateDivider extends StatelessWidget {
     child: Center(
       child: DecoratedBox(
         decoration: const ShapeDecoration(
-          color: paperRaised,
+          color: softBlue,
           shape: StadiumBorder(),
         ),
         child: Padding(
@@ -492,7 +489,7 @@ class _ChatMessageBubble extends StatelessWidget {
             ),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 7),
             decoration: BoxDecoration(
-              color: mine ? outgoingColor : Colors.white,
+              color: mine ? outgoingColor : mist,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(!mine && startsGroup ? 4 : 18),
                 topRight: Radius.circular(mine && startsGroup ? 4 : 18),

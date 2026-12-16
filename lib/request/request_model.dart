@@ -32,7 +32,7 @@ enum TicketSource { ticket, facility }
 enum TicketStatus {
   open('Terbuka', Icons.inbox_outlined, apricotInk, apricotTint),
   active('Diproses', Icons.schedule_rounded, blue, softBlue),
-  done('Selesai', Icons.check_rounded, Color(0xff166455), Color(0xffdff5ed)),
+  done('Selesai', Icons.check_rounded, success, successTint),
   waitingApproval(
     'Menunggu persetujuan',
     Icons.how_to_reg_outlined,

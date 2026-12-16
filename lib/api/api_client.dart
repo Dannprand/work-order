@@ -202,7 +202,7 @@ class ApiClient {
   Future<Json> metadata() => get('metadata');
 
   /// [from] dan [to] berformat `YYYY-MM-DD` (Asia/Jakarta).
-  /// [from]/[to] berformat YYYY-MM-DD; lihat `dashboardRangeToApi`.
+  /// [from]/[to] berformat YYYY-MM-DD; lihat `dashboardDayToApi`.
   Future<Json> dashboard({String? from, String? to}) =>
       get('dashboard', {'from': from, 'to': to});
 

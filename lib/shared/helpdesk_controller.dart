@@ -892,23 +892,22 @@ class HelpdeskController extends ChangeNotifier {
 
   /// Statistik Beranda untuk staf dan Super Admin. Null sebelum dimuat.
   DashboardStats? dashboard;
-  DashboardPeriod dashboardPeriod = DashboardPeriod.month;
   String? dashboardError;
   bool dashboardLoading = false;
   int _dashboardRequest = 0;
 
   /// Memuat statistik untuk [period] (default: periode terakhir).
-  Future<void> loadDashboard([DashboardPeriod? period]) async {
+  Future<void> loadDashboard() async {
     if (!isStaff || _disposed) return;
-    dashboardPeriod = period ?? dashboardPeriod;
     // Hanya balasan permintaan terakhir yang dipakai bila periode cepat
     // diganti.
     final request = ++_dashboardRequest;
     dashboardLoading = true;
     notifyListeners();
     try {
-      final range = dashboardRangeToApi(dashboardPeriod, DateTime.now());
-      final json = await api.dashboard(from: range.from, to: range.to);
+      // Statistik hanya untuk hari ini (keputusan pemilik produk).
+      final today = dashboardDayToApi(DateTime.now());
+      final json = await api.dashboard(from: today, to: today);
       if (request != _dashboardRequest || _disposed) return;
       dashboard = dashboardFromJson(json);
       dashboardError = null;

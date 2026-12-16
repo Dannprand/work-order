@@ -18,6 +18,17 @@ import 'service_model.dart';
 const _maxTicketPhotos = 20;
 const _maxFacilityPhotos = 6;
 
+/// Tombol Kamera dan Galeri: bidang biru muda yang lega, bukan garis tepi.
+final _photoButton = FilledButton.styleFrom(
+  backgroundColor: softBlue,
+  foregroundColor: blue,
+  minimumSize: const Size(0, 64),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppRadius.compact),
+  ),
+  textStyle: AppText.action,
+);
+
 /// Alur lengkap membuat tiket: katalog, form, tinjau dan kirim, lalu sukses.
 Future<void> startNewTicket(
   BuildContext context,
@@ -89,6 +100,7 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
     ].where((section) => section.$2.isNotEmpty).toList();
     return RequestPageShell(
       title: 'Pilih layanan',
+      light: true,
       body: ListView(
         padding: pagePadding,
         children: [
@@ -318,6 +330,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     var step = 0;
     return RequestPageShell(
       title: widget.service.name,
+      light: true,
       body: Column(
         children: [
           Expanded(
@@ -329,21 +342,48 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        LeadingIcon(widget.service.icon, size: 36),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _isFacility
-                                ? 'Laporan akan dikirim ke '
-                                      '${widget.unit.name}.'
-                                : 'Tiket akan dikirim ke unit '
-                                      '${widget.unit.name}.',
-                            style: AppText.meta,
-                          ),
+                    // Tujuan tiket berwarna unit, agar salah unit terlihat.
+                    Material(
+                      color: unitColor(widget.unit),
+                      elevation: cardElevation,
+                      shadowColor: cardShadow,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(AppRadius.card),
+                          topRight: Radius.circular(40),
+                          bottomLeft: Radius.circular(AppRadius.card),
+                          bottomRight: Radius.circular(AppRadius.card),
                         ),
-                      ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: pageSurface,
+                              child: Icon(
+                                widget.service.icon,
+                                color: unitColor(widget.unit),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _isFacility
+                                    ? 'Laporan akan dikirim ke '
+                                          '${widget.unit.name}.'
+                                    : 'Tiket akan dikirim ke unit '
+                                          '${widget.unit.name}.',
+                                style: AppText.bodySmall.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 14),
                     FormSection(
@@ -413,7 +453,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _pick(camera: true),
-                                style: secondaryButton(),
+                                style: _photoButton,
                                 icon: const Icon(Icons.photo_camera_outlined),
                                 label: const Text('Kamera'),
                               ),
@@ -423,7 +463,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                               child: OutlinedButton.icon(
                                 key: const ValueKey('pick-request-images'),
                                 onPressed: () => _pick(camera: false),
-                                style: secondaryButton(),
+                                style: _photoButton,
                                 icon: const Icon(Icons.photo_library_outlined),
                                 label: const Text('Galeri'),
                               ),
@@ -497,6 +537,7 @@ class _ReviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RequestPageShell(
     title: service.isFacility ? 'Tinjau laporan' : 'Tinjau tiket',
+    light: true,
     body: Column(
       children: [
         Expanded(
@@ -572,7 +613,11 @@ class _SuccessPage extends StatelessWidget {
                       padding: const EdgeInsets.all(pageInset),
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
-                        decoration: cardSurface,
+                        decoration: ShapeDecoration(
+                          color: successTint,
+                          shape: cardShape,
+                          shadows: cardSurface.shadows,
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [

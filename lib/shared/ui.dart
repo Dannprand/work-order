@@ -71,22 +71,17 @@ class SectionHeader extends StatelessWidget {
         ),
         if (actionLabel != null) ...[
           const SizedBox(width: 8),
-          // Tautan dengan chevron: memberi tahu bahwa teks ini membuka
-          // halaman lain, bukan sekadar keterangan.
-          TextButton.icon(
+          // Tautan bergaris bawah ala Wise.
+          TextButton(
             onPressed: onAction,
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.chevron_right_rounded, size: 18),
-            label: Text(actionLabel!),
             style: TextButton.styleFrom(
               foregroundColor: blue,
-              backgroundColor: softBlue.withValues(alpha: 0.5),
-              minimumSize: const Size(0, 36),
-              padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
-              tapTargetSize: MaterialTapTargetSize.padded,
-              shape: const StadiumBorder(),
-              textStyle: AppText.action,
+              padding: EdgeInsets.zero,
+              textStyle: AppText.action.copyWith(
+                decoration: TextDecoration.underline,
+              ),
             ),
+            child: Text(actionLabel!),
           ),
         ],
       ],
@@ -105,7 +100,17 @@ const cardShape = RoundedRectangleBorder(
   borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
 );
 
-const cardSurface = ShapeDecoration(color: fieldFill, shape: cardShape);
+const cardSurface = ShapeDecoration(
+  color: fieldFill,
+  shape: cardShape,
+  shadows: [
+    BoxShadow(color: Color(0x142f353c), blurRadius: 10, offset: Offset(0, 3)),
+  ],
+);
+
+/// Bayangan yang sama untuk kartu berbasis [Material].
+const cardElevation = 2.0;
+const cardShadow = Color(0x592f353c);
 
 /// Sudut lembut untuk permukaan selain kartu standar: panel slate, kotak di
 /// dalam panel (`AppCorner.small`), chip, dan dialog.
@@ -129,6 +134,8 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: Colors.white,
     shape: cardShape,
+    elevation: cardElevation,
+    shadowColor: cardShadow,
     clipBehavior: Clip.antiAlias,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,6 +307,8 @@ class RecordCard extends StatelessWidget {
     key: cardKey,
     color: Colors.white,
     shape: cardShape,
+    elevation: cardElevation,
+    shadowColor: cardShadow,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -496,13 +505,13 @@ class FormSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (step != null) ...[
-              // Nomor langkah polos, sejajar dengan judul; tanpa lingkaran.
               ExcludeSemantics(
-                child: SizedBox(
-                  width: 20,
+                child: CircleAvatar(
+                  radius: 13,
+                  backgroundColor: blue,
                   child: Text(
                     '$step',
-                    style: AppText.section.copyWith(color: accentBlue),
+                    style: AppText.action.copyWith(color: Colors.white),
                   ),
                 ),
               ),

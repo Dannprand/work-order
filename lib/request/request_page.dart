@@ -370,13 +370,14 @@ class _RequestListPageState extends State<_RequestListPage> {
           onRefresh: _refresh,
           child: CustomScrollView(
             slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 4),
-                sliver: SliverToBoxAdapter(
-                  child: RequestSummary(
-                    isAssigned: _isAssigned,
-                    total: _tickets.length,
-                    counts: _counts,
+              SliverToBoxAdapter(
+                child: RequestSummary(
+                  heading: Text(_isAssigned ? 'Total tugas' : 'Total tiket'),
+                  total: _tickets.length,
+                  counts: _counts,
+                  selected: _filter,
+                  onStatus: (status) => setState(
+                    () => _filter = _filter == status ? null : status,
                   ),
                 ),
               ),
@@ -426,7 +427,7 @@ class _RequestListPageState extends State<_RequestListPage> {
                         onAction: _tickets.isNotEmpty ? _resetFilters : null,
                       ),
                     for (final (index, ticket) in visibleTickets.indexed) ...[
-                      if (index > 0) const SizedBox(height: 8),
+                      if (index > 0) const SizedBox(height: 10),
                       TicketCard(
                         ticket: ticket,
                         assignedView: _isAssigned,

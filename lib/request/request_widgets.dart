@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../shared/ui.dart';
@@ -24,7 +26,7 @@ class PersonAvatar extends StatelessWidget {
     final initials = name
         .trim()
         .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
+        .where((part) => part.isNotEmpty && part != '&')
         .take(2)
         .map((part) => part.characters.first.toUpperCase())
         .join();
@@ -137,6 +139,53 @@ class StatusTag extends StatelessWidget {
         department: 'Departemen tujuan: ${ticket.department}',
       );
 
+/// Bentuk karcis: sudut lembut, dua coakan di sisi, dan garis putus yang
+/// memisahkan potongan bawah setinggi [stub].
+class TicketShape extends ShapeBorder {
+  const TicketShape({required this.stub});
+
+  final double stub;
+
+  static const _notch = 7.0;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final y = rect.bottom - stub;
+    return Path.combine(
+      PathOperation.difference,
+      Path()..addRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.card)),
+      ),
+      Path()
+        ..addOval(Rect.fromCircle(center: Offset(rect.left, y), radius: _notch))
+        ..addOval(
+          Rect.fromCircle(center: Offset(rect.right, y), radius: _notch),
+        ),
+    );
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final line = Paint()
+      ..color = ruleStrong
+      ..strokeWidth = 1;
+    final y = rect.bottom - stub;
+    for (var x = rect.left + 14; x < rect.right - 14; x += 9) {
+      canvas.drawLine(Offset(x, y), Offset(x + 4, y), line);
+    }
+  }
+
+  @override
+  ShapeBorder scale(double t) => TicketShape(stub: stub * t);
+}
+
 /// Kartu tiket dan tugas yang dipakai di Beranda dan halaman daftar.
 class TicketCard extends StatelessWidget {
   const TicketCard({
@@ -157,78 +206,98 @@ class TicketCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parties = ticketParties(ticket, assignedView: assignedView);
-    return RecordCard(
+    final stub = math.max(38.0, MediaQuery.textScalerOf(context).scale(38));
+    return Material(
       // Tiket memakai kunci lama `request-card-{id}`; work order diberi
       // awalan karena id-nya bisa sama dengan id tiket.
-      cardKey: ValueKey(
+      key: ValueKey(
         ticket.isFacility
             ? 'request-card-facility-${ticket.id}'
             : 'request-card-${ticket.id}',
       ),
-      title: useCategoryTitle ? ticketCategory(ticket) : ticket.title,
-      subtitle: ticket.number,
-      subtitleStyle: AppText.code,
-      status: StatusTag(ticket.status),
-      details: [
-        Text(
-          parties.person,
-          style: AppText.bodySmall.copyWith(
-            fontWeight: FontWeight.w600,
-            color: perspectiveColor(assignedView),
-          ),
-        ),
-        Text(parties.department, style: AppText.meta),
-      ],
-      footer: formatTicketDate(ticket.createdAt),
-      onTap: onTap,
-    );
-  }
-}
-
-/// Bilah sebaran status yang tumbuh dari kiri saat tampil, seperti bilah
-/// valuasi pada Binance. Hanya hiasan data: jumlahnya selalu ditulis juga
-/// di legenda atau hitungan di dekatnya.
-class StatusSpread extends StatelessWidget {
-  const StatusSpread({super.key, required this.counts, this.height = 8});
-
-  final Map<TicketStatus, int> counts;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final present = [
-      for (final status in TicketStatus.values)
-        if ((counts[status] ?? 0) > 0) status,
-    ];
-    if (present.isEmpty) return const SizedBox.shrink();
-    return ExcludeSemantics(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 700),
-        curve: Curves.easeOutCubic,
-        builder: (context, progress, child) => ClipRRect(
-          borderRadius: BorderRadius.circular(height),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            widthFactor: progress,
-            child: child,
-          ),
-        ),
-        child: SizedBox(
-          height: height,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 3,
-            children: [
-              for (final status in present)
-                Expanded(
-                  flex: counts[status]!,
-                  child: ColoredBox(color: status.color),
-                ),
-            ],
-          ),
+      color: pageSurface,
+      shape: TicketShape(stub: stub),
+      elevation: cardElevation,
+      shadowColor: cardShadow,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PersonAvatar(
+                    name: assignedView ? ticket.requestedBy : ticket.department,
+                    color: perspectiveColor(assignedView),
+                    radius: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          useCategoryTitle
+                              ? ticketCategory(ticket)
+                              : ticket.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.cardTitle.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(ticket.number, style: AppText.code),
+                            DecoratedBox(
+                              decoration: ShapeDecoration(
+                                color: ticket.status.tint,
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                child: StatusTag(ticket.status),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          parties.person,
+                          style: AppText.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: perspectiveColor(assignedView),
+                          ),
+                        ),
+                        Text(parties.department, style: AppText.meta),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              height: stub,
+              color: ticket.status.tint.withValues(alpha: 0.45),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatTicketDate(ticket.createdAt),
+                style: AppText.caption,
+              ),
+            ),
+          ],
         ),
       ),
     );

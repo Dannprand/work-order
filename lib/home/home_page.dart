@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'dashboard_section.dart';
 import '../loan/loan_pages.dart';
+import '../profile/profile_attribute.dart';
 import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
+import '../request/request_summary.dart';
 import '../request/request_widgets.dart';
 import '../services/service_model.dart';
 import '../services/service_pages.dart';
@@ -42,7 +44,7 @@ String _todayDateLabel() {
   return '${weekdays[today.weekday - 1]}, ${today.day} ${months[today.month - 1]}';
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     required this.controller,
@@ -51,6 +53,25 @@ class HomePage extends StatelessWidget {
 
   final HelpdeskController controller;
   final void Function(int, {TicketStatus? filter}) onNavigate;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _statistics = GlobalKey();
+
+  HelpdeskController get controller => widget.controller;
+  void Function(int, {TicketStatus? filter}) get onNavigate =>
+      widget.onNavigate;
+
+  void _showStatistics() => Scrollable.ensureVisible(
+    _statistics.currentContext!,
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 300),
+    curve: Curves.easeOutCubic,
+  );
 
   Future<void> _createTicket(BuildContext context, [ServiceUnit? unit]) =>
       startNewTicket(
@@ -99,10 +120,30 @@ class HomePage extends StatelessWidget {
           .toList();
       final units = controller.serviceUnits;
       return HelpdeskPageFrame(
-        title: 'Beranda',
+        title:
+            'Halo, ${controller.profile[ProfileAttribute.name]!.trim().split(' ').first}',
         selectedTab: 0,
         controller: controller,
         onNavigate: onNavigate,
+        titleAction: controller.isStaff
+            ? IconButton.filled(
+                tooltip: 'Lihat statistik',
+                onPressed: _showStatistics,
+                style: IconButton.styleFrom(
+                  backgroundColor: mist,
+                  foregroundColor: blue,
+                ),
+                icon: const Icon(Icons.bar_chart_rounded, size: 20),
+              )
+            : null,
+        overlay: controller.state == LoadState.failed
+            ? null
+            : _CreateMenu(
+                units: units,
+                onUnit: (unit) => _createTicket(context, unit),
+                onLoan: () =>
+                    pushPage(context, LoanCatalogPage(controller: controller)),
+              ),
         body: controller.state == LoadState.failed
             ? EmptyState(
                 icon: Icons.error_outline_rounded,
@@ -113,330 +154,294 @@ class HomePage extends StatelessWidget {
               )
             : RefreshIndicator(
                 onRefresh: () => _refresh(context),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    pageInset,
-                    4,
-                    pageInset,
-                    24,
-                  ),
-                  children: [
-                    // 0. Ringkasan tugas: angka besar langsung di latar, seperti
-                    // nilai total pada Binance, lalu hitungan status di kartu putih.
-                    // Pemohon tidak menerima tugas, jadi ringkasannya disembunyikan.
-                    if (controller.isStaff) ...[
-                      _Overview(
-                        counts: counts,
-                        total: controller.assignedTickets.length,
-                        open: counts[TicketStatus.open]!,
-                        active: counts[TicketStatus.active]!,
-                        completed: counts[TicketStatus.done]!,
-                        onStatus: (status) => onNavigate(2, filter: status),
-                      ),
-                      const SizedBox(height: 28),
-                    ],
-                    // 1. Aksi utama: membuat tiket ke unit tujuan, dua per baris.
-                    const SectionHeader(title: 'Butuh bantuan dari unit mana?'),
-                    if (units.isEmpty)
-                      const InlineNotice(
-                        'Belum ada unit yang menerima tiket.',
-                        icon: Icons.info_outline_rounded,
-                      ),
-                    for (var start = 0; start < units.length; start += 2) ...[
-                      if (start > 0) const SizedBox(height: 10),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (index, unit)
-                                in units.skip(start).take(2).indexed) ...[
-                              if (index > 0) const SizedBox(width: 10),
-                              Expanded(
-                                child: _UnitTile(
-                                  unit: unit,
-                                  onTap: () => _createTicket(context, unit),
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 88),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Pemohon tidak menerima tugas.
+                      if (controller.isStaff) ...[
+                        const SizedBox(height: 16),
+                        RequestSummary(
+                          key: const ValueKey('assigned-task-overview'),
+                          heading: Text.rich(
+                            key: const ValueKey('assigned-task-date-heading'),
+                            TextSpan(
+                              children: [
+                                const TextSpan(text: 'Total tugas, '),
+                                TextSpan(
+                                  text: _todayDateLabel(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
+                              ],
+                            ),
+                          ),
+                          total: controller.assignedTickets.length,
+                          counts: counts,
+                          onStatus: (status) => onNavigate(2, filter: status),
+                        ),
+                        const SizedBox(height: 28),
+                        _inset(
+                          SectionHeader(
+                            title: 'Tugas saya',
+                            actionLabel: hasMoreAssignments
+                                ? 'Semua tugas'
+                                : null,
+                            onAction: () => onNavigate(2),
+                          ),
+                        ),
+                        _inset(
+                          const Text('Tugas terbaru', style: AppText.label),
+                        ),
+                        const SizedBox(height: 4),
+                        if (latestAssignments.isEmpty)
+                          _inset(const _Empty('Belum ada tugas untuk Anda.'))
+                        else
+                          Column(
+                            key: const ValueKey('latest-assignment-list'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final ticket in latestAssignments)
+                                _inset(
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: TicketCard(
+                                      ticket: ticket,
+                                      assignedView: true,
+                                      useCategoryTitle: true,
+                                      onTap: () =>
+                                          _openTicket(context, ticket, true),
+                                    ),
+                                  ),
+                                ),
                             ],
-                            // Unit ganjil tetap selebar setengah baris.
-                            if (units.length - start == 1) ...[
-                              const SizedBox(width: 10),
-                              const Expanded(child: SizedBox()),
-                            ],
-                          ],
+                          ),
+                      ],
+
+                      const SizedBox(height: 24),
+                      _inset(
+                        SectionHeader(
+                          title: 'Tiket saya',
+                          subtitle:
+                              '${myRunning.length} pengajuan masih berjalan',
+                          actionLabel: 'Semua tiket',
+                          onAction: () => onNavigate(1),
                         ),
                       ),
-                    ],
-
-                    // 2. Pekerjaan yang harus saya kerjakan.
-                    if (controller.isStaff) ...[
-                      const SizedBox(height: 28),
-                      SectionHeader(
-                        title: 'Tugas saya',
-                        actionLabel: hasMoreAssignments ? 'Semua tugas' : null,
-                        onAction: () => onNavigate(2),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 8),
-                        child: Text('Tugas terbaru', style: AppText.label),
-                      ),
-                      if (latestAssignments.isEmpty)
-                        const InlineNotice('Belum ada tugas untuk Anda.')
-                      else
-                        Column(
-                          key: const ValueKey('latest-assignment-list'),
-                          children: [
-                            for (final (index, ticket)
-                                in latestAssignments.indexed) ...[
-                              if (index > 0) const SizedBox(height: 8),
-                              TicketCard(
-                                ticket: ticket,
-                                assignedView: true,
-                                useCategoryTitle: true,
-                                onTap: () => _openTicket(context, ticket, true),
-                              ),
-                            ],
-                          ],
+                      if (myRunning.isEmpty)
+                        _inset(const _Empty('Tidak ada tiket yang berjalan.')),
+                      for (final ticket in myRunning.take(_myTicketLimit))
+                        _inset(
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: TicketCard(
+                              ticket: ticket,
+                              assignedView: false,
+                              onTap: () => _openTicket(context, ticket, false),
+                            ),
+                          ),
                         ),
-                    ],
 
-                    // 3. Statistik unit dari server (staf dan Super Admin).
-                    if (controller.isStaff) ...[
-                      const SizedBox(height: 28),
-                      DashboardSection(controller: controller),
-                    ],
+                      const SizedBox(height: 24),
+                      _inset(
+                        SectionHeader(
+                          title: 'Peminjaman barang',
+                          subtitle: '${myLoans.length} peminjaman berlangsung',
+                        ),
+                      ),
+                      if (myLoans.isEmpty)
+                        _inset(
+                          const _Empty('Belum ada barang yang Anda pinjam.'),
+                        ),
+                      for (final loan in myLoans.take(_myTicketLimit))
+                        _inset(
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: LoanCard(controller: controller, loan: loan),
+                          ),
+                        ),
 
-                    // 4. Tiket yang saya ajukan.
-                    const SizedBox(height: 26),
-                    SectionHeader(
-                      title: 'Tiket saya',
-                      subtitle: '${myRunning.length} pengajuan masih berjalan',
-                      actionLabel: 'Semua tiket',
-                      onAction: () => onNavigate(1),
-                    ),
-                    if (myRunning.isEmpty)
-                      const InlineNotice(
-                        'Tidak ada tiket yang berjalan.',
-                        icon: Icons.inbox_outlined,
-                      ),
-                    for (final (index, ticket)
-                        in myRunning.take(_myTicketLimit).indexed) ...[
-                      if (index > 0) const SizedBox(height: 8),
-                      TicketCard(
-                        ticket: ticket,
-                        assignedView: false,
-                        onTap: () => _openTicket(context, ticket, false),
-                      ),
+                      // Statistik unit dari server (staf dan Super Admin).
+                      if (controller.isStaff) ...[
+                        const SizedBox(height: 24),
+                        _inset(
+                          DashboardSection(
+                            key: _statistics,
+                            controller: controller,
+                          ),
+                        ),
+                      ],
                     ],
-
-                    // 5. Barang yang sedang saya pinjam.
-                    const SizedBox(height: 26),
-                    SectionHeader(
-                      title: 'Peminjaman barang',
-                      subtitle: '${myLoans.length} peminjaman berlangsung',
-                      actionLabel: 'Pinjam barang',
-                      onAction: () => pushPage(
-                        context,
-                        LoanCatalogPage(controller: controller),
-                      ),
-                    ),
-                    if (myLoans.isEmpty)
-                      const InlineNotice(
-                        'Belum ada barang yang Anda pinjam.',
-                        icon: Icons.inventory_2_outlined,
-                      ),
-                    for (final (index, loan)
-                        in myLoans.take(_myTicketLimit).indexed) ...[
-                      if (index > 0) const SizedBox(height: 8),
-                      LoanCard(controller: controller, loan: loan),
-                    ],
-                  ],
+                  ),
                 ),
               ),
       );
     },
   );
-}
 
-/// Ringkasan tugas: total sebagai angka fokus di atas latar (tanpa panel),
-/// lalu tiga status yang dapat diketuk untuk membuka daftar tersaring.
-class _Overview extends StatelessWidget {
-  const _Overview({
-    required this.counts,
-    required this.total,
-    required this.open,
-    required this.active,
-    required this.completed,
-    required this.onStatus,
-  });
-
-  final ValueChanged<TicketStatus> onStatus;
-  final Map<TicketStatus, int> counts;
-  final int total;
-  final int open;
-  final int active;
-  final int completed;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    key: const ValueKey('assigned-task-overview'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text.rich(
-        key: const ValueKey('assigned-task-date-heading'),
-        TextSpan(
-          children: [
-            const TextSpan(text: 'Total tugas, '),
-            TextSpan(
-              text: _todayDateLabel(),
-              style: const TextStyle(color: ink, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-        style: AppText.meta,
-      ),
-      const SizedBox(height: 6),
-      CountUp(total, style: AppText.figure.copyWith(fontSize: 48)),
-      const SizedBox(height: 14),
-      // Sebaran semua status tugas; angkanya ada di kartu di bawahnya.
-      StatusSpread(counts: counts),
-      const SizedBox(height: 14),
-      DecoratedBox(
-        decoration: cardSurface,
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Row(
-            children: [
-              for (final (index, (status, count)) in [
-                (TicketStatus.open, open),
-                (TicketStatus.active, active),
-                (TicketStatus.done, completed),
-              ].indexed) ...[
-                if (index > 0)
-                  const SizedBox(
-                    height: 36,
-                    child: VerticalDivider(width: 1, color: ticketLine),
-                  ),
-                Expanded(
-                  child: _StatusCount(
-                    status: status,
-                    count: count,
-                    onTap: () => onStatus(status),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    ],
+  Widget _inset(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: pageInset),
+    child: child,
   );
 }
 
-class _StatusCount extends StatelessWidget {
-  const _StatusCount({
-    required this.status,
-    required this.count,
-    required this.onTap,
+/// Tombol plus bulat di kanan bawah. Saat diketuk muncul pilihan tujuan tiket
+/// per unit dan pinjam barang.
+class _CreateMenu extends StatefulWidget {
+  const _CreateMenu({
+    required this.units,
+    required this.onUnit,
+    required this.onLoan,
   });
 
-  final TicketStatus status;
-  final int count;
-  final VoidCallback onTap;
+  final List<ServiceUnit> units;
+  final ValueChanged<ServiceUnit> onUnit;
+  final VoidCallback onLoan;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: '$count tugas ${status.label.toLowerCase()}, lihat daftar',
-    excludeSemantics: true,
-    child: InkWell(
-      key: ValueKey('home-status-${status.name}'),
-      onTap: onTap,
-      customBorder: panelShape(cut: AppCorner.small),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('$count', style: AppText.count),
-              const SizedBox(height: 2),
-              // Ikon status, bukan titik warna, selalu bersama labelnya.
-              Row(
-                children: [
-                  Icon(status.icon, size: 14, color: status.color),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      status.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.meta,
+  State<_CreateMenu> createState() => _CreateMenuState();
+}
+
+class _CreateMenuState extends State<_CreateMenu> {
+  bool _open = false;
+
+  void _toggle() => setState(() => _open = !_open);
+
+  void _pick(VoidCallback action) {
+    setState(() => _open = false);
+    action();
+  }
+
+  Widget _option({
+    Key? key,
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) => FilledButton.icon(
+    key: key,
+    onPressed: () => _pick(onTap),
+    style: FilledButton.styleFrom(
+      backgroundColor: color,
+      foregroundColor: color == stone ? ink : Colors.white,
+      minimumSize: const Size(0, 48),
+      elevation: 3,
+      textStyle: AppText.action,
+    ),
+    icon: Icon(icon, size: 18),
+    label: Text(label),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    // Tombol kembali menutup menu lebih dulu.
+    return PopScope(
+      canPop: !_open,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _toggle();
+      },
+      child: Stack(
+        children: [
+          if (_open)
+            Positioned.fill(
+              child: Semantics(
+                button: true,
+                label: 'Tutup menu',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggle,
+                  child: ColoredBox(color: pageSurface.withValues(alpha: 0.85)),
+                ),
+              ),
+            ),
+          Positioned(
+            right: pageInset,
+            bottom: 12,
+            left: pageInset,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 10,
+              children: [
+                AnimatedSwitcher(
+                  duration: duration,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, 0.15),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _UnitTile extends StatelessWidget {
-  const _UnitTile({required this.unit, required this.onTap});
-
-  final ServiceUnit unit;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    key: ValueKey('home-unit-${unit.name}'),
-    color: Colors.white,
-    shape: cardShape,
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      // Kartu dua kolom seperti Binance: ikon berwarna di atas, nama unit,
-      // lalu ajakan singkat. Warna membedakan unit sekilas.
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LeadingIcon(unit.icon, color: unitColor(unit)),
-            const SizedBox(height: 12),
-            Text(
-              unit.name,
-              maxLines: 2,
-              style: AppText.bodySmall.copyWith(
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    'Buat tiket',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.meta.copyWith(color: unitColor(unit)),
-                  ),
+                  child: !_open
+                      ? const SizedBox.shrink()
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          spacing: 10,
+                          children: [
+                            for (final unit in widget.units)
+                              _option(
+                                key: ValueKey('home-unit-${unit.name}'),
+                                label: 'Tiket ke ${unit.name}',
+                                icon: unit.icon,
+                                color: unitColor(unit),
+                                onTap: () => widget.onUnit(unit),
+                              ),
+                            if (widget.units.isEmpty)
+                              const Text(
+                                'Belum ada unit yang menerima tiket.',
+                                style: AppText.meta,
+                              ),
+                            _option(
+                              label: 'Pinjam barang',
+                              icon: Icons.inventory_2_outlined,
+                              color: stone,
+                              onTap: widget.onLoan,
+                            ),
+                          ],
+                        ),
                 ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: unitColor(unit),
+                IconButton.filled(
+                  key: const ValueKey('home-create'),
+                  tooltip: _open ? 'Tutup menu' : 'Buat tiket atau pinjam',
+                  onPressed: _toggle,
+                  style: IconButton.styleFrom(
+                    backgroundColor: blue,
+                    foregroundColor: Colors.white,
+                    fixedSize: const Size.square(52),
+                    elevation: 3,
+                  ),
+                  icon: AnimatedRotation(
+                    turns: _open ? 0.125 : 0,
+                    duration: duration,
+                    child: const Icon(Icons.add_rounded, size: 28),
+                  ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Text(message, style: AppText.meta),
   );
 }

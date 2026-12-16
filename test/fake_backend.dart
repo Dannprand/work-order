@@ -855,7 +855,14 @@ class FakeBackend {
           'recent_activities': [],
           'volume': {
             'weekday': [0, 2, 7, 0, 4, 0, 0],
-            'hour': List.filled(24, 0),
+            'hour': [
+              for (var h = 0; h < 24; h++)
+                h == 8
+                    ? 5
+                    : h == 9
+                    ? 2
+                    : 0,
+            ],
             'daily': [
               {'date': '2026-12-01', 'n': 2},
               {'date': '2026-12-02', 'n': 7},

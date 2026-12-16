@@ -930,25 +930,15 @@ RegisterCode registerCodeFromJson(Json json, {required String email}) => (
 // ------------------------------------------------------------- Dashboard
 //
 // Bentuk dashboard tiket terlihat dari server pada 15-12-2026: `counts`,
-// `total`, `unassigned`, `my_tasks`, `volume.daily[{date, n}]`,
+// `total`, `unassigned`, `my_tasks`, `volume.{weekday, hour, daily}`,
 // `loans_*`, `assets_*`, `facility_open`/`facility_new`. Mode Building &
 // Facility (`mode: facility`) belum pernah terlihat, jadi nama lain tetap
 // dicoba; bagian yang tidak terbaca tidak ditampilkan.
 
-/// `from`/`to` (YYYY-MM-DD, tanggal Jakarta) untuk [period].
-({String? from, String? to}) dashboardRangeToApi(
-  DashboardPeriod period,
-  DateTime today,
-) {
-  String day(DateTime date) =>
-      '${date.year}-${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
-  final range = period.range(today);
-  return (
-    from: range == null ? null : day(range.from),
-    to: range == null ? null : day(range.to),
-  );
-}
+/// Tanggal `YYYY-MM-DD` untuk parameter `from`/`to` dashboard.
+String dashboardDayToApi(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
 
 /// Jumlah dari angka, daftar (panjangnya), atau objek ber-`total`/`count`.
 int? _countOf(Object? value) => switch (value) {
@@ -980,6 +970,33 @@ List<(String, int)> _countEntries(Object? value) {
 /// Kunci tanpa terjemahan tetap ditampilkan, tidak dibuang.
 String _humanKey(String key) => key.replaceAll('_', ' ');
 
+/// Jam bisa berupa daftar 24 angka, daftar `{hour, n}`, atau objek
+/// `{jam: angka}`. Bentuk lain diabaikan.
+List<int> _hours(Object raw) {
+  if (raw is List && raw.length == 24 && raw.every((n) => n is num)) {
+    return [for (final n in raw) (n as num).toInt()];
+  }
+  final entries = raw is Map<String, dynamic>
+      ? _countEntries(raw)
+      : [
+          for (final item in _list(raw))
+            if ((item['hour'], _countOf(item['n'] ?? item['count'])) case (
+              final Object hour,
+              final int n,
+            ))
+              ('$hour', n),
+        ];
+  final hours = List.filled(24, 0);
+  var found = false;
+  for (final (key, n) in entries) {
+    final hour = int.tryParse(key);
+    if (hour == null || hour < 0 || hour > 23) continue;
+    hours[hour] += n;
+    found = true;
+  }
+  return found ? hours : const [];
+}
+
 DashboardStats dashboardFromJson(Json json) {
   final data = switch (json['data']) {
     final Map<String, dynamic> inner => inner,
@@ -1002,31 +1019,11 @@ DashboardStats dashboardFromJson(Json json) {
     }
   }
 
-  final rawVolume =
-      data['volume'] ?? data['ticket_volume'] ?? data['tickets_per_day'];
-  // Server mengirim `volume: { weekday, hour, daily }`; yang dipakai harian.
-  final volumeSource = rawVolume is Map && rawVolume['daily'] != null
-      ? rawVolume['daily']
-      : rawVolume;
-  final volume = <DashboardDay>[
-    for (final (key, count) in _countEntries(volumeSource))
-      if (DateTime.tryParse(key) case final day?) (day: day, count: count),
-  ]..sort((a, b) => a.day.compareTo(b.day));
-  // Bentuk daftar memakai `date`/`day` sebagai kunci tanggal.
-  if (volume.isEmpty) {
-    for (final item in _list(volumeSource)) {
-      if ((
-            DateTime.tryParse('${item['date'] ?? item['day'] ?? ''}'),
-            _countOf(
-              item['n'] ?? item['count'] ?? item['total'] ?? item['value'],
-            ),
-          )
-          case (final day?, final count?)) {
-        volume.add((day: day, count: count));
-      }
-    }
-    volume.sort((a, b) => a.day.compareTo(b.day));
-  }
+  // Server mengirim `volume: { weekday, hour, daily }`.
+  final hours = switch (data['volume']) {
+    {'hour': final Object raw} => _hours(raw),
+    _ => const <int>[],
+  };
 
   List<DashboardFigure> figures(List<(String, String)> keys) => [
     for (final (key, label) in keys)
@@ -1045,12 +1042,12 @@ DashboardStats dashboardFromJson(Json json) {
           data['untaken'],
     ),
     myTasks: _countOf(data['my_tasks']),
-    volume: volume,
+    hours: hours,
     loans: [
       ...figures([
         ('loans_pending', LoanStatus.waiting.label),
         ('loans_active', LoanStatus.borrowed.label),
-        ('loans_period', 'Dalam periode'),
+        ('loans_period', 'Hari ini'),
       ]),
       for (final (key, count) in _countEntries(data['loans']))
         (
@@ -1091,7 +1088,7 @@ DashboardStats dashboardFromJson(Json json) {
     ]),
     facilityJobs: figures([
       ('facility_open', 'Masih terbuka'),
-      ('facility_new', 'Masuk periode ini'),
+      ('facility_new', 'Masuk hari ini'),
     ]),
   );
 }

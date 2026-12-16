@@ -66,7 +66,7 @@ enum LoanStatus {
   waiting('Menunggu persetujuan', Color(0xff5a3f99), Color(0xfff0eafb)),
   approved('Siap diambil', Color(0xff1654b4), Color(0xffe8f2ff)),
   borrowed('Dipinjam', Color(0xff885517), Color(0xfffff2da)),
-  returned('Dikembalikan', Color(0xff166455), Color(0xffdff5ed)),
+  returned('Dikembalikan', success, successTint),
   rejected('Ditolak', Color(0xffa63333), Color(0xfffdeaea)),
   cancelled('Dibatalkan', muted, paperRaised);
 

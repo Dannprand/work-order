@@ -1,34 +1,7 @@
 import '../request/request_model.dart';
 
-/// Periode statistik dashboard. Daftar terbuka di server selalu terkini,
-/// hanya angka statistik yang mengikuti periode.
-enum DashboardPeriod {
-  month('Bulan ini'),
-  last30('30 hari'),
-  year('Tahun ini'),
-  all('Semua');
-
-  const DashboardPeriod(this.label);
-
-  final String label;
-
-  /// Rentang tanggal (inklusif) untuk [today]; null = tanpa batas.
-  ({DateTime from, DateTime to})? range(DateTime today) {
-    final day = DateTime(today.year, today.month, today.day);
-    return switch (this) {
-      month => (from: DateTime(day.year, day.month), to: day),
-      last30 => (from: day.subtract(const Duration(days: 29)), to: day),
-      year => (from: DateTime(day.year), to: day),
-      all => null,
-    };
-  }
-}
-
 /// Satu angka berlabel, misalnya "Dipinjam 3".
 typedef DashboardFigure = ({String label, int value});
-
-/// Jumlah tiket atau work order per hari.
-typedef DashboardDay = ({DateTime day, int count});
 
 /// Isi `GET /dashboard`. Bagian yang tidak dikirim server dibiarkan
 /// kosong dan tidak ditampilkan.
@@ -38,7 +11,7 @@ class DashboardStats {
     this.statusCounts = const {},
     this.untaken,
     this.myTasks,
-    this.volume = const [],
+    this.hours = const [],
     this.loans = const [],
     this.inventory = const [],
     this.itAssets = const [],
@@ -55,7 +28,9 @@ class DashboardStats {
   /// Tiket atau work order yang belum diambil siapa pun (selalu terkini).
   final int? untaken;
   final int? myTasks;
-  final List<DashboardDay> volume;
+
+  /// Tiket masuk per jam: 24 angka, indeks = jam. Kosong bila tidak dikirim.
+  final List<int> hours;
   final List<DashboardFigure> loans;
   final List<DashboardFigure> inventory;
 
@@ -75,7 +50,7 @@ class DashboardStats {
       statusCounts.isEmpty &&
       untaken == null &&
       myTasks == null &&
-      volume.isEmpty &&
+      hours.isEmpty &&
       loans.isEmpty &&
       inventory.isEmpty &&
       itAssets.isEmpty &&

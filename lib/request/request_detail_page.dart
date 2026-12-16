@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -118,6 +119,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
 
     return RequestPageShell(
       title: 'Detail',
+      light: true,
       body: Column(
         children: [
           Expanded(
@@ -159,22 +161,16 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                         department: assigned ? ticket.department : null,
                         departmentLabel: 'Departemen asal',
                         accent: accent,
+                        tint: softBlue,
                       ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          width: 2,
-                          height: 16,
-                          margin: const EdgeInsets.fromLTRB(18, 6, 0, 6),
-                          color: ticketLine,
-                        ),
-                      ),
+                      const SizedBox(height: 8),
                       _PartyRow(
                         label: 'Petugas',
                         name: ticket.assignee,
                         department: assigned ? null : ticket.department,
                         departmentLabel: 'Departemen tujuan',
                         accent: accent,
+                        tint: successTint,
                       ),
                       cardDivider,
                       const _CardHeading('Riwayat tiket'),
@@ -241,9 +237,8 @@ class _CardHeading extends StatelessWidget {
       Semantics(header: true, child: Text(text, style: AppText.section));
 }
 
-/// Kepala lembar work order: kartu putih terpusat seperti kartu nilai
-/// Affirm. Nomor WO menjadi angka fokus; urutan tetap label, judul, nomor
-/// WO, status, tanggal.
+/// Kepala detail berbentuk karcis, sama dengan kartu tiket: bidang biru
+/// berisi label, judul, nomor WO dan status; potongan bawah tanggal dibuat.
 class _TicketSlip extends StatelessWidget {
   const _TicketSlip({required this.ticket, required this.isAssignedTask});
 
@@ -251,63 +246,82 @@ class _TicketSlip extends StatelessWidget {
   final bool isAssignedTask;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: cardSurface,
-    padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
-    child: Column(
-      children: [
-        Text(
-          isAssignedTask ? 'Tugas untuk saya' : 'Tiket saya',
-          style: AppText.label,
-        ),
-        const SizedBox(height: 8),
-        Text(ticket.title, textAlign: TextAlign.center, style: AppText.intro),
-        const SizedBox(height: 10),
-        Text(ticket.number, style: AppText.code.copyWith(fontSize: 22)),
-        const SizedBox(height: 14),
-        // Status sebagai pil berwarna dengan ikon dan teks, seperti pil
-        // keterangan di bawah angka pada Affirm.
-        DecoratedBox(
-          decoration: ShapeDecoration(
-            color: ticket.status.tint,
-            shape: const StadiumBorder(),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
+  Widget build(BuildContext context) {
+    final stub = math.max(44.0, MediaQuery.textScalerOf(context).scale(44));
+    return Material(
+      color: blue,
+      shape: TicketShape(stub: stub),
+      elevation: cardElevation,
+      shadowColor: cardShadow,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ExcludeSemantics(
-                  child: Icon(
-                    ticket.status.icon,
-                    size: 16,
-                    color: ticket.status.color,
+                Text(
+                  isAssignedTask ? 'Tugas untuk saya' : 'Tiket saya',
+                  style: AppText.label.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  ticket.title,
+                  style: AppText.intro.copyWith(
+                    color: Colors.white,
+                    fontSize: 22,
                   ),
                 ),
-                Flexible(
-                  child: Text(
-                    ticket.status.label,
-                    style: AppText.bodySmall.copyWith(
-                      color: ticket.status.color,
-                      fontWeight: FontWeight.w600,
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      ticket.number,
+                      style: AppText.code.copyWith(
+                        color: Colors.white,
+                        fontSize: 20,
+                      ),
                     ),
-                  ),
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: ticket.status.tint,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: StatusTag(ticket.status),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Dibuat ${formatTicketDate(ticket.createdAt)}',
-          style: AppText.meta,
-        ),
-      ],
-    ),
-  );
+          Container(
+            height: stub,
+            color: ticket.status.tint,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Dibuat ${formatTicketDate(ticket.createdAt)}',
+              style: AppText.meta.copyWith(color: ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
+/// Tiga langkah penanganan sebagai lingkaran berikon yang tersambung.
 class _StatusTrack extends StatelessWidget {
   const _StatusTrack({required this.status});
 
@@ -326,62 +340,67 @@ class _StatusTrack extends StatelessWidget {
     TicketStatus.rejected || TicketStatus.cancelled => -1,
   };
 
-  Widget _label(TicketStatus shown, {required bool current}) => Row(
-    children: [
-      Icon(shown.icon, size: 14, color: current ? status.color : muted),
-      const SizedBox(width: 4),
-      Flexible(
-        child: Text(
+  Widget _line(bool visible, bool reached) => Expanded(
+    child: Container(
+      height: 3,
+      color: !visible
+          ? Colors.transparent
+          : reached
+          ? status.color
+          : ticketLine,
+    ),
+  );
+
+  Widget _step(int index) {
+    final current = index == _current;
+    final shown = current ? status : _steps[index];
+    final reached = index <= _current;
+    return Column(
+      children: [
+        Row(
+          children: [
+            _line(index > 0, reached),
+            CircleAvatar(
+              radius: 17,
+              backgroundColor: reached ? status.color : mist,
+              child: Icon(
+                shown.icon,
+                size: 17,
+                color: reached ? Colors.white : muted,
+              ),
+            ),
+            _line(index < _steps.length - 1, index < _current),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
           shown.label,
           maxLines: 2,
+          textAlign: TextAlign.center,
           style: AppText.meta.copyWith(
             color: current ? status.color : muted,
             height: 1.25,
             fontWeight: current ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Status tiket: ${status.label}',
     excludeSemantics: true,
-    // Linimasa berdiri di atas kertas halaman, tidak di dalam kartu lain.
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      // Ditolak dan dibatalkan keluar dari jalur, cukup satu keterangan.
-      child: _current < 0
-          ? _label(status, current: true)
-          : Row(
-              children: [
-                for (final (index, step) in _steps.indexed)
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: 4,
-                          margin: const EdgeInsets.only(right: 4),
-                          decoration: BoxDecoration(
-                            color: index <= _current
-                                ? status.color
-                                : ticketLine,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        _label(
-                          index == _current ? status : step,
-                          current: index == _current,
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-    ),
+    // Ditolak dan dibatalkan keluar dari jalur, cukup satu keterangan.
+    child: _current < 0
+        ? Center(child: StatusTag(status))
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < _steps.length; index++)
+                Expanded(child: _step(index)),
+            ],
+          ),
   );
 }
 
@@ -392,42 +411,51 @@ class _PartyRow extends StatelessWidget {
     required this.name,
     required this.accent,
     required this.departmentLabel,
+    required this.tint,
     this.department,
   });
 
   final String label;
   final String name;
   final Color accent;
+  final Color tint;
   final String departmentLabel;
   final String? department;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      PersonAvatar(name: name, color: accent),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: AppText.caption),
-            Text(
-              name,
-              style: AppText.body.copyWith(
-                height: 1.35,
-                fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: tint.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(AppRadius.compact),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PersonAvatar(name: name, color: accent),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppText.caption),
+              Text(
+                name,
+                style: AppText.body.copyWith(
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            if (department != null) ...[
-              const SizedBox(height: 6),
-              Text(departmentLabel, style: AppText.caption),
-              Text(department!, style: AppText.bodySmall),
+              if (department != null) ...[
+                const SizedBox(height: 6),
+                Text(departmentLabel, style: AppText.caption),
+                Text(department!, style: AppText.bodySmall),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 

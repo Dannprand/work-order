@@ -272,9 +272,8 @@ class _EmailEditSheetState extends State<_EmailEditSheet> {
   );
 }
 
-/// Kepala profil seperti sapaan Wise: avatar dan nama besar langsung di
-/// latar, lalu unit dan jabatan sebagai pil. Unit dan jabatan ditetapkan
-/// admin, jadi hanya dibaca.
+/// Kepala profil: kartu biru berisi inisial, nama, unit dan jabatan. Unit dan
+/// jabatan ditetapkan admin, jadi hanya dibaca.
 class _Identity extends StatelessWidget {
   const _Identity({required this.name, this.unit, this.role});
 
@@ -282,68 +281,77 @@ class _Identity extends StatelessWidget {
   final String? unit;
   final String? role;
 
-  String get _initials => name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((part) => part.isNotEmpty)
-      .take(2)
-      .map((part) => part[0].toUpperCase())
-      .join();
-
-  Widget _pill(String label, String? value, IconData icon) => Semantics(
-    label: '$label: ${value == null || value.isEmpty ? 'Belum diisi' : value}',
-    excludeSemantics: true,
-    child: DecoratedBox(
-      decoration: const ShapeDecoration(
-        color: paperRaised,
-        shape: StadiumBorder(),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Icon(icon, size: 15, color: muted),
-            Flexible(
-              child: Text(
-                value == null || value.isEmpty ? 'Belum diisi' : value,
-                style: AppText.meta.copyWith(
-                  color: ink,
-                  fontWeight: FontWeight.w600,
+  Widget _pill(String label, String? value, IconData icon) {
+    final text = value == null || value.isEmpty ? 'Belum diisi' : value;
+    return Semantics(
+      label: '$label: $text',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: const ShapeDecoration(
+          color: pageSurface,
+          shape: StadiumBorder(),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Icon(icon, size: 15, color: blue),
+              Flexible(
+                child: Text(
+                  text,
+                  style: AppText.meta.copyWith(
+                    color: ink,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      CircleAvatar(
-        radius: 32,
-        backgroundColor: softBlue,
-        foregroundColor: blue,
-        child: ExcludeSemantics(
-          child: Text(_initials, style: AppText.intro.copyWith(color: blue)),
-        ),
+  Widget build(BuildContext context) => Material(
+    color: blue,
+    elevation: cardElevation,
+    shadowColor: cardShadow,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.only(
+        topLeft: Radius.circular(AppRadius.card),
+        topRight: Radius.circular(48),
+        bottomLeft: Radius.circular(AppRadius.card),
+        bottomRight: Radius.circular(AppRadius.card),
       ),
-      const SizedBox(height: 14),
-      Text(name, style: AppText.figure.copyWith(fontSize: 26, height: 1.2)),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _pill('Unit kerja', unit, Icons.apartment_rounded),
-          _pill('Jabatan', role, Icons.badge_outlined),
+          Text(
+            name,
+            style: AppText.figure.copyWith(
+              color: Colors.white,
+              fontSize: 24,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _pill('Unit kerja', unit, Icons.apartment_rounded),
+              _pill('Jabatan', role, Icons.badge_outlined),
+            ],
+          ),
         ],
       ),
-    ],
+    ),
   );
 }
 
@@ -360,45 +368,48 @@ class _Stats extends StatelessWidget {
   final int loans;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: cardSurface,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: [
-          for (final (index, (label, value, icon, color)) in [
-            ('Tiket berjalan', tickets, Icons.outbox_rounded, blue),
-            ('Tugas aktif', tasks, Icons.assignment_rounded, navy),
-            ('Dipinjam', loans, Icons.inventory_2_rounded, success),
-          ].indexed) ...[
-            if (index > 0)
-              const SizedBox(
-                height: 40,
-                child: VerticalDivider(width: 1, color: ticketLine),
-              ),
-            Expanded(
-              child: MergeSemantics(
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: 6,
-                      children: [
-                        ExcludeSemantics(
-                          child: Icon(icon, size: 16, color: color),
-                        ),
-                        CountUp(value, style: AppText.count),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(label, style: AppText.meta),
-                  ],
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        for (final (label, value, icon, color, tint) in [
+          ('Tiket berjalan', tickets, Icons.outbox_rounded, blue, softBlue),
+          (
+            'Tugas aktif',
+            tasks,
+            Icons.assignment_rounded,
+            apricotInk,
+            apricotTint,
+          ),
+          ('Dipinjam', loans, Icons.inventory_2_rounded, success, successTint),
+        ])
+          Expanded(
+            child: MergeSemantics(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(icon, size: 18, color: color),
+                      ),
+                      const SizedBox(height: 10),
+                      CountUp(value, style: AppText.figure),
+                      const SizedBox(height: 4),
+                      Text(label, style: AppText.meta.copyWith(color: ink)),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     ),
   );
 }

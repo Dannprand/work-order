@@ -334,10 +334,14 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
         : _SessionLifetime(
             key: ObjectKey(controller),
             controller: controller,
-            child: Navigator(
-              key: _navigatorKey,
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => _pageFor(_currentTab, filter: _ticketFilter),
+            // Tombol kembali Android diteruskan ke halaman di dalam sesi.
+            child: NavigatorPopHandler<Object?>(
+              onPopWithResult: (_) => _navigatorKey.currentState?.maybePop(),
+              child: Navigator(
+                key: _navigatorKey,
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => _pageFor(_currentTab, filter: _ticketFilter),
+                ),
               ),
             ),
           );

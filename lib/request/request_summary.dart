@@ -2,99 +2,150 @@ import 'package:flutter/material.dart';
 
 import '../shared/ui.dart';
 import 'request_model.dart';
-import 'request_widgets.dart';
 
-/// Ikhtisar halaman daftar: total sebagai angka fokus dan sebaran status
-/// dengan legenda bertulisan. Perspektifnya sudah disebut judul halaman.
-///
-/// Panel kertas bergaris tipis, bukan blok berwarna: Dusk memakai warna
-/// penuh hanya sebagai sinyal, dan sebaran tetap terbaca lewat teks.
+/// Kartu angka yang digeser ke samping, seperti kartu saldo Wise: total,
+/// lalu tiga status yang menyaring atau membuka daftar saat diketuk.
 class RequestSummary extends StatelessWidget {
   const RequestSummary({
     super.key,
-    required this.isAssigned,
+    required this.heading,
     required this.total,
     required this.counts,
+    required this.onStatus,
+    this.selected,
   });
 
-  final bool isAssigned;
+  /// Keterangan di kartu total.
+  final Widget heading;
   final int total;
   final Map<TicketStatus, int> counts;
+  final ValueChanged<TicketStatus> onStatus;
+
+  /// Status yang sedang menyaring daftar.
+  final TicketStatus? selected;
 
   @override
-  Widget build(BuildContext context) {
-    final present = [
-      for (final status in TicketStatus.values)
-        if (counts[status]! > 0) status,
-    ];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: cardSurface,
-      child: Column(
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.fromLTRB(pageInset, 2, pageInset, 8),
+    child: IntrinsicHeight(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
-          Semantics(
-            label: isAssigned ? 'Total tugas $total' : 'Total tiket $total',
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CountUp(total, style: AppText.figure),
-                const SizedBox(height: 4),
-                Text(
-                  isAssigned ? 'Total tugas' : 'Total tiket',
-                  style: AppText.caption,
+          _FigureCard(
+            width: 176,
+            color: blue,
+            top: DefaultTextStyle.merge(
+              style: AppText.meta.copyWith(color: Colors.white),
+              child: heading,
+            ),
+            bottom: [
+              CountUp(
+                total,
+                style: AppText.figure.copyWith(
+                  color: Colors.white,
+                  fontSize: 40,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
-          if (present.isEmpty)
-            Text(
-              isAssigned ? 'Belum ada tugas.' : 'Belum ada tiket.',
-              style: AppText.meta,
-            )
-          else ...[
-            StatusSpread(counts: counts),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 14,
-              runSpacing: 8,
-              children: [
-                for (final status in present)
-                  _LegendItem(status: status, count: counts[status]!),
-              ],
+          for (final status in const [
+            TicketStatus.open,
+            TicketStatus.active,
+            TicketStatus.done,
+          ])
+            Semantics(
+              button: true,
+              selected: selected == status,
+              label: '${counts[status]} ${status.label.toLowerCase()}',
+              excludeSemantics: true,
+              child: _FigureCard(
+                key: ValueKey('home-status-${status.name}'),
+                width: 118,
+                color: status.tint,
+                outline: selected == status ? status.color : null,
+                onTap: () => onStatus(status),
+                top: Align(
+                  alignment: Alignment.centerLeft,
+                  child: CircleAvatar(
+                    radius: 17,
+                    backgroundColor: pageSurface,
+                    child: Icon(status.icon, size: 18, color: status.color),
+                  ),
+                ),
+                bottom: [
+                  Text(
+                    status.label,
+                    style: AppText.meta.copyWith(
+                      color: status.color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text('${counts[status]}', style: AppText.figure),
+                ],
+              ),
             ),
-          ],
         ],
       ),
-    );
-  }
+    ),
+  );
 }
 
-/// Legenda bilah sebaran: ikon status (bukan titik warna), label, jumlah.
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({required this.status, required this.count});
+class _FigureCard extends StatelessWidget {
+  const _FigureCard({
+    super.key,
+    required this.width,
+    required this.color,
+    required this.top,
+    required this.bottom,
+    this.outline,
+    this.onTap,
+  });
 
-  final TicketStatus status;
-  final int count;
+  final double width;
+  final Color color;
+  final Color? outline;
+  final Widget top;
+  final List<Widget> bottom;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(
-          child: Icon(status.icon, size: 14, color: status.color),
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    child: Material(
+      color: color,
+      elevation: cardElevation,
+      shadowColor: cardShadow,
+      // Sudut kanan atas lebih besar, seperti tajuk fasad.
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(AppRadius.card),
+          topRight: Radius.circular(34),
+          bottomLeft: Radius.circular(AppRadius.card),
+          bottomRight: Radius.circular(AppRadius.card),
         ),
-        const SizedBox(width: 4),
-        Text(status.label, style: AppText.meta),
-        const SizedBox(width: 4),
-        Text(
-          '$count',
-          style: AppText.meta.copyWith(color: ink, fontWeight: FontWeight.w600),
+        side: outline == null
+            ? BorderSide.none
+            : BorderSide(color: outline!, width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              top,
+              // Jarak tetap agar angka selalu di dasar kartu.
+              const SizedBox(height: 16),
+              const Spacer(),
+              ...bottom,
+            ],
+          ),
         ),
-      ],
+      ),
     ),
   );
 }

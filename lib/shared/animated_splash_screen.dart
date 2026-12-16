@@ -182,16 +182,13 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                       opacity: _iconOpacity,
                       child: ScaleTransition(
                         scale: _iconScale,
-                        child: Hero(
-                          tag: 'helpdesk-logo',
-                          child: Image.asset(
-                            'assets/images/helpdesk_logo_icon.png',
-                            key: const ValueKey('splash-logo'),
-                            width: graphicSize * 0.44,
-                            height: graphicSize * 0.44,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.medium,
-                          ),
+                        child: Image.asset(
+                          'assets/images/helpdesk_logo_icon.png',
+                          key: const ValueKey('splash-logo'),
+                          width: graphicSize * 0.44,
+                          height: graphicSize * 0.44,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.medium,
                         ),
                       ),
                     ),

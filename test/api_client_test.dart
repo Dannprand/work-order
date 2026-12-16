@@ -174,6 +174,7 @@ void main() {
         'open_tickets': [{}, {}],
         'volume': {
           'weekday': [0, 0, 0, 0, 0, 0, 0],
+          'hour': [for (var h = 0; h < 24; h++) h == 8 ? 3 : 0],
           'daily': [
             {'date': '2026-12-01', 'n': 3},
             {'date': '2026-12-02', 'n': 5},
@@ -185,7 +186,7 @@ void main() {
       });
       expect(stats.total, 8);
       expect(stats.untaken, 1);
-      expect([for (final d in stats.volume) d.count], [3, 5]);
+      expect(stats.hours[8], 3);
       expect(stats.loans, [(label: 'Menunggu persetujuan', value: 1)]);
       expect(stats.itAssets, [(label: 'Total', value: 9)]);
       expect(stats.facilityJobs, [(label: 'Masih terbuka', value: 4)]);

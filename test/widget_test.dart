@@ -135,7 +135,7 @@ void main() {
         MemoryTokenStore((token: FakeBackend.token, user: FakeBackend().user)),
       );
       expect(find.text('Masuk'), findsNothing);
-      expect(find.byKey(const ValueKey('home-unit-ICT')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-create')), findsOneWidget);
     });
 
     testWidgets('Token kedaluwarsa dihapus dan kembali ke Login', (
@@ -265,7 +265,6 @@ void main() {
     // menempel di bawah dengan tinggi tetap.
     expect(find.byKey(const ValueKey('auth-hero')), findsOneWidget);
     expect(find.byType(CurvedHeader), findsNothing);
-    expect(find.byType(AppLogo), findsNothing);
     final hero = tester.getRect(find.byKey(const ValueKey('auth-hero')));
     // Perbandingan gambar dipertahankan, jadi tidak ada yang dipotong.
     expect(hero.width, 360);
@@ -307,12 +306,21 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await _pumpProcessing(tester);
 
-    // Beranda: unit dari metadata, termasuk Building & Facility.
+    // Beranda: tombol plus membuka pilihan unit dari metadata, termasuk
+    // Building & Facility.
+    expect(find.byKey(const ValueKey('home-unit-ICT')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('home-create')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-unit-ICT')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('home-unit-Building & Facility')),
       findsOneWidget,
     );
+    expect(find.text('Pinjam barang'), findsOneWidget);
+    // Tombol kembali menutup menu, bukan aplikasi.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-unit-ICT')), findsNothing);
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
     // Belum ada endpoint notifikasi, jadi tidak ada tanda belum dibaca.
     expect(
@@ -352,13 +360,8 @@ void main() {
     expect(find.text(_shown('2026-12-02T02:15:00Z')), findsOneWidget);
     final requestCard = find.byKey(const ValueKey('request-card-3'));
     expectOnlyStatusIcons(requestCard);
-    final requestCardShape =
-        tester.widget<Material>(requestCard).shape! as RoundedRectangleBorder;
-    expect(requestCardShape.side, const BorderSide(color: ticketLine));
-    expect(
-      requestCardShape.borderRadius,
-      const BorderRadius.all(Radius.circular(18)),
-    );
+    // Kartu tiket berbentuk karcis (coakan dan garis putus).
+    expect(tester.widget<Material>(requestCard).shape, isA<TicketShape>());
     expect(
       find.byKey(const ValueKey('request-card-facility-2')),
       findsOneWidget,
@@ -1666,13 +1669,13 @@ void main() {
       addTearDown(controller.dispose);
       await pumpSection(tester, controller);
 
-      // Default bulan ini: dari tanggal 1 sampai hari ini.
+      // Statistik selalu hari ini saja.
       final now = DateTime.now();
       String day(DateTime d) =>
           '${d.year}-${d.month.toString().padLeft(2, '0')}-'
           '${d.day.toString().padLeft(2, '0')}';
       expect(backend.dashboardRequests.single, {
-        'from': day(DateTime(now.year, now.month)),
+        'from': day(now),
         'to': day(now),
       });
       expect(inSection('Statistik unit'), findsOneWidget);
@@ -1683,28 +1686,19 @@ void main() {
       expect(inSection('Diproses 3'), findsOneWidget);
       expect(inSection('Selesai 12'), findsOneWidget);
       expect(inSection('Menunggu persetujuan'), findsOneWidget);
-      expect(inSection('Dalam periode'), findsOneWidget);
+      expect(inSection('Hari ini'), findsOneWidget);
       expect(inSection('Barang IT'), findsOneWidget);
       expect(inSection('Tersedia'), findsOneWidget);
       expect(inSection('Work order Building & Facility'), findsOneWidget);
-      expect(inSection('Masuk periode ini'), findsOneWidget);
+      expect(inSection('Masuk hari ini'), findsOneWidget);
 
-      // Ketuk kolom kedua (2 Des, 7 tiket) untuk membaca angkanya.
-      final chart = find.byKey(const ValueKey('dashboard-volume-chart'));
+      // Jam tersibuk tertulis; ketuk batang jam 09 untuk membaca angkanya.
+      expect(inSection('Paling ramai pukul 08.00: 5 tiket'), findsOneWidget);
+      final chart = find.byKey(const ValueKey('dashboard-hour-chart'));
       final box = tester.getRect(chart);
-      await tester.tapAt(box.topLeft + Offset(box.width * 1.5 / 4, 60));
+      await tester.tapAt(box.topLeft + Offset(box.width * 9.5 / 24, 60));
       await tester.pumpAndSettle();
-      expect(inSection('2 Des: 7 tiket'), findsOneWidget);
-
-      await tester.tap(find.text('Lihat angka'));
-      await tester.pumpAndSettle();
-      expect(inSection('4 Des'), findsWidgets);
-      expect(inSection('Sembunyikan angka'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('dashboard-period-all')));
-      await tester.pumpAndSettle();
-      expect(backend.dashboardRequests.last, isEmpty);
-      expect(inSection('52'), findsOneWidget);
+      expect(inSection('Pukul 09.00: 2 tiket'), findsOneWidget);
     });
 
     testWidgets('staf Building & Facility melihat work order dan inventaris', (
@@ -1720,10 +1714,7 @@ void main() {
       expect(inSection('Baik'), findsOneWidget);
       expect(inSection('Rusak'), findsOneWidget);
       expect(inSection('Peminjaman barang'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('dashboard-volume-chart')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('dashboard-hour-chart')), findsNothing);
     });
 
     test('pemohon tidak memuat statistik', () async {
@@ -1751,7 +1742,8 @@ void main() {
       expect(stats.statusCounts, {TicketStatus.open: 2, TicketStatus.done: 5});
       expect(stats.untaken, 3);
       expect(stats.myTasks, isNull);
-      expect([for (final d in stats.volume) d.count], [1, 4]);
+      // Tanpa rincian per jam, grafiknya tidak ditampilkan.
+      expect(stats.hours, isEmpty);
       // Kunci yang belum diterjemahkan tetap ditampilkan.
       expect(stats.loans, [
         (label: 'Menunggu persetujuan', value: 1),

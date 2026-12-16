@@ -116,31 +116,3 @@ class _BackgroundSlicePainter extends CustomPainter {
   @override
   bool shouldRepaint(_BackgroundSlicePainter oldDelegate) => true;
 }
-
-class AppLogo extends StatelessWidget {
-  const AppLogo({super.key, this.size = 38, this.color});
-
-  final double size;
-
-  /// Warna ikon polos, misalnya putih di atas header biru. Kosong berarti
-  /// warna asli logo.
-  final Color? color;
-
-  @override
-  // Logo PNG sudah transparan, jadi ditampilkan langsung di atas latar
-  // halaman tanpa kotak/border tambahan.
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: Hero(
-      tag: 'helpdesk-logo',
-      child: Image.asset(
-        'assets/images/helpdesk_logo_icon.png',
-        fit: BoxFit.contain,
-        color: color,
-        colorBlendMode: color == null ? null : BlendMode.srcIn,
-        filterQuality: FilterQuality.medium,
-        excludeFromSemantics: true,
-      ),
-    ),
-  );
-}
