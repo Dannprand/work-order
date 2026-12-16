@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'branding.dart';
 import 'design_system.dart';
 
 class AnimatedSplashScreen extends StatefulWidget {
@@ -106,52 +108,44 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    // Latar biru penuh sampai bilah status, sama seperti header aplikasi.
-    value: SystemUiOverlayStyle.light,
+    // Latarnya terang, jadi ikon bilah status gelap.
+    value: SystemUiOverlayStyle.dark,
     child: Scaffold(
       key: const ValueKey('animated-splash-screen'),
-      backgroundColor: blue,
-      body: LayoutBuilder(
-        builder: (context, screen) {
-          final silhouetteSize =
-              math.max(screen.maxWidth, screen.maxHeight) * 0.62;
-          return DecoratedBox(
-            // Pengecualian khusus splash (DESIGN.md): gradien radial tipis
-            // dari `blue` ke `navy`, tetap dalam satu keluarga warna header.
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0, -0.15),
-                radius: 1.1,
-                colors: [blue, navy],
+      backgroundColor: pageSurface,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Buram dan lapisan putih diam, jadi cukup digambar sekali.
+          RepaintBoundary(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(
+                sigmaX: 6,
+                sigmaY: 6,
+                tileMode: TileMode.clamp,
+              ),
+              // Gambar utuh di bawah layar; ruang di atasnya disambung
+              // warna langitnya, seperti halaman Login.
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: heroSky),
+                ),
+                child: Image.asset(
+                  'assets/images/login_hero.jpg',
+                  fit: BoxFit.contain,
+                  alignment: Alignment.bottomCenter,
+                  excludeFromSemantics: true,
+                ),
               ),
             ),
-            child: Stack(
-              children: [
-                // Siluet logo besar yang nyaris transparan di pojok bawah.
-                Positioned(
-                  right: -silhouetteSize * 0.3,
-                  bottom: -silhouetteSize * 0.22,
-                  child: ExcludeSemantics(
-                    child: Image.asset(
-                      'assets/images/helpdesk_logo_icon.png',
-                      width: silhouetteSize,
-                      height: silhouetteSize,
-                      fit: BoxFit.contain,
-                      color: Colors.white.withValues(alpha: 0.05),
-                      colorBlendMode: BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-                SafeArea(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) =>
-                        _buildContent(constraints),
-                  ),
-                ),
-              ],
+          ),
+          ColoredBox(color: pageSurface.withValues(alpha: 0.72)),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) => _buildContent(constraints),
             ),
-          );
-        },
+          ),
+        ],
       ),
     ),
   );
@@ -188,8 +182,6 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                       opacity: _iconOpacity,
                       child: ScaleTransition(
                         scale: _iconScale,
-                        // Ikon putih agar Hero mendarat mulus di logo putih
-                        // header Login.
                         child: Hero(
                           tag: 'helpdesk-logo',
                           child: Image.asset(
@@ -198,8 +190,6 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                             width: graphicSize * 0.44,
                             height: graphicSize * 0.44,
                             fit: BoxFit.contain,
-                            color: Colors.white,
-                            colorBlendMode: BlendMode.srcIn,
                             filterQuality: FilterQuality.medium,
                           ),
                         ),
@@ -218,7 +208,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                       Text(
                         'Ciputra Hospital Helpdesk',
                         textAlign: TextAlign.center,
-                        style: AppText.intro.copyWith(color: Colors.white),
+                        style: AppText.intro.copyWith(color: ink),
                       ),
                       const SizedBox(height: 18),
                       SizedBox(
@@ -229,10 +219,8 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                             value: _controller.value,
                             minHeight: 2,
                             borderRadius: BorderRadius.circular(2),
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.22,
-                            ),
-                            color: Colors.white,
+                            backgroundColor: blue.withValues(alpha: 0.18),
+                            color: blue,
                           ),
                         ),
                       ),
@@ -271,7 +259,7 @@ class _SplashRipplePainter extends CustomPainter {
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = Colors.white.withValues(alpha: 0.28 * (1 - phase));
+        ..color = blue.withValues(alpha: 0.35 * (1 - phase));
       canvas.drawCircle(center, baseRadius + phase * baseRadius * 0.78, paint);
     }
   }

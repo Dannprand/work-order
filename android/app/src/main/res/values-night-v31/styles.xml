@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ memakai API splash sistem, bukan windowBackground, untuk
-         layar pembuka. Latar biru dan logo putih menyamakannya dengan splash
+         layar pembuka. Latar putih dan logo berwarna menyamakannya dengan splash
          Flutter. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>

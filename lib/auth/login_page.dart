@@ -53,10 +53,8 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AuthScaffold(
-    showBack: false,
-    children: [_buildForm(context), const _LoginFooter()],
-  );
+  Widget build(BuildContext context) =>
+      AuthScaffold(children: [_buildForm(context), const _LoginFooter()]);
 
   Widget _buildForm(BuildContext context) => Form(
     key: _formKey,
@@ -123,19 +121,19 @@ class _LoginPageState extends State<LoginPage> {
         Row(
           children: [
             Expanded(
-              child: TextButton(
+              child: AuthLink(
+                'Lupa kata sandi?',
                 onPressed: () =>
                     pushPage(context, ForgotPasswordPage(api: widget.api)),
-                child: const Text('Lupa kata sandi?'),
               ),
             ),
             Expanded(
-              child: TextButton(
+              child: AuthLink(
+                'Daftar akun',
                 onPressed: () => pushPage(
                   context,
                   RegisterPage(api: widget.api, onSignIn: widget.onSignIn),
                 ),
-                child: const Text('Daftar akun'),
               ),
             ),
           ],

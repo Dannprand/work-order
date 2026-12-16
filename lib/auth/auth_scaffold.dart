@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../request/request_page_shell.dart' show BackCircleButton;
 import '../shared/branding.dart';
 
 /// Ilustrasi gedung Ciputra Hospital Surabaya (salinan 1280px dari
@@ -13,16 +12,18 @@ const _heroAsset = 'assets/images/login_hero.jpg';
 /// Perbandingan lebar dan tinggi gambar (1280 x 853).
 const _heroAspect = 1280 / 853;
 
+/// Tinggi lembar putih, sama di semua layar akun; diukur dari isi Login.
+/// Isi yang lebih panjang digulir di dalam lembar.
+const _sheetHeight = 380.0;
+
 /// Kerangka Login, Daftar akun, Lupa dan Atur ulang kata sandi: ilustrasi
 /// gedung ditampilkan utuh (tanpa dipotong) tepat di atas lembar form putih
 /// yang menempel di bawah. Ruang di atasnya disambung dengan warna langit
 /// gambar. Tidak ada teks di atas gambar.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({super.key, required this.children, this.showBack = true});
+  const AuthScaffold({super.key, required this.children});
 
   final List<Widget> children;
-
-  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -44,44 +45,29 @@ class AuthScaffold extends StatelessWidget {
           decoration: const BoxDecoration(
             gradient: LinearGradient(colors: heroSky),
           ),
-          child: Stack(
-            children: [
-              LayoutBuilder(
-                builder: (context, viewport) => SingleChildScrollView(
-                  padding: EdgeInsets.only(bottom: keyboard),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: math.max(0, viewport.maxHeight - keyboard),
+          child: LayoutBuilder(
+            builder: (context, viewport) => SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: keyboard),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: math.max(0, viewport.maxHeight - keyboard),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _HospitalImage(height: imageHeight),
+                    // Warna tanah gambar terlihat di sudut lengkung lembar.
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(colors: heroGround),
+                      ),
+                      child: _FormSheet(children: children),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _HospitalImage(height: imageHeight),
-                        // Warna tanah gambar terlihat di sudut lengkung lembar.
-                        DecoratedBox(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(colors: heroGround),
-                          ),
-                          child: _FormSheet(children: children),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ),
-              if (showBack)
-                const Positioned(
-                  top: 0,
-                  left: 0,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(pageInset - 6, 8, 0, 0),
-                      child: BackCircleButton(onPhoto: true),
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -95,27 +81,58 @@ class _FormSheet extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    key: const ValueKey('auth-sheet'),
-    decoration: const BoxDecoration(
-      color: pageSurface,
-      borderRadius: sheetRadius,
-    ),
-    child: SafeArea(
-      top: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 424),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(pageInset, 22, pageInset, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+  Widget build(BuildContext context) {
+    // Teks yang diperbesar pengguna ikut meninggikan lembar.
+    final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    return Container(
+      key: const ValueKey('auth-sheet'),
+      height: _sheetHeight * textScale + MediaQuery.paddingOf(context).bottom,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        color: pageSurface,
+        borderRadius: sheetRadius,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 424),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  pageInset,
+                  22,
+                  pageInset,
+                  12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Tautan teks kecil bergaris bawah untuk berpindah antar layar akun.
+class AuthLink extends StatelessWidget {
+  const AuthLink(this.label, {super.key, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      textStyle: AppText.caption.copyWith(decoration: TextDecoration.underline),
     ),
+    child: Text(label, textAlign: TextAlign.center),
   );
 }
 

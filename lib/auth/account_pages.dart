@@ -79,6 +79,19 @@ mixin _ServerErrors<T extends StatefulWidget> on State<T> {
       fieldStyle(label, hint: hint).copyWith(errorText: errorFor(field));
 }
 
+/// Pengganti tombol kembali: menutup semua halaman akun di atas Login.
+class _BackToLogin extends StatelessWidget {
+  const _BackToLogin([this.label = 'Kembali ke login']);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => AuthLink(
+    label,
+    onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Daftar akun
 // ---------------------------------------------------------------------------
@@ -236,6 +249,8 @@ class _RegisterPageState extends State<RegisterPage>
           style: primaryButton(),
           child: const Text('Kirim kode verifikasi'),
         ),
+        const SizedBox(height: 4),
+        const _BackToLogin('Sudah punya akun? Masuk'),
       ],
     ),
   );
@@ -297,23 +312,19 @@ class _RegisterPageState extends State<RegisterPage>
         Row(
           children: [
             Expanded(
-              child: TextButton(
+              child: AuthLink(
+                _resendSeconds > 0
+                    ? 'Kirim ulang ($_resendSeconds dtk)'
+                    : 'Kirim ulang kode',
                 onPressed: _resendSeconds > 0 ? null : _sendCode,
-                child: Text(
-                  _resendSeconds > 0
-                      ? 'Kirim ulang ($_resendSeconds dtk)'
-                      : 'Kirim ulang kode',
-                ),
               ),
             ),
             Expanded(
-              child: TextButton(
-                onPressed: _editDetails,
-                child: const Text('Ubah data diri'),
-              ),
+              child: AuthLink('Ubah data diri', onPressed: _editDetails),
             ),
           ],
         ),
+        const _BackToLogin(),
       ],
     ),
   );
@@ -389,10 +400,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
           child: const Text('Tempel tautan dari email'),
         ),
         const SizedBox(height: 8),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Kembali ke login'),
-        ),
+        const _BackToLogin(),
       ] else
         Form(
           key: _form,
@@ -417,10 +425,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
                 child: const Text('Kirim tautan'),
               ),
               const SizedBox(height: 8),
-              TextButton(
-                onPressed: _openReset,
-                child: const Text('Sudah punya tautan dari email?'),
-              ),
+              AuthLink('Sudah punya tautan dari email?', onPressed: _openReset),
+              const _BackToLogin(),
             ],
           ),
         ),
@@ -526,6 +532,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage>
               style: primaryButton(),
               child: const Text('Simpan kata sandi'),
             ),
+            const SizedBox(height: 4),
+            const _BackToLogin(),
           ],
         ),
       ),
