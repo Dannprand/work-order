@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/api/api_client.dart';
 import 'package:helpdesk/api/api_mapping.dart';
 import 'package:helpdesk/loan/loan_model.dart';
+import 'package:helpdesk/request/request_widgets.dart' show formatTicketDate;
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 
 import 'fake_backend.dart';
@@ -80,6 +81,26 @@ void main() {
   // Bentuk-bentuk di bawah disalin dari log perangkat (15-12-2026).
   group('Bentuk asli server', () {
     final api = FakeBackend().client();
+
+    // Nilai asli tiket #50 (16-12-2026): dibuat 08:54 WIB.
+    test('created_at UTC tampil sebagai jam lokal HP', () {
+      final ticket = ticketFromJson(
+        {'id': 50, 'created_at': '2026-12-16T01:54:26.000000Z'},
+        api,
+        assignedView: true,
+      );
+      // Momen yang sama dengan JSON, tidak bergeser saat dibaca.
+      expect(
+        ticket.createdAt.isAtSameMomentAs(
+          DateTime.utc(2026, 12, 16, 1, 54, 26),
+        ),
+        isTrue,
+      );
+      // Di zona WIB (seperti HP pengguna) tampil 08:54.
+      if (DateTime.now().timeZoneOffset == const Duration(hours: 7)) {
+        expect(formatTicketDate(ticket.createdAt), '16 Desember 2026, 08:54');
+      }
+    });
 
     test('metadata.staff memakai unit_ids', () {
       final [member] = staffFromMetadata({

@@ -58,9 +58,16 @@ class _RequestListPageState extends State<_RequestListPage> {
   String _searchQuery = '';
   String? _categoryFilter;
 
+  /// Urutan tanggal dibuat; bawaan terbaru di atas.
+  bool _oldestFirst = false;
+
+  /// Rentang tanggal dibuat (hari lokal, inklusif); null = semua waktu.
+  DateTimeRange? _dateRange;
+
   bool get _isAssigned => widget.mode == RequestPageMode.assigned;
   Color get _pageAccent => perspectiveColor(_isAssigned);
-  bool get _hasFilter => _filter != null || _categoryFilter != null;
+  bool get _hasFilter =>
+      _filter != null || _categoryFilter != null || _dateRange != null;
 
   List<HelpdeskTicket> get _tickets => _isAssigned
       ? widget.controller.assignedTickets
@@ -90,6 +97,8 @@ class _RequestListPageState extends State<_RequestListPage> {
     setState(() {
       _filter = null;
       _categoryFilter = null;
+      _dateRange = null;
+      _oldestFirst = false;
       _searchQuery = '';
     });
   }
@@ -101,6 +110,38 @@ class _RequestListPageState extends State<_RequestListPage> {
         .toList();
     var selectedStatus = _filter;
     var selectedCategory = _categoryFilter;
+    var oldestFirst = _oldestFirst;
+    var range = _dateRange;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final presets = {
+      'Hari ini': DateTimeRange(start: today, end: today),
+      '7 hari terakhir': DateTimeRange(
+        start: today.subtract(const Duration(days: 6)),
+        end: today,
+      ),
+      '30 hari terakhir': DateTimeRange(
+        start: today.subtract(const Duration(days: 29)),
+        end: today,
+      ),
+    };
+
+    Widget chip(String label, bool selected, VoidCallback onSelected) =>
+        _FilterChoiceChip(
+          label: label,
+          selected: selected,
+          accentColor: _pageAccent,
+          onSelected: onSelected,
+        );
+
+    Widget section(String title, List<Widget> chips) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: AppText.section),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: chips),
+        const SizedBox(height: 18),
+      ],
+    );
 
     Widget group<T>(
       String title,
@@ -108,89 +149,128 @@ class _RequestListPageState extends State<_RequestListPage> {
       T? selected,
       String Function(T) label,
       void Function(T?) onSelect,
-    ) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: AppText.section),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _FilterChoiceChip(
-              label: 'Semua',
-              selected: selected == null,
-              accentColor: _pageAccent,
-              onSelected: () => onSelect(null),
-            ),
-            for (final option in options)
-              _FilterChoiceChip(
-                label: label(option),
-                selected: selected == option,
-                accentColor: _pageAccent,
-                onSelected: () => onSelect(option),
-              ),
-          ],
-        ),
-      ],
-    );
+    ) => section(title, [
+      chip('Semua', selected == null, () => onSelect(null)),
+      for (final option in options)
+        chip(label(option), selected == option, () => onSelect(option)),
+    ]);
 
     final selection =
-        await showSheet<({TicketStatus? status, String? category})>(
+        await showSheet<
+          ({
+            TicketStatus? status,
+            String? category,
+            bool oldestFirst,
+            DateTimeRange? range,
+          })
+        >(
           context,
           StatefulBuilder(
-            builder: (sheetContext, setSheetState) => SheetFrame(
-              title: _isAssigned ? 'Filter tugas' : 'Filter tiket',
-              children: [
-                group<TicketStatus>(
-                  'Status',
-                  statuses,
-                  selectedStatus,
-                  (status) => status.label,
-                  (value) => setSheetState(() => selectedStatus = value),
-                ),
-                const SizedBox(height: 18),
-                group<String>(
-                  'Kategori komplain',
-                  categories,
-                  selectedCategory,
-                  (category) => category,
-                  (value) => setSheetState(() => selectedCategory = value),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => setSheetState(() {
-                          selectedStatus = null;
-                          selectedCategory = null;
-                        }),
-                        style: secondaryButton(_pageAccent),
-                        child: const Text('Atur ulang'),
-                      ),
+            builder: (sheetContext, setSheetState) {
+              final isPreset = presets.containsValue(range);
+              Future<void> pickRange() async {
+                final picked = await showDateRangePicker(
+                  context: sheetContext,
+                  firstDate: DateTime(today.year - 3),
+                  lastDate: today,
+                  initialDateRange: range,
+                  helpText: 'Pilih rentang tanggal dibuat',
+                  saveText: 'Pilih',
+                );
+                if (picked != null) setSheetState(() => range = picked);
+              }
+
+              return SheetFrame(
+                title: _isAssigned ? 'Filter tugas' : 'Filter tiket',
+                children: [
+                  section('Urutkan', [
+                    chip(
+                      'Terbaru',
+                      !oldestFirst,
+                      () => setSheetState(() => oldestFirst = false),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(sheetContext, (
-                          status: selectedStatus,
-                          category: selectedCategory,
-                        )),
-                        style: primaryButton(_pageAccent),
-                        child: const Text('Terapkan'),
-                      ),
+                    chip(
+                      'Terlama',
+                      oldestFirst,
+                      () => setSheetState(() => oldestFirst = true),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ]),
+                  section('Tanggal dibuat', [
+                    chip(
+                      'Semua waktu',
+                      range == null,
+                      () => setSheetState(() => range = null),
+                    ),
+                    for (final MapEntry(key: label, value: preset)
+                        in presets.entries)
+                      chip(
+                        label,
+                        range == preset,
+                        () => setSheetState(() => range = preset),
+                      ),
+                    chip(
+                      range != null && !isPreset
+                          ? formatDayRange(range!)
+                          : 'Pilih tanggal',
+                      range != null && !isPreset,
+                      pickRange,
+                    ),
+                  ]),
+                  group<TicketStatus>(
+                    'Status',
+                    statuses,
+                    selectedStatus,
+                    (status) => status.label,
+                    (value) => setSheetState(() => selectedStatus = value),
+                  ),
+                  group<String>(
+                    'Kategori komplain',
+                    categories,
+                    selectedCategory,
+                    (category) => category,
+                    (value) => setSheetState(() => selectedCategory = value),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => setSheetState(() {
+                            selectedStatus = null;
+                            selectedCategory = null;
+                            oldestFirst = false;
+                            range = null;
+                          }),
+                          style: secondaryButton(_pageAccent),
+                          child: const Text('Atur ulang'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => Navigator.pop(sheetContext, (
+                            status: selectedStatus,
+                            category: selectedCategory,
+                            oldestFirst: oldestFirst,
+                            range: range,
+                          )),
+                          style: primaryButton(_pageAccent),
+                          child: const Text('Terapkan'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         );
     if (!mounted || selection == null) return;
     setState(() {
       _filter = selection.status;
       _categoryFilter = selection.category;
+      _oldestFirst = selection.oldestFirst;
+      _dateRange = selection.range;
     });
   }
 
@@ -217,7 +297,7 @@ class _RequestListPageState extends State<_RequestListPage> {
     filterKey: const ValueKey('request-filter-button'),
     filterTooltip: 'Filter status dan kategori',
     accent: _pageAccent,
-    activeFilters: [_filter, _categoryFilter].nonNulls.length,
+    activeFilters: [_filter, _categoryFilter, _dateRange].nonNulls.length,
     onChanged: (value) => setState(() => _searchQuery = value),
     onCleared: () => setState(() => _searchQuery = ''),
     onFilter: _openFilters,
@@ -232,8 +312,8 @@ class _RequestListPageState extends State<_RequestListPage> {
           child: Text(
             [
               '$shown dari ${_tickets.length} ditampilkan.',
-              if (_filter != null || _categoryFilter != null)
-                'Filter: ${[?_filter?.label, ?_categoryFilter].join(', ')}',
+              if (_hasFilter)
+                'Filter: ${[?_filter?.label, ?_categoryFilter, if (_dateRange case final range?) formatDayRange(range)].join(', ')}',
             ].join(' '),
             style: AppText.meta,
           ),
@@ -265,8 +345,20 @@ class _RequestListPageState extends State<_RequestListPage> {
         final matchesName = '$person ${ticket.title} ${ticket.number}'
             .toLowerCase()
             .contains(query);
-        return matchesStatus && matchesCategory && matchesName;
+        final range = _dateRange;
+        final day = DateUtils.dateOnly(ticket.createdAt.toLocal());
+        final matchesDate =
+            range == null ||
+            (!day.isBefore(range.start) && !day.isAfter(range.end));
+        return matchesStatus && matchesCategory && matchesName && matchesDate;
       }).toList();
+      // Bawaan terbaru di atas; daftar dari server tidak dijamin berurutan
+      // karena "Tugas saya" menggabungkan beberapa sumber.
+      visibleTickets.sort(
+        (a, b) => _oldestFirst
+            ? a.createdAt.compareTo(b.createdAt)
+            : b.createdAt.compareTo(a.createdAt),
+      );
       final narrowed = _hasFilter || query.isNotEmpty;
       return HelpdeskPageFrame(
         title: _isAssigned ? 'Tugas saya' : 'Tiket saya',

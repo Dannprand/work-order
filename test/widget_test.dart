@@ -91,6 +91,14 @@ Future<void> _login(WidgetTester tester) async {
   await _pumpProcessing(tester);
 }
 
+/// Menggulir [finder] ke layar (misalnya di lembar filter yang tinggi),
+/// lalu mengetuknya.
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+}
+
 Future<void> _openTab(WidgetTester tester, String label) async {
   await tester.tap(
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
@@ -184,6 +192,53 @@ void main() {
       tester.element(find.text('Ciputra Hospital Helpdesk')),
     );
     expect(textScaler.scale(20), closeTo(19, 0.001));
+  });
+
+  testWidgets('Tiket saya: terbaru di atas, urutan dan filter tanggal', (
+    tester,
+  ) async {
+    _tallView(tester);
+    await tester.pumpWidget(MyApp(api: FakeBackend().client()));
+    await tester.pumpAndSettle();
+    await _login(tester);
+    await _openTab(tester, 'Tiket');
+    double top(String title) => tester.getTopLeft(find.text(title)).dy;
+    final filter = find.byTooltip('Filter status dan kategori');
+
+    // Bawaan: terbaru (2 Des) di atas yang lama (30 Nov).
+    expect(
+      top('Printer administrasi offline'),
+      lessThan(top('Penggantian keyboard')),
+    );
+
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Terlama'));
+    await _tapVisible(tester, find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(
+      top('Printer administrasi offline'),
+      greaterThan(top('Penggantian keyboard')),
+    );
+    // Urutan bukan filter: tombol filter tidak menyala.
+    expect(_filterColor(tester), Colors.white);
+
+    // Tiket contoh dibuat jauh sebelum hari ini.
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Hari ini'));
+    await _tapVisible(tester, find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada yang cocok'), findsOneWidget);
+    expect(_filterColor(tester), blue);
+
+    await tester.tap(find.text('Hapus filter').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Penggantian keyboard'), findsOneWidget);
+    expect(
+      top('Printer administrasi offline'),
+      lessThan(top('Penggantian keyboard')),
+    );
   });
 
   testWidgets('Login, daftar tiket, buat tiket dan chat memakai server', (
@@ -319,8 +374,8 @@ void main() {
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
     expect(find.text('Kategori komplain'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
-    await tester.tap(find.text('Terapkan'));
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Selesai'));
+    await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(_filterColor(tester), blue);
     expect(find.text('Penggantian keyboard'), findsOneWidget);
@@ -328,18 +383,21 @@ void main() {
 
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').first);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Building & Facility'));
-    await tester.tap(find.text('Terapkan'));
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Semua').first);
+    await _tapVisible(
+      tester,
+      find.widgetWithText(ChoiceChip, 'Building & Facility'),
+    );
+    await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(find.text('AC ruang tunggu tidak dingin'), findsOneWidget);
     expect(find.text('Printer administrasi offline'), findsNothing);
 
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').first);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua').last);
-    await tester.tap(find.text('Terapkan'));
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Semua').first);
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Semua').last);
+    await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
 
     // Buat tiket: kategori dari metadata, dikirim ke POST /tickets.

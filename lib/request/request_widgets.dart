@@ -45,6 +45,35 @@ class PersonAvatar extends StatelessWidget {
   }
 }
 
+/// Rentang hari singkat untuk filter: "1–16 Des 2026", "28 Nov – 3 Des 2026",
+/// atau satu tanggal bila awal dan akhirnya sama.
+String formatDayRange(DateTimeRange range) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  final DateTimeRange(:start, :end) = range;
+  String day(DateTime d) => '${d.day} ${months[d.month - 1]}';
+  if (DateUtils.isSameDay(start, end)) return '${day(end)} ${end.year}';
+  if (start.year != end.year) {
+    return '${day(start)} ${start.year} – ${day(end)} ${end.year}';
+  }
+  if (start.month == end.month) {
+    return '${start.day}–${day(end)} ${end.year}';
+  }
+  return '${day(start)} – ${day(end)} ${end.year}';
+}
+
 String formatTicketDate(DateTime date) {
   const months = [
     'Januari',

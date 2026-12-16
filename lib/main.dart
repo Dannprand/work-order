@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api/api_client.dart';
 import 'auth/login_page.dart';
@@ -39,6 +40,10 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Ciputra Hospital Helpdesk',
+    // Aplikasi hanya berbahasa Indonesia, termasuk kalender dan teks bawaan.
+    locale: const Locale('id'),
+    supportedLocales: const [Locale('id')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (context, child) {
       final mediaQuery = MediaQuery.of(context);
       return MediaQuery(
