@@ -176,16 +176,19 @@ class _HomePageState extends State<HomePage> {
                         _inset(
                           SectionHeader(
                             title: 'Tugas saya',
+                            // Subjudul jumlah, sama seperti Tiket saya dan
+                            // Peminjaman barang.
+                            subtitle: hasMoreAssignments
+                                ? '$_latestAssignmentLimit terbaru dari '
+                                      '${controller.assignedTickets.length} tugas'
+                                : '${controller.assignedTickets.length} tugas '
+                                      'untuk Anda',
                             actionLabel: hasMoreAssignments
                                 ? 'Semua tugas'
                                 : null,
                             onAction: () => onNavigate(2),
                           ),
                         ),
-                        _inset(
-                          const Text('Tugas terbaru', style: AppText.label),
-                        ),
-                        const SizedBox(height: 4),
                         if (latestAssignments.isEmpty)
                           _inset(const _Empty('Belum ada tugas untuk Anda.'))
                         else

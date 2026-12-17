@@ -170,7 +170,7 @@ class _RegisterPageState extends State<RegisterPage>
       describe: (error) => switch (error.statusCode) {
         403 =>
           'Pendaftaran mandiri tidak tersedia. Akun dibuat dari data '
-              'karyawan; hubungi unit Teknologi Informasi.',
+              'karyawan; hubungi unit ICT.',
         503 => 'Email kode gagal dikirim. Coba lagi beberapa saat lagi.',
         _ => null,
       },

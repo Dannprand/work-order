@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../request/request_page_shell.dart';
-import '../request/request_widgets.dart' show PersonAvatar;
+import '../request/request_widgets.dart' show PersonAvatar, departmentInitials;
 import '../shared/helpdesk_controller.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
@@ -811,6 +811,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
           cardKey: ValueKey('admin-department-${department.id}'),
           leading: PersonAvatar(
             name: department.name,
+            initials: departmentInitials(department.name),
             color: department.acceptsTickets ? success : blue,
           ),
           title: department.name,

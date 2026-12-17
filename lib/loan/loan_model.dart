@@ -41,26 +41,23 @@ class LoanAsset {
   IconData get icon => assetIcon(name);
 }
 
-/// Jenis barang ditebak dari namanya; server tidak mengirim jenis atau ikon.
-const _assetKinds = [
-  (['laptop', 'notebook'], 'Laptop', Icons.laptop_mac_rounded),
-  (['proyektor', 'projector'], 'Proyektor', Icons.videocam_outlined),
-  (['speaker', 'mic'], 'Audio', Icons.speaker_outlined),
-  (['kabel', 'hdmi'], 'Kabel', Icons.cable_rounded),
-  (['kamera', 'camera'], 'Kamera', Icons.photo_camera_outlined),
+/// Ikon ditebak dari nama barang; server tidak mengirim jenis atau ikon.
+/// Hanya untuk tampilan, tidak dipakai untuk menghitung atau mengelompokkan.
+const _assetIcons = [
+  (['laptop', 'notebook'], Icons.laptop_mac_rounded),
+  (['proyektor', 'projector'], Icons.videocam_outlined),
+  (['speaker', 'mic'], Icons.speaker_outlined),
+  (['kabel', 'hdmi'], Icons.cable_rounded),
+  (['kamera', 'camera'], Icons.photo_camera_outlined),
 ];
 
-(List<String>, String, IconData) _assetKindOf(String name) {
+IconData assetIcon(String name) {
   final lower = name.toLowerCase();
-  return _assetKinds.firstWhere(
-    (kind) => kind.$1.any(lower.contains),
-    orElse: () => (const [], 'Lainnya', Icons.devices_other_outlined),
-  );
+  for (final (words, icon) in _assetIcons) {
+    if (words.any(lower.contains)) return icon;
+  }
+  return Icons.devices_other_outlined;
 }
-
-String assetKind(String name) => _assetKindOf(name).$2;
-
-IconData assetIcon(String name) => _assetKindOf(name).$3;
 
 enum LoanStatus {
   waiting('Menunggu persetujuan', Color(0xff5a3f99), Color(0xfff0eafb)),

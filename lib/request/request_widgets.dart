@@ -9,6 +9,24 @@ import 'request_model.dart';
 Color perspectiveColor(bool isAssignedTask) =>
     isAssignedTask ? navy : accentBlue;
 
+/// Inisial departemen untuk avatar: unit ICT disingkat "IT" (hanya di ikon;
+/// teksnya tetap nama dari server), singkatan satu kata lain tampil utuh, nama
+/// berkata banyak diambil huruf depannya ("Building & Facility" → "BF").
+String departmentInitials(String name) {
+  final trimmed = name.trim();
+  if (trimmed == 'ICT') return 'IT';
+  final isAcronym = RegExp(r'^[A-Z]{2,4}$').hasMatch(trimmed);
+  return isAcronym ? trimmed : _initials(trimmed);
+}
+
+String _initials(String name) => name
+    .trim()
+    .split(RegExp(r'\s+'))
+    .where((part) => part.isNotEmpty && part != '&')
+    .take(2)
+    .map((part) => part.characters.first.toUpperCase())
+    .join();
+
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({
     super.key,
@@ -16,9 +34,13 @@ class PersonAvatar extends StatelessWidget {
     required this.color,
     this.radius = 19,
     this.background,
+    this.initials,
   });
 
   final String name;
+
+  /// Kosong berarti huruf depan dua kata pertama [name].
+  final String? initials;
   final Color color;
   final double radius;
 
@@ -27,19 +49,12 @@ class PersonAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty && part != '&')
-        .take(2)
-        .map((part) => part.characters.first.toUpperCase())
-        .join();
     return ExcludeSemantics(
       child: CircleAvatar(
         radius: radius,
         backgroundColor: background ?? color.withValues(alpha: 0.12),
         child: Text(
-          initials,
+          initials ?? _initials(name),
           style: TextStyle(
             color: color,
             fontSize: radius * 0.66,
@@ -189,6 +204,9 @@ class TicketCard extends StatelessWidget {
                 children: [
                   PersonAvatar(
                     name: assignedView ? ticket.requestedBy : ticket.department,
+                    initials: assignedView
+                        ? null
+                        : departmentInitials(ticket.department),
                     color: perspectiveColor(assignedView),
                     radius: 20,
                   ),

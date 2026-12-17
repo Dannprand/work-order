@@ -5,6 +5,7 @@ import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
+import 'request_count_button.dart';
 import 'request_detail_page.dart';
 import 'request_model.dart';
 import 'request_widgets.dart';
@@ -275,17 +276,31 @@ class _RequestListPageState extends State<_RequestListPage> {
     ),
   );
 
-  Widget _searchFilterBar() => SearchFilterBar(
-    controller: _searchController,
-    hint: _isAssigned ? 'Cari judul atau pengirim' : 'Cari judul atau petugas',
-    fieldKey: const ValueKey('request-search-field'),
-    filterKey: const ValueKey('request-filter-button'),
-    filterTooltip: 'Filter status dan kategori',
-    accent: _pageAccent,
-    activeFilters: [_filter, _categoryFilter, _dateRange].nonNulls.length,
-    onChanged: (value) => setState(() => _searchQuery = value),
-    onCleared: () => setState(() => _searchQuery = ''),
-    onFilter: _openFilters,
+  Widget _searchFilterBar() => Row(
+    spacing: 8,
+    children: [
+      Expanded(
+        child: SearchFilterBar(
+          controller: _searchController,
+          hint: _isAssigned
+              ? 'Cari judul atau pengirim'
+              : 'Cari judul atau petugas',
+          fieldKey: const ValueKey('request-search-field'),
+          filterKey: const ValueKey('request-filter-button'),
+          filterTooltip: 'Filter status dan kategori',
+          accent: _pageAccent,
+          activeFilters: [_filter, _categoryFilter, _dateRange].nonNulls.length,
+          onChanged: (value) => setState(() => _searchQuery = value),
+          onCleared: () => setState(() => _searchQuery = ''),
+          onFilter: _openFilters,
+        ),
+      ),
+      RequestCountButton(
+        tickets: _tickets,
+        noun: _isAssigned ? 'tugas' : 'tiket',
+        accent: _pageAccent,
+      ),
+    ],
   );
 
   /// Keterangan filter aktif, agar daftar yang tersaring tidak membingungkan.

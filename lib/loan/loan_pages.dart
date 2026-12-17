@@ -176,7 +176,7 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
       LoanFormPage(controller: controller, assets: chosen),
     );
     if (loan == null || !mounted) return;
-    showMessage(context, 'Peminjaman diajukan. Ambil barang di ruang IT.');
+    showMessage(context, 'Peminjaman diajukan. Ambil barang di ruang ICT.');
     Navigator.of(context).pushReplacement<void, void>(
       MaterialPageRoute(builder: (_) => MyLoansPage(controller: controller)),
     );
@@ -556,9 +556,9 @@ class LoanDetailPage extends StatelessWidget {
 
   /// Arahan untuk peminjam sesuai status; staf IT melihat tombol aksi.
   String? _guide(Loan loan) => switch (loan.status) {
-    LoanStatus.waiting => 'Datang ke ruang IT untuk mengambil barang.',
-    LoanStatus.approved => 'Barang sudah disiapkan. Ambil di ruang IT.',
-    LoanStatus.borrowed => 'Kembalikan barang ke ruang IT setelah selesai.',
+    LoanStatus.waiting => 'Datang ke ruang ICT untuk mengambil barang.',
+    LoanStatus.approved => 'Barang sudah disiapkan. Ambil di ruang ICT.',
+    LoanStatus.borrowed => 'Kembalikan barang ke ruang ICT setelah selesai.',
     _ => null,
   };
 
@@ -934,10 +934,10 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
   Widget build(BuildContext context) {
     final empty = placeholder(
       emptyTitle: 'Belum ada barang',
-      empty: 'Barang inventaris IT akan muncul di sini.',
+      empty: 'Barang inventaris ICT akan muncul di sini.',
     );
     return RequestPageShell(
-      title: 'Inventaris IT',
+      title: 'Inventaris ICT',
       body: Column(
         children: [
           Expanded(child: _list(empty)),
@@ -1094,7 +1094,7 @@ class _AssetFormSheetState extends State<_AssetFormSheet> {
 
   @override
   Widget build(BuildContext context) => SheetFrame(
-    title: 'Tambah barang IT',
+    title: 'Tambah barang ICT',
     children: [
       Form(
         key: _form,

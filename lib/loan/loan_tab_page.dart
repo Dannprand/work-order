@@ -172,7 +172,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
           ),
           _Action(
             icon: Icons.devices_other_outlined,
-            label: 'Inventaris IT',
+            label: 'Inventaris ICT',
             color: success,
             onTap: () => _open(AssetInventoryPage(controller: _controller)),
           ),
@@ -188,7 +188,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
       ?placeholder,
       if (placeholder == null && _assets.isNotEmpty) ...[
         _StockHero(assets: _assets),
-        const SectionTitle('Per jenis barang'),
+        const SectionTitle('Per barang'),
         _KindGrid(assets: _assets),
       ],
       const SectionTitle('Alur peminjaman'),
@@ -247,10 +247,6 @@ class _LoanTabPageState extends State<LoanTabPage> {
       ..._controller.myLoans.where((loan) => loan.status.isOpen),
       ..._controller.myLoans.where((loan) => !loan.status.isOpen),
     ];
-    final kinds = <String, List<LoanAsset>>{};
-    for (final asset in _assets) {
-      (kinds[assetKind(asset.name)] ??= []).add(asset);
-    }
     final placeholder = _stockPlaceholder();
     return [
       _BorrowHero(
@@ -268,24 +264,13 @@ class _LoanTabPageState extends State<LoanTabPage> {
       const SectionTitle('Siap dipinjam'),
       ?placeholder,
       if (placeholder == null)
-        if (kinds.isEmpty)
+        if (_assets.isEmpty)
           const Text(
             'Semua barang sedang dipinjam atau dalam perawatan.',
             style: AppText.meta,
           )
         else
-          Panel(
-            children: [
-              for (final MapEntry(key: kind, value: units) in kinds.entries)
-                PanelRow(
-                  icon: units.first.icon,
-                  title: kind,
-                  subtitle: {for (final unit in units) unit.name}.join(', '),
-                  trailing: CountBadge(units.length, label: 'siap dipinjam'),
-                  onTap: _openCatalog,
-                ),
-            ],
-          ),
+          _KindGrid(assets: _assets, onTap: _openCatalog),
     ];
   }
 
@@ -306,6 +291,17 @@ class _LoanTabPageState extends State<LoanTabPage> {
       ),
     ),
   );
+}
+
+/// Barang dikelompokkan menurut nama persis dari server (`/assets`): unit
+/// bernama sama dihitung bersama. Server tidak mengirim jenis barang, jadi
+/// aplikasi tidak menebaknya.
+Map<String, List<LoanAsset>> _byName(List<LoanAsset> assets) {
+  final groups = <String, List<LoanAsset>>{};
+  for (final asset in assets) {
+    (groups[asset.name.trim()] ??= []).add(asset);
+  }
+  return groups;
 }
 
 /// Tombol bulat berlabel untuk aksi utama peminjaman.
@@ -378,13 +374,12 @@ class _RingPainter extends CustomPainter {
     required this.slices,
     required this.progress,
     required this.track,
-    this.width = 14,
   });
 
   final List<({Color color, int value})> slices;
   final double progress;
   final Color track;
-  final double width;
+  static const width = 14.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -485,7 +480,7 @@ class _StockHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Stok barang IT',
+                  'Stok barang ICT',
                   style: AppText.section.copyWith(color: Colors.white),
                 ),
                 const SizedBox(height: 6),
@@ -527,19 +522,21 @@ class _StockHero extends StatelessWidget {
   );
 }
 
-/// Satu kartu per jenis barang, dua kolom: cincin kecil berisi ikon
-/// menunjukkan bagian yang siap dipinjam.
+/// Satu kartu per barang, dua kolom: jumlah siap dipinjam besar, jumlah
+/// unit yang dimiliki kecil di bawahnya.
 class _KindGrid extends StatelessWidget {
-  const _KindGrid({required this.assets});
+  const _KindGrid({required this.assets, this.onTap});
 
   final List<LoanAsset> assets;
 
+  /// Diisi untuk peminjam: kartu membuka katalog. Peminjam hanya menerima
+  /// barang tersedia dari server, jadi jumlah unit yang dimiliki tidak
+  /// diketahui dan diganti kode barangnya.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    final kinds = <String, List<LoanAsset>>{};
-    for (final asset in assets) {
-      (kinds[assetKind(asset.name)] ??= []).add(asset);
-    }
+    final kinds = _byName(assets);
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 10.0;
@@ -555,7 +552,7 @@ class _KindGrid extends StatelessWidget {
                 width: kinds.length.isOdd && index == kinds.length - 1
                     ? constraints.maxWidth
                     : width,
-                child: _KindTile(kind: kind, units: units),
+                child: _KindTile(kind: kind, units: units, onTap: onTap),
               ),
           ],
         );
@@ -565,56 +562,125 @@ class _KindGrid extends StatelessWidget {
 }
 
 class _KindTile extends StatelessWidget {
-  const _KindTile({required this.kind, required this.units});
+  const _KindTile({required this.kind, required this.units, this.onTap});
 
   final String kind;
   final List<LoanAsset> units;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final ready = units
         .where((unit) => unit.status == AssetStatus.available)
         .length;
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: cardSurface,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ExcludeSemantics(
-                  child: SizedBox.square(
-                    dimension: 48,
-                    child: _Grow(
-                      builder: (progress) => CustomPaint(
-                        painter: _RingPainter(
-                          slices: [(color: success, value: ready)],
-                          // Cincin terisi sebagian: siap ÷ semua.
-                          progress: progress * ready / units.length,
-                          track: mist,
-                          width: 5,
+    final color = ready > 0 ? success : muted;
+    final owned = onTap == null;
+    return Semantics(
+      label: owned
+          ? '$kind: $ready dari ${units.length} unit siap dipinjam'
+          : '$kind: $ready unit siap dipinjam',
+      button: !owned,
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: cardSurface,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: cardShape,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    spacing: 10,
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: mist,
+                        child: Icon(units.first.icon, size: 18, color: blue),
+                      ),
+                      Expanded(
+                        child: Text(
+                          kind,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        child: Center(
-                          child: Icon(units.first.icon, size: 20, color: blue),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: 6,
+                    children: [
+                      CountUp(
+                        ready,
+                        style: AppText.figure.copyWith(
+                          color: color,
+                          fontSize: 30,
+                          height: 1,
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            'siap dipinjam',
+                            style: AppText.caption.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (owned) ...[
+                    const SizedBox(height: 8),
+                    // Bagian siap dari seluruh unit yang dimiliki.
+                    Container(
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: mist,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: _Grow(
+                        builder: (progress) => FractionallySizedBox(
+                          widthFactor: progress * ready / units.length,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: success,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                const Spacer(),
-                CountBadge(units.length, label: 'barang'),
-              ],
+                    const SizedBox(height: 6),
+                    Text(
+                      'dari ${units.length} unit dimiliki',
+                      style: AppText.caption,
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      [for (final unit in units) unit.code].join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption,
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              kind,
-              style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
-            ),
-            Text('$ready siap dipinjam', style: AppText.meta),
-          ],
+          ),
         ),
       ),
     );
@@ -819,8 +885,8 @@ class _BorrowHero extends StatelessWidget {
               Expanded(
                 child: Text(
                   ready == null
-                      ? 'Memeriksa stok barang IT…'
-                      : 'barang IT siap dipinjam',
+                      ? 'Memeriksa stok barang ICT…'
+                      : 'barang ICT siap dipinjam',
                   style: AppText.bodySmall.copyWith(color: Colors.white),
                 ),
               ),
@@ -828,7 +894,7 @@ class _BorrowHero extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Pilih barang, isi keperluan, lalu ambil di ruang IT setelah '
+            'Pilih barang, isi keperluan, lalu ambil di ruang ICT setelah '
             'disetujui.',
             style: AppText.meta.copyWith(color: slateInk),
           ),

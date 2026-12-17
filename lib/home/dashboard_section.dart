@@ -202,7 +202,7 @@ class _Stats extends StatelessWidget {
       if (stats.inventory.isNotEmpty)
         _Breakdown(title: 'Kondisi inventaris', figures: stats.inventory),
       if (stats.itAssets.isNotEmpty)
-        _Breakdown(title: 'Barang IT', figures: stats.itAssets),
+        _Breakdown(title: 'Barang ICT', figures: stats.itAssets),
       if (stats.facilityJobs.isNotEmpty)
         _Breakdown(
           title: 'Work order Building & Facility',

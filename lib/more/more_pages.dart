@@ -78,7 +78,7 @@ class AboutHelpdeskPage extends StatelessWidget {
           color: blue,
           icon: Icons.local_hospital_outlined,
           title: 'Ciputra Hospital Helpdesk',
-          status: 'Pusat bantuan untuk unit IT dan Building & Facility.',
+          status: 'Pusat bantuan untuk unit ICT dan Building & Facility.',
           stubText: 'Versi 1.0.0',
         ),
       ],

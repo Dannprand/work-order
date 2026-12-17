@@ -21,6 +21,7 @@ import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
 import 'package:helpdesk/request/request_detail_page.dart';
 import 'package:helpdesk/request/request_model.dart';
+import 'package:helpdesk/request/request_page.dart';
 import 'package:helpdesk/request/request_page_shell.dart' show BackCircleButton;
 import 'package:helpdesk/request/ticket_manage_sheets.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
@@ -690,10 +691,13 @@ void main() {
         tester
             .getTopLeft(find.byKey(const ValueKey('latest-assignment-list')))
             .dy,
-        greaterThan(tester.getBottomLeft(find.text('Tugas terbaru')).dy),
+        greaterThan(tester.getBottomLeft(find.text('2 tugas untuk Anda')).dy),
       );
       expect(find.text('Pengirim: Andi Wijaya'), findsOneWidget);
       expect(find.text('Departemen asal: Administrasi'), findsOneWidget);
+      // Tiket saya: avatar berisi inisial departemen tujuan.
+      expect(find.widgetWithText(CircleAvatar, 'IT'), findsOneWidget);
+      expect(find.widgetWithText(CircleAvatar, 'BF'), findsOneWidget);
       expectOnlyStatusIcons(
         find.byKey(const ValueKey('latest-assignment-list')),
       );
@@ -718,6 +722,7 @@ void main() {
         );
       }
       expect(find.text('WO-0103'), findsNothing);
+      expect(find.text('6 terbaru dari 7 tugas'), findsOneWidget);
       expect(
         find.descendant(of: overview, matching: find.text('7')),
         findsOneWidget,
@@ -751,7 +756,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('assigned-task-overview')), findsNothing);
-    expect(find.text('Tugas terbaru'), findsNothing);
+    expect(find.textContaining('untuk Anda'), findsNothing);
     expect(controller.assignedTickets, isEmpty);
   });
 
@@ -998,6 +1003,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('2 dari 2 peminjaman.'), findsOneWidget);
+    // Kartu per barang: nama dari server, jumlah siap dari total unit.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label ==
+                'Laptop Dell Latitude: 1 dari 1 unit siap dipinjam',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('dari 1 unit dimiliki'), findsWidgets);
 
     await tester.tap(find.byTooltip('Filter status peminjaman'));
     await tester.pumpAndSettle();
@@ -1035,7 +1051,8 @@ void main() {
       expect(find.byTooltip('Filter status peminjaman'), findsNothing);
       expect(find.text('Pinjaman saya'), findsOneWidget);
       expect(find.text('Siap dipinjam'), findsOneWidget);
-      expect(find.text('Proyektor'), findsOneWidget);
+      // Dikelompokkan menurut nama barang dari server, bukan jenis tebakan.
+      expect(find.text('Proyektor Epson'), findsOneWidget);
     },
   );
 
@@ -1785,7 +1802,7 @@ void main() {
       expect(inSection('Selesai 12'), findsOneWidget);
       expect(inSection('Menunggu persetujuan'), findsOneWidget);
       expect(inSection('Hari ini'), findsOneWidget);
-      expect(inSection('Barang IT'), findsOneWidget);
+      expect(inSection('Barang ICT'), findsOneWidget);
       expect(inSection('Tersedia'), findsOneWidget);
       expect(inSection('Work order Building & Facility'), findsOneWidget);
       expect(inSection('Masuk hari ini'), findsOneWidget);
@@ -2150,6 +2167,45 @@ void main() {
       controller.assignedTickets.any((ticket) => ticket.key == 'ticket-104'),
       isFalse,
     );
+  });
+
+  testWidgets('Tombol ringkasan di tab Tiket dan Tugas menampilkan jumlah', (
+    tester,
+  ) async {
+    final controller = await _signedIn(FakeBackend());
+    addTearDown(controller.dispose);
+    for (final (mode, noun, total) in [
+      (RequestPageMode.created, 'tiket', controller.requests.length),
+      (RequestPageMode.assigned, 'tugas', controller.assignedTickets.length),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: RequestPage(
+            controller: controller,
+            onNavigate: (_, {filter}) {},
+            mode: mode,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.byKey(const ValueKey('request-count-card'));
+      expect(card, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('request-count-button')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: card, matching: find.text('Total $noun')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('$total')),
+        findsWidgets,
+      );
+      // Ketuk di luar kartu menutupnya.
+      await tester.tapAt(const Offset(10, 500));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+    }
   });
 
   testWidgets('Halaman tambahan tampil tanpa overflow di layar kecil', (
