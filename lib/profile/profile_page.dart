@@ -9,6 +9,7 @@ import '../request/request_model.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/processing_loading.dart';
+import '../shared/theme_setting.dart';
 import '../shared/ui.dart';
 import 'profile_attribute.dart';
 
@@ -79,6 +80,8 @@ class ProfilePage extends StatelessWidget {
                 ),
             ],
           ),
+          const SectionTitle('Tampilan'),
+          const _ThemePanel(),
           const SectionTitle('Lainnya'),
           Panel(
             children: [
@@ -145,6 +148,52 @@ class ProfilePage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Sakelar mode gelap. Selama belum disentuh, tema mengikuti HP.
+class _ThemePanel extends StatelessWidget {
+  const _ThemePanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final setting = ThemeScope.of(context);
+    final followsSystem = setting.value == ThemeMode.system;
+    final dark = switch (setting.value) {
+      ThemeMode.light => false,
+      ThemeMode.dark => true,
+      ThemeMode.system =>
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
+    void choose(bool value) =>
+        setting.choose(value ? ThemeMode.dark : ThemeMode.light);
+    return Panel(
+      children: [
+        MergeSemantics(
+          child: PanelRow(
+            icon: Icons.dark_mode_outlined,
+            iconColor: navy,
+            title: 'Mode gelap',
+            subtitle: followsSystem
+                ? 'Mengikuti pengaturan HP'
+                : 'Dipilih di aplikasi ini',
+            trailing: Switch(
+              key: const ValueKey('theme-switch'),
+              value: dark,
+              onChanged: choose,
+            ),
+            onTap: () => choose(!dark),
+          ),
+        ),
+        if (!followsSystem)
+          PanelRow(
+            icon: Icons.phone_android_outlined,
+            iconColor: muted,
+            title: 'Ikuti pengaturan HP',
+            onTap: () => setting.choose(ThemeMode.system),
+          ),
+      ],
+    );
+  }
 }
 
 /// Mengubah email lewat server. Server meminta kata sandi saat ini, jadi
@@ -270,10 +319,7 @@ class _Identity extends StatelessWidget {
       label: '$label: $text',
       excludeSemantics: true,
       child: DecoratedBox(
-        decoration: const ShapeDecoration(
-          color: pageSurface,
-          shape: StadiumBorder(),
-        ),
+        decoration: ShapeDecoration(color: fieldFill, shape: StadiumBorder()),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(
@@ -299,17 +345,10 @@ class _Identity extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: blue,
+    color: deepFill(blue),
     elevation: cardElevation,
     shadowColor: cardShadow,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.only(
-        topLeft: Radius.circular(AppRadius.card),
-        topRight: Radius.circular(48),
-        bottomLeft: Radius.circular(AppRadius.card),
-        bottomRight: Radius.circular(AppRadius.card),
-      ),
-    ),
+    shape: raisedShape(AppRadius.overview),
     child: Padding(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -384,7 +423,9 @@ class _Stats extends StatelessWidget {
                 button: true,
                 child: Material(
                   color: tint,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  elevation: cardElevation,
+                  shadowColor: cardShadow,
+                  shape: raisedShape(AppRadius.card),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => onOpen(tab),

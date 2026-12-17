@@ -6,7 +6,7 @@ import '../shared/ui.dart';
 class FaqPage extends StatelessWidget {
   const FaqPage({super.key});
 
-  static const _guides = [
+  static List<(IconData, Color, String, String)> get _guides => [
     (
       Icons.print_outlined,
       blue,
@@ -73,7 +73,7 @@ class AboutHelpdeskPage extends StatelessWidget {
     title: 'Tentang aplikasi',
     body: ListView(
       padding: pagePadding,
-      children: const [
+      children: [
         HeroSlip(
           color: blue,
           icon: Icons.local_hospital_outlined,

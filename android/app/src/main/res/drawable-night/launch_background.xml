@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash sebelum Android 12 di mode gelap. Logo aslinya biru tua, jadi
+     diberi warna terang agar terlihat. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/launch_logo"
+            android:tint="#EEF3F9" />
+    </item>
+</layer-list>

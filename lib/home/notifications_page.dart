@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../request/request_model.dart';
 import '../request/request_page_shell.dart';
@@ -29,8 +28,10 @@ class NotificationsPage extends StatelessWidget {
     automaticallyImplyLeading: false,
     toolbarHeight: 78,
     titleSpacing: pageInset,
-    backgroundColor: pageSurface,
-    systemOverlayStyle: SystemUiOverlayStyle.dark,
+    backgroundColor: Colors.transparent,
+    // Menutupi isi yang digulir dengan potongan latar halaman.
+    flexibleSpace: const BackgroundSlice(child: SizedBox.expand()),
+    systemOverlayStyle: statusBarStyle,
     surfaceTintColor: Colors.transparent,
     scrolledUnderElevation: 0,
     title: Row(
@@ -57,11 +58,11 @@ class NotificationsPage extends StatelessWidget {
           ? Row(
               spacing: 8,
               children: [
-                const Text('Belum dibaca', style: AppText.section),
+                Text('Belum dibaca', style: AppText.section),
                 CountBadge(unread, label: 'notifikasi'),
               ],
             )
-          : const Text('Semua sudah dibaca', style: AppText.section),
+          : Text('Semua sudah dibaca', style: AppText.section),
     ),
   );
 
@@ -180,8 +181,8 @@ class _NotificationCard extends StatelessWidget {
         title: item.title,
         leading: LeadingIcon(kind.icon, color: kind.color),
         status: unread
-            ? const ExcludeSemantics(
-                child: Tag('Baru', color: Colors.white, tint: blue),
+            ? ExcludeSemantics(
+                child: Tag('Baru', color: Colors.white, tint: deepFill(blue)),
               )
             : null,
         details: [Text(item.description, style: AppText.meta)],

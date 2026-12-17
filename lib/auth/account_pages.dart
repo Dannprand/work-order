@@ -387,7 +387,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
       const AuthTitle('Lupa kata sandi'),
       if (_sent) ...[
         // Kalimat ini tidak memastikan akunnya ada (aturan server).
-        const Text(
+        Text(
           'Bila akun terdaftar, tautan reset sudah dikirim ke email. '
           'Berlaku 60 menit.',
           textAlign: TextAlign.center,

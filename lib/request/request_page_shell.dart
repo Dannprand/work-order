@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../shared/branding.dart';
+import '../shared/ui.dart' show glassCircle;
 
-/// Kerangka halaman yang dibuka di atas tab utama: kepala putih, sama
-/// dengan tab utama.
+/// Kerangka halaman yang dibuka di atas tab utama: kepala menyatu dengan
+/// latar, sama dengan tab utama.
 class RequestPageShell extends StatelessWidget {
   const RequestPageShell({super.key, required this.title, required this.body});
 
@@ -13,9 +14,8 @@ class RequestPageShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark,
+    value: statusBarStyle,
     child: Scaffold(
-      backgroundColor: pageSurface,
       body: Column(
         children: [
           SafeArea(
@@ -83,19 +83,15 @@ class _RequestPageHeader extends StatelessWidget {
   );
 }
 
-/// Tombol kembali bulat abu berikon gelap, sama di semua halaman turunan.
+/// Tombol kembali bulat kaca, sama di semua halaman turunan.
 class BackCircleButton extends StatelessWidget {
   const BackCircleButton({super.key});
 
   @override
-  Widget build(BuildContext context) => IconButton.filled(
+  Widget build(BuildContext context) => IconButton(
     tooltip: 'Kembali',
     onPressed: () => Navigator.maybePop(context),
-    style: IconButton.styleFrom(
-      backgroundColor: mist,
-      foregroundColor: ink,
-      fixedSize: const Size.square(44),
-    ),
+    style: glassCircle(size: 44),
     icon: const Icon(Icons.chevron_left_rounded, size: 24),
   );
 }

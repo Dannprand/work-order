@@ -11,7 +11,7 @@ import '../shared/ui.dart';
 import 'loan_model.dart';
 
 Widget _loanTag(Loan loan) => loan.isLate
-    ? const Tag('Terlambat', color: danger, tint: dangerTint)
+    ? Tag('Terlambat', color: danger, tint: dangerTint)
     : Tag(loan.status.label, color: loan.status.color, tint: loan.status.tint);
 
 Widget _assetTag(AssetStatus status) =>

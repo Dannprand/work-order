@@ -113,7 +113,7 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
               children: [
                 // Kepala berwarna unit agar tujuan tiket terbaca sekilas.
                 Container(
-                  color: unitColor(unit),
+                  color: deepFill(unitColor(unit)),
                   padding: const EdgeInsets.all(16),
                   child: Semantics(
                     header: true,
@@ -291,7 +291,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
       color: fieldFill,
       shape: panelShape(
         cut: AppCorner.small,
-        side: const BorderSide(color: ticketLine),
+        side: BorderSide(color: ticketLine),
       ),
     ),
     child: Row(
@@ -343,17 +343,10 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                   children: [
                     // Tujuan tiket berwarna unit, agar salah unit terlihat.
                     Material(
-                      color: unitColor(widget.unit),
+                      color: deepFill(unitColor(widget.unit)),
                       elevation: cardElevation,
                       shadowColor: cardShadow,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(AppRadius.card),
-                          topRight: Radius.circular(40),
-                          bottomLeft: Radius.circular(AppRadius.card),
-                          bottomRight: Radius.circular(AppRadius.card),
-                        ),
-                      ),
+                      shape: raisedShape(AppRadius.overview),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Row(
@@ -544,12 +537,12 @@ class _ReviewPage extends StatelessWidget {
             children: [
               InfoCard(
                 children: [
-                  const Text('Tujuan', style: AppText.section),
+                  Text('Tujuan', style: AppText.section),
                   const SizedBox(height: 6),
                   InfoRow('Unit tujuan', unit.name),
                   InfoRow('Layanan', service.name),
                   cardDivider,
-                  const Text('Keluhan', style: AppText.section),
+                  Text('Keluhan', style: AppText.section),
                   const SizedBox(height: 6),
                   if (!service.isFacility) InfoRow('Judul', request.title),
                   InfoRow('Deskripsi', request.description),
@@ -619,7 +612,7 @@ class _SuccessPage extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const LeadingIcon(
+                            LeadingIcon(
                               Icons.check_rounded,
                               size: 64,
                               color: success,
@@ -628,7 +621,7 @@ class _SuccessPage extends StatelessWidget {
                             Semantics(
                               header: true,
                               liveRegion: true,
-                              child: const Text(
+                              child: Text(
                                 'Tiket terkirim',
                                 style: AppText.intro,
                               ),
@@ -647,15 +640,12 @@ class _SuccessPage extends StatelessWidget {
                                 color: fieldFill,
                                 shape: panelShape(
                                   cut: AppCorner.small,
-                                  side: const BorderSide(color: ticketLine),
+                                  side: BorderSide(color: ticketLine),
                                 ),
                               ),
                               child: Column(
                                 children: [
-                                  const Text(
-                                    'Nomor tiket',
-                                    style: AppText.caption,
-                                  ),
+                                  Text('Nomor tiket', style: AppText.caption),
                                   const SizedBox(height: 2),
                                   Text(
                                     ticket.number,

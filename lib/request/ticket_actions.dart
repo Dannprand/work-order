@@ -495,7 +495,7 @@ class TicketHistory extends StatelessWidget {
                         height: 10,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: index == 0 ? accentBlue : Colors.white,
+                          color: index == 0 ? accentBlue : pageSurface,
                           border: Border.all(
                             color: index == 0 ? accentBlue : ruleStrong,
                             width: 2,
@@ -545,7 +545,7 @@ class TicketHistory extends StatelessWidget {
                               color: fieldFill,
                               shape: panelShape(
                                 cut: AppCorner.small,
-                                side: const BorderSide(color: ticketLine),
+                                side: BorderSide(color: ticketLine),
                               ),
                             ),
                             child: Text(event.note!, style: AppText.bodySmall),

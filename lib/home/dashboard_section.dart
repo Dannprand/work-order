@@ -248,17 +248,10 @@ class _Hero extends StatelessWidget {
         if (stats.statusCounts[status] case final count?) (status, count),
     ];
     return Material(
-      color: blue,
+      color: deepFill(blue),
       elevation: cardElevation,
       shadowColor: cardShadow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(AppRadius.card),
-          topRight: Radius.circular(48),
-          bottomLeft: Radius.circular(AppRadius.card),
-          bottomRight: Radius.circular(AppRadius.card),
-        ),
-      ),
+      shape: raisedShape(AppRadius.overview),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -362,39 +355,13 @@ class _DonutPainter extends CustomPainter {
   final double progress;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const width = 14.0;
-    final rect = (Offset.zero & size).deflate(width / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    canvas.drawArc(
-      rect,
-      0,
-      math.pi * 2,
-      false,
-      paint..color = Colors.white.withValues(alpha: 0.16),
-    );
-    final visible = [
-      for (final slice in slices)
-        if (slice.value > 0) slice,
-    ];
-    final total = visible.fold(0, (sum, slice) => sum + slice.value);
-    if (total == 0) return;
-    final gap = visible.length > 1 ? 0.05 : 0.0;
-    var start = -math.pi / 2;
-    for (final slice in visible) {
-      final sweep = math.pi * 2 * slice.value / total * progress;
-      canvas.drawArc(
-        rect,
-        start,
-        math.max(0, sweep - gap),
-        false,
-        paint..color = slice.color,
-      );
-      start += sweep;
-    }
-  }
+  void paint(Canvas canvas, Size size) => paintRing(
+    canvas,
+    size,
+    slices: slices,
+    progress: progress,
+    track: Colors.white.withValues(alpha: 0.16),
+  );
 
   @override
   bool shouldRepaint(_DonutPainter old) =>
@@ -450,7 +417,7 @@ class _HourChartState extends State<_HourChart> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Masuk per jam', style: AppText.section),
+            Text('Masuk per jam', style: AppText.section),
             const SizedBox(height: 4),
             Text(
               readout,
@@ -487,7 +454,7 @@ class _HourChartState extends State<_HourChart> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Ketuk atau geser grafik untuk melihat tiap jam.',
                 style: AppText.caption,
               ),
@@ -555,9 +522,23 @@ class _HoursPainter extends CustomPainter {
           radius,
         ),
         Paint()
-          ..color = selected
-              ? apricot
-              : blue.withValues(alpha: dimOthers ? 0.45 : 1),
+          ..shader =
+              LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: selected
+                    ? [Color.lerp(apricot, Colors.white, 0.35)!, apricot]
+                    : [
+                        Color.lerp(
+                          blue,
+                          Colors.white,
+                          0.35,
+                        )!.withValues(alpha: dimOthers ? 0.45 : 1),
+                        blue.withValues(alpha: dimOthers ? 0.45 : 1),
+                      ],
+              ).createShader(
+                Rect.fromLTWH(left, size.height - height, barWidth, height),
+              ),
       );
     }
     if (progress < 1) return;
@@ -566,7 +547,7 @@ class _HoursPainter extends CustomPainter {
       text: TextSpan(
         text: '${_hourLabel(highlight)} · ${hours[highlight]}',
         style: AppText.caption.copyWith(
-          color: Colors.white,
+          color: onColor(ink),
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -598,7 +579,7 @@ class _Breakdown extends StatelessWidget {
   final String title;
   final List<DashboardFigure> figures;
 
-  static const _colors = [blue, success, apricot, slateSignal];
+  static List<Color> get _colors => [blue, success, apricot, slateSignal];
 
   @override
   Widget build(BuildContext context) {
@@ -631,8 +612,8 @@ class _Breakdown extends StatelessWidget {
                         ExcludeSemantics(
                           child: LinearProgressIndicator(
                             value: figure.value / largest * progress,
-                            minHeight: 6,
-                            borderRadius: BorderRadius.circular(3),
+                            minHeight: 10,
+                            borderRadius: BorderRadius.circular(5),
                             backgroundColor: mist,
                             color: _colors[index % _colors.length],
                           ),

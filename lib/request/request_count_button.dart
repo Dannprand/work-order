@@ -72,7 +72,12 @@ class RequestCountButton extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 48,
     height: 48,
-    decoration: const BoxDecoration(color: mist, shape: BoxShape.circle),
+    decoration: BoxDecoration(
+      color: mist,
+      shape: BoxShape.circle,
+      border: Border.all(color: glassRim),
+      boxShadow: softShadows,
+    ),
     child: IconButton(
       key: const ValueKey('request-count-button'),
       tooltip: 'Ringkasan jumlah $noun',

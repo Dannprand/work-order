@@ -227,8 +227,8 @@ class _RequestChatPageState extends State<RequestChatPage> {
       padding: const EdgeInsets.symmetric(horizontal: pageInset),
       child: Material(
         key: const ValueKey('chat-contact-card'),
-        color: pageSurface,
-        shape: TicketShape(stub: stub),
+        color: fieldFill,
+        shape: SlipShape(stub: stub),
         elevation: cardElevation,
         shadowColor: cardShadow,
         clipBehavior: Clip.antiAlias,
@@ -350,7 +350,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
                 onPressed: _sending ? null : _sendMessage,
                 style: IconButton.styleFrom(
                   backgroundColor: _ticketColor,
-                  foregroundColor: Colors.white,
+                  foregroundColor: onColor(_ticketColor),
                   fixedSize: const Size(48, 48),
                   shape: const CircleBorder(),
                 ),
@@ -438,10 +438,7 @@ class _ChatDateDivider extends StatelessWidget {
     // Pil kecil di tengah, seperti penanda tanggal pada aplikasi pesan.
     child: Center(
       child: DecoratedBox(
-        decoration: const ShapeDecoration(
-          color: softBlue,
-          shape: StadiumBorder(),
-        ),
+        decoration: ShapeDecoration(color: softBlue, shape: StadiumBorder()),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Text(
@@ -488,7 +485,8 @@ class _ChatMessageBubble extends StatelessWidget {
             ),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 7),
             decoration: BoxDecoration(
-              color: mine ? outgoingColor : mist,
+              color: mine ? deepFill(outgoingColor) : fieldFill,
+              border: Border.fromBorderSide(rimSide),
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(!mine && startsGroup ? 4 : 18),
                 topRight: Radius.circular(mine && startsGroup ? 4 : 18),

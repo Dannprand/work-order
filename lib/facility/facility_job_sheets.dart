@@ -159,7 +159,7 @@ class _FacilityClassificationFieldsState
         alignment: Alignment.topLeft,
         child: Material(
           elevation: 4,
-          color: Colors.white,
+          color: pageSurface,
           borderRadius: BorderRadius.circular(AppRadius.field),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 220, maxWidth: 360),

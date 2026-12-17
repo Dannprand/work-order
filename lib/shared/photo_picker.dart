@@ -117,11 +117,11 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                         onPressed: () =>
                             setState(() => widget.photos.remove(photo)),
                         style: IconButton.styleFrom(
-                          backgroundColor: Colors.white,
+                          backgroundColor: pageSurface,
                           minimumSize: const Size(28, 28),
                           padding: EdgeInsets.zero,
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
                           size: 16,
                           color: danger,

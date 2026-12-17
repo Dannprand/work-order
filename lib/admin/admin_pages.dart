@@ -201,7 +201,7 @@ class _UsersPageState extends State<UsersPage> {
           subtitle: user.username,
           status: user.isActive
               ? _roleTag(user.role)
-              : const Tag('Nonaktif', color: danger, tint: dangerTint),
+              : Tag('Nonaktif', color: danger, tint: dangerTint),
           details: [
             if (!user.isActive) _roleTag(user.role),
             if (user.email != null) Text(user.email!, style: AppText.meta),
@@ -502,7 +502,7 @@ class _UserFormPageState extends State<UserFormPage> {
           children: [
             _roleTag(_role),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Text(
                 'Peran dan status akun sendiri tidak bisa diubah.',
                 style: AppText.meta,
@@ -545,7 +545,7 @@ class _UserFormPageState extends State<UserFormPage> {
       title: Text(label, style: AppText.bodySmall),
       subtitle: subtitle == null ? null : Text(subtitle, style: AppText.meta),
       value: value,
-      activeThumbColor: Colors.white,
+      activeThumbColor: onColor(blue),
       activeTrackColor: blue,
       onChanged: onChanged,
     ),
@@ -816,7 +816,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
           ),
           title: department.name,
           status: department.acceptsTickets
-              ? const Tag('Menerima tiket', color: success, tint: successTint)
+              ? Tag('Menerima tiket', color: success, tint: successTint)
               : null,
           footer: _counts(department).isEmpty ? null : _counts(department),
           stubColor: department.acceptsTickets ? successTint : softBlue,

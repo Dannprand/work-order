@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../loan/loan_pages.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/ui.dart';
 import 'service_model.dart';
@@ -12,16 +13,12 @@ class CreateTicketMenu extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onCreated,
-    required this.onLoans,
   });
 
   final HelpdeskController controller;
 
   /// Dipanggil setelah tiket terkirim.
   final VoidCallback onCreated;
-
-  /// Membuka tab Pinjam.
-  final VoidCallback onLoans;
 
   @override
   State<CreateTicketMenu> createState() => _CreateTicketMenuState();
@@ -96,9 +93,10 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
     onPressed: () => _pick(onTap),
     style: FilledButton.styleFrom(
       backgroundColor: color,
-      foregroundColor: color == stone ? ink : Colors.white,
+      foregroundColor: color == stone ? ink : onColor(color),
       minimumSize: const Size(0, 48),
       elevation: 3,
+      side: rimSide,
       textStyle: AppText.action,
     ),
     icon: Icon(icon, size: 18),
@@ -123,12 +121,13 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
           ),
         ),
       if (units.isEmpty)
-        const Text('Belum ada unit yang menerima tiket.', style: AppText.meta),
+        Text('Belum ada unit yang menerima tiket.', style: AppText.meta),
       _option(
         label: 'Pinjam barang',
         icon: Icons.inventory_2_outlined,
         color: stone,
-        onTap: widget.onLoans,
+        onTap: () =>
+            pushPage(context, LoanCatalogPage(controller: widget.controller)),
       ),
     ];
     // Tombol kembali menutup menu lebih dulu.
@@ -149,8 +148,20 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
                   onTap: _toggle,
                   child: FadeTransition(
                     opacity: _menu,
-                    child: ColoredBox(
-                      color: pageSurface.withValues(alpha: 0.85),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            skyMiddle.withValues(alpha: 0),
+                            skyMiddle.withValues(alpha: 0.86),
+                            skyMiddle.withValues(alpha: 0.86),
+                            skyMiddle.withValues(alpha: 0),
+                          ],
+                          stops: const [0, 0.2, 0.9, 1],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -189,7 +200,8 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
                   onPressed: _toggle,
                   style: IconButton.styleFrom(
                     backgroundColor: blue,
-                    foregroundColor: Colors.white,
+                    foregroundColor: onColor(blue),
+                    side: rimSide,
                     fixedSize: const Size.square(52),
                     elevation: 3,
                   ),

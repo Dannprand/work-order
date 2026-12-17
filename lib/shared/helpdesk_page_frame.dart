@@ -10,7 +10,7 @@ import '../request/request_widgets.dart' show PersonAvatar;
 import 'branding.dart';
 import 'helpdesk_controller.dart';
 import 'processing_loading.dart';
-import 'ui.dart' show showMessage;
+import 'ui.dart' show cardSurface, glassCircle, showMessage;
 
 export 'design_system.dart';
 
@@ -41,63 +41,60 @@ class HelpdeskPageFrame extends StatelessWidget {
 
   /// Kepala ala Wise: inisial (ke Profil), lonceng, lalu judul besar.
   Widget _header(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark,
-    child: ColoredBox(
-      color: pageSurface,
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: pageMaxWidth),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Semantics(
-                        button: true,
-                        label: 'Buka profil',
-                        child: InkWell(
-                          onTap: () => onNavigate(3),
-                          customBorder: const CircleBorder(),
-                          child: PersonAvatar(
-                            name: controller.profile[ProfileAttribute.name]!,
-                            color: blue,
-                            radius: 22,
+    value: statusBarStyle,
+    child: SafeArea(
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(pageInset, 8, pageInset, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: 'Buka profil',
+                      child: InkWell(
+                        onTap: () => onNavigate(3),
+                        customBorder: const CircleBorder(),
+                        child: PersonAvatar(
+                          name: controller.profile[ProfileAttribute.name]!,
+                          color: blue,
+                          radius: 22,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    NotificationButton(controller: controller),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.figure.copyWith(
+                            fontSize: 28,
+                            height: 1.25,
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      NotificationButton(controller: controller),
+                    ),
+                    if (titleAction case final action?) ...[
+                      const SizedBox(width: 10),
+                      action,
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.figure.copyWith(
-                              fontSize: 28,
-                              height: 1.25,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (titleAction case final action?) ...[
-                        const SizedBox(width: 10),
-                        action,
-                      ],
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -109,70 +106,116 @@ class HelpdeskPageFrame extends StatelessWidget {
   /// belakangan) agar Profil tetap 3.
   static const _tabs = [0, 1, 2, 4, 3];
 
-  Widget _navigationBar(BuildContext context) => DecoratedBox(
-    // Garis tipis, bukan bayangan: memisahkan bilah dari isi.
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: ticketLine)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (states) => AppText.chip.copyWith(
-              color: states.contains(WidgetState.selected) ? blue : muted,
-              fontWeight: states.contains(WidgetState.selected)
-                  ? FontWeight.w600
-                  : FontWeight.w500,
+  /// Kapsul kaca yang mengambang di atas latar.
+  Widget _navigationBar(BuildContext context) => SafeArea(
+    top: false,
+    minimum: const EdgeInsets.only(bottom: 10),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+          child: DecoratedBox(
+            decoration: cardSurface,
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              // Jarak bawah perangkat sudah ditangani SafeArea di luar.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                removeTop: true,
+                child: NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    labelTextStyle: WidgetStateProperty.resolveWith(
+                      (states) => AppText.chip.copyWith(
+                        color: states.contains(WidgetState.selected)
+                            ? blue
+                            : muted,
+                        fontWeight: states.contains(WidgetState.selected)
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  child: NavigationBar(
+                    height: 64,
+                    labelPadding: EdgeInsets.zero,
+                    backgroundColor: Colors.transparent,
+                    surfaceTintColor: Colors.transparent,
+                    // Tab aktif: ikon di pil biru dan label biru.
+                    indicatorColor: blue,
+                    indicatorShape: const StadiumBorder(),
+                    selectedIndex: _tabs.indexOf(selectedTab),
+                    onDestinationSelected: (index) => onNavigate(_tabs[index]),
+                    destinations: [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined, color: muted, size: 22),
+                        selectedIcon: Icon(
+                          Icons.home_rounded,
+                          color: onColor(blue),
+                          size: 22,
+                        ),
+                        label: 'Beranda',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.outbox_outlined,
+                          color: muted,
+                          size: 22,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.outbox_rounded,
+                          color: onColor(blue),
+                          size: 22,
+                        ),
+                        label: 'Tiket',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.assignment_outlined,
+                          color: muted,
+                          size: 22,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.assignment_turned_in_rounded,
+                          color: onColor(blue),
+                          size: 22,
+                        ),
+                        label: 'Tugas',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.inventory_2_outlined,
+                          color: muted,
+                          size: 22,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.inventory_2_rounded,
+                          color: onColor(blue),
+                          size: 22,
+                        ),
+                        label: 'Pinjam',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.person_outline_rounded,
+                          color: muted,
+                          size: 22,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.person_rounded,
+                          color: onColor(blue),
+                          size: 22,
+                        ),
+                        label: 'Profil',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-        child: NavigationBar(
-          height: 56,
-          labelPadding: EdgeInsets.zero,
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          // Tanpa indikator: tab aktif cukup ditandai ikon terisi dan
-          // label biru, seperti bilah navigasi pada referensi.
-          indicatorColor: Colors.transparent,
-          selectedIndex: _tabs.indexOf(selectedTab),
-          onDestinationSelected: (index) => onNavigate(_tabs[index]),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined, color: muted, size: 22),
-              selectedIcon: Icon(Icons.home_rounded, color: blue, size: 22),
-              label: 'Beranda',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.outbox_outlined, color: muted, size: 22),
-              selectedIcon: Icon(Icons.outbox_rounded, color: blue, size: 22),
-              label: 'Tiket',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.assignment_outlined, color: muted, size: 22),
-              selectedIcon: Icon(
-                Icons.assignment_turned_in_rounded,
-                color: blue,
-                size: 22,
-              ),
-              label: 'Tugas',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined, color: muted, size: 22),
-              selectedIcon: Icon(
-                Icons.inventory_2_rounded,
-                color: blue,
-                size: 22,
-              ),
-              label: 'Pinjam',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded, color: muted, size: 22),
-              selectedIcon: Icon(Icons.person_rounded, color: blue, size: 22),
-              label: 'Profil',
-            ),
-          ],
         ),
       ),
     ),
@@ -269,10 +312,7 @@ class NotificationButton extends StatelessWidget {
           tooltip: 'Notifikasi',
           onPressed: () => _openNotifications(context),
           color: ink,
-          style: IconButton.styleFrom(
-            minimumSize: const Size.square(48),
-            backgroundColor: mist,
-          ),
+          style: glassCircle(),
           icon: SizedBox.square(
             dimension: 26,
             child: Stack(
@@ -293,7 +333,7 @@ class NotificationButton extends StatelessWidget {
                         color: unreadDot,
                         shape: BoxShape.circle,
                         // Cincin sewarna tombol agar titik terpisah dari ikon.
-                        border: Border.all(color: mist, width: 1.5),
+                        border: Border.all(color: pageSurface, width: 1.5),
                       ),
                     ),
                   ),

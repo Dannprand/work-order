@@ -108,15 +108,15 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    // Latarnya terang, jadi ikon bilah status gelap.
-    value: SystemUiOverlayStyle.dark,
+    // Ikon bilah status mengikuti terang atau gelapnya latar.
+    value: statusBarStyle,
     child: Scaffold(
       key: const ValueKey('animated-splash-screen'),
       backgroundColor: pageSurface,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Buram dan lapisan putih diam, jadi cukup digambar sekali.
+          // Buram dan lapisan warna diam, jadi cukup digambar sekali.
           RepaintBoundary(
             child: ImageFiltered(
               imageFilter: ImageFilter.blur(
@@ -185,6 +185,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                         child: Image.asset(
                           'assets/images/helpdesk_logo_icon.png',
                           key: const ValueKey('splash-logo'),
+                          color: logoTint,
                           width: graphicSize * 0.44,
                           height: graphicSize * 0.44,
                           fit: BoxFit.contain,

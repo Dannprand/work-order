@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Putih, sama dengan dasar splash Flutter. -->
+    <!-- Putih, sama dengan dasar splash Flutter. Gelap: values-night. -->
     <color name="splash_background">#FFFFFF</color>
 </resources>

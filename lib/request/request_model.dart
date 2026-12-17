@@ -30,46 +30,41 @@ class TicketAttachment {
 enum TicketSource { ticket, facility }
 
 enum TicketStatus {
-  open('Terbuka', Icons.inbox_outlined, apricotInk, apricotTint),
-  active('Diproses', Icons.schedule_rounded, blue, softBlue),
-  done('Selesai', Icons.check_rounded, success, successTint),
-  waitingApproval(
-    'Menunggu persetujuan',
-    Icons.how_to_reg_outlined,
-    Color(0xff5a3f99),
-    Color(0xfff0eafb),
-  ),
-  onHold(
-    'Ditunda',
-    Icons.pause_circle_outline_rounded,
-    Color(0xff6b5b4a),
-    Color(0xfff2ede7),
-  ),
-  waitingConfirm(
-    'Menunggu',
-    Icons.fact_check_outlined,
-    Color(0xff0f6377),
-    Color(0xffdff3f8),
-  ),
-  rejected(
-    'Ditolak',
-    Icons.block_rounded,
-    Color(0xffa63333),
-    Color(0xfffdeaea),
-  ),
-  cancelled(
-    'Dibatalkan',
-    Icons.close_rounded,
-    Color(0xff545f6e),
-    Color(0xffedf0f4),
-  );
+  open('Terbuka', Icons.inbox_outlined),
+  active('Diproses', Icons.schedule_rounded),
+  done('Selesai', Icons.check_rounded),
+  waitingApproval('Menunggu persetujuan', Icons.how_to_reg_outlined),
+  onHold('Ditunda', Icons.pause_circle_outline_rounded),
+  waitingConfirm('Menunggu', Icons.fact_check_outlined),
+  rejected('Ditolak', Icons.block_rounded),
+  cancelled('Dibatalkan', Icons.close_rounded);
 
-  const TicketStatus(this.label, this.icon, this.color, this.tint);
+  const TicketStatus(this.label, this.icon);
 
   final String label;
   final IconData icon;
-  final Color color;
-  final Color tint;
+
+  Color get color => switch (this) {
+    open => apricotInk,
+    active => blue,
+    done => success,
+    waitingApproval => violet,
+    onHold => taupe,
+    waitingConfirm => teal,
+    rejected => danger,
+    cancelled => neutral,
+  };
+
+  Color get tint => switch (this) {
+    open => apricotTint,
+    active => softBlue,
+    done => successTint,
+    waitingApproval => violetTint,
+    onHold => taupeTint,
+    waitingConfirm => tealTint,
+    rejected => dangerTint,
+    cancelled => neutralTint,
+  };
 }
 
 /// Prioritas dari server. Tiket: low, normal, high, urgent.

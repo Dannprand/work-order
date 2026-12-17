@@ -245,8 +245,8 @@ class _TicketSlip extends StatelessWidget {
   Widget build(BuildContext context) {
     final stub = math.max(44.0, MediaQuery.textScalerOf(context).scale(44));
     return Material(
-      color: blue,
-      shape: TicketShape(stub: stub),
+      color: deepFill(blue),
+      shape: SlipShape(stub: stub),
       elevation: cardElevation,
       shadowColor: cardShadow,
       clipBehavior: Clip.antiAlias,
@@ -362,7 +362,7 @@ class _StatusTrack extends StatelessWidget {
               child: Icon(
                 shown.icon,
                 size: 17,
-                color: reached ? Colors.white : muted,
+                color: reached ? onColor(status.color) : muted,
               ),
             ),
             _line(index < _steps.length - 1, index < _current),
@@ -419,10 +419,7 @@ class _PartyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: tint.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(AppRadius.compact),
-    ),
+    decoration: raisedBox(tint.withValues(alpha: 0.55)),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -547,7 +544,7 @@ class _SenderImage extends StatelessWidget {
                       height: 56,
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: pageSurface,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           width: 2,

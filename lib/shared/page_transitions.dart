@@ -1,4 +1,7 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+
+import 'branding.dart';
 
 /// Durasi bersama perpindahan layar, agar semua transisi terasa satu irama.
 abstract final class AppMotion {
@@ -52,18 +55,42 @@ class HelpdeskPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
+    // Scaffold tembus pandang (lihat tema), jadi tiap halaman membawa
+    // latarnya sendiri agar tidak tumpang tindih saat berpindah.
+    final page = DecoratedBox(decoration: helpdeskBackground, child: child);
+    if (MediaQuery.disableAnimationsOf(context)) return page;
     return SlideTransition(
       position: secondaryAnimation.drive(_exitSlide),
       child: FadeTransition(
         opacity: animation.drive(_enterFade),
         child: SlideTransition(
           position: animation.drive(_enterSlide),
-          child: RepaintBoundary(child: child),
+          child: RepaintBoundary(child: page),
         ),
       ),
     );
   }
+}
+
+/// Transisi bawaan iOS, dengan latar halaman yang sama.
+class HelpdeskCupertinoTransitionsBuilder
+    extends CupertinoPageTransitionsBuilder {
+  const HelpdeskCupertinoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => super.buildTransitions(
+    route,
+    context,
+    animation,
+    secondaryAnimation,
+    DecoratedBox(decoration: helpdeskBackground, child: child),
+  );
 }
 
 /// Pudar silang untuk pergantian isi besar (tab utama, Login ↔ Beranda).

@@ -17,15 +17,23 @@ enum FacilityOwnership {
 }
 
 enum FacilityCondition {
-  good('Baik', success, successTint),
-  damaged('Rusak', danger, dangerTint),
-  disposed('Dihapuskan', muted, paperRaised);
+  good('Baik'),
+  damaged('Rusak'),
+  disposed('Dihapuskan');
 
-  const FacilityCondition(this.label, this.color, this.tint);
+  const FacilityCondition(this.label);
 
   final String label;
-  final Color color;
-  final Color tint;
+  Color get color => switch (this) {
+    good => success,
+    damaged => danger,
+    disposed => muted,
+  };
+  Color get tint => switch (this) {
+    good => successTint,
+    damaged => dangerTint,
+    disposed => paperRaised,
+  };
 }
 
 /// Urutan daftar yang didukung server.

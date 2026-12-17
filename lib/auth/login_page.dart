@@ -155,7 +155,7 @@ class _LoginFooter extends StatelessWidget {
   const _LoginFooter();
 
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: 4),
     child: Text(
       'Version 1.0.0',

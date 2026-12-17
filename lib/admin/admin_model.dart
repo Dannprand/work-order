@@ -4,15 +4,23 @@ import '../shared/design_system.dart';
 
 /// Peran akun di server (`role`).
 enum UserRole {
-  superAdmin('Super Admin', navy, softBlue),
-  staff('Staf', blue, mist),
-  requester('Pemohon', muted, paperRaised);
+  superAdmin('Super Admin'),
+  staff('Staf'),
+  requester('Pemohon');
 
-  const UserRole(this.label, this.color, this.tint);
+  const UserRole(this.label);
 
   final String label;
-  final Color color;
-  final Color tint;
+  Color get color => switch (this) {
+    superAdmin => navy,
+    staff => blue,
+    requester => muted,
+  };
+  Color get tint => switch (this) {
+    superAdmin => softBlue,
+    staff => mist,
+    requester => paperRaised,
+  };
 
   /// Staf dan Super Admin menangani tiket dan boleh menerima email
   /// permintaan.

@@ -4,16 +4,26 @@ import '../shared/design_system.dart';
 
 /// Status satu barang inventaris IT di server.
 enum AssetStatus {
-  available('Tersedia', success, successTint),
-  reserved('Dipesan', accentBlue, softBlue),
-  borrowed('Dipinjam', apricotInk, apricotTint),
-  maintenance('Perawatan', danger, dangerTint);
+  available('Tersedia'),
+  reserved('Dipesan'),
+  borrowed('Dipinjam'),
+  maintenance('Perawatan');
 
-  const AssetStatus(this.label, this.color, this.tint);
+  const AssetStatus(this.label);
 
   final String label;
-  final Color color;
-  final Color tint;
+  Color get color => switch (this) {
+    available => success,
+    reserved => accentBlue,
+    borrowed => apricotInk,
+    maintenance => danger,
+  };
+  Color get tint => switch (this) {
+    available => successTint,
+    reserved => softBlue,
+    borrowed => apricotTint,
+    maintenance => dangerTint,
+  };
 }
 
 /// Satu unit barang yang bisa dipinjam, misalnya laptop dengan kode IT-010.
@@ -60,18 +70,34 @@ IconData assetIcon(String name) {
 }
 
 enum LoanStatus {
-  waiting('Menunggu persetujuan', Color(0xff5a3f99), Color(0xfff0eafb)),
-  approved('Siap diambil', Color(0xff1654b4), Color(0xffe8f2ff)),
-  borrowed('Dipinjam', Color(0xff885517), Color(0xfffff2da)),
-  returned('Dikembalikan', success, successTint),
-  rejected('Ditolak', Color(0xffa63333), Color(0xfffdeaea)),
-  cancelled('Dibatalkan', muted, paperRaised);
+  waiting('Menunggu persetujuan'),
+  approved('Siap diambil'),
+  borrowed('Dipinjam'),
+  returned('Dikembalikan'),
+  rejected('Ditolak'),
+  cancelled('Dibatalkan');
 
-  const LoanStatus(this.label, this.color, this.tint);
+  const LoanStatus(this.label);
 
   final String label;
-  final Color color;
-  final Color tint;
+
+  Color get color => switch (this) {
+    waiting => violet,
+    approved => info,
+    borrowed => amber,
+    returned => success,
+    rejected => danger,
+    cancelled => muted,
+  };
+
+  Color get tint => switch (this) {
+    waiting => violetTint,
+    approved => infoTint,
+    borrowed => amberTint,
+    returned => successTint,
+    rejected => dangerTint,
+    cancelled => paperRaised,
+  };
 
   /// Masih berjalan: belum dikembalikan, ditolak, atau dibatalkan.
   bool get isOpen => this == waiting || this == approved || this == borrowed;

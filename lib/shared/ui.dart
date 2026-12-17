@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -73,11 +74,17 @@ class CountBadge extends StatelessWidget {
       child: Text(
         '$count',
         semanticsLabel: '$count $label',
-        style: AppText.action.copyWith(color: onColor ? blue : Colors.white),
+        style: AppText.action.copyWith(
+          color: onColor ? deepFill(blue) : _onBlueFill,
+        ),
       ),
     ),
   );
 }
+
+/// Teks di atas isian biru. Dipisah karena [CountBadge.onColor] menutupi
+/// fungsi `onColor` di dalam kelas itu.
+Color get _onBlueFill => onColor(blue);
 
 /// Judul bagian dengan keterangan dan aksi opsional di kanan.
 class SectionHeader extends StatelessWidget {
@@ -140,36 +147,101 @@ class SectionHeader extends StatelessWidget {
 // Permukaan dan baris
 // ---------------------------------------------------------------------------
 
-/// Kartu putih bersudut lembut di atas latar putih, jadi dipisahkan garis
-/// tepi tipis `ticketLine`.
-const cardShape = RoundedRectangleBorder(
-  side: BorderSide(color: ticketLine),
-  borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
-);
+/// Kartu kaca bersudut squircle dengan tepi terang dan bayangan lembut. Tanpa
+/// blur: di atas gradasi halus, isian hampir pekat terlihat sama, dan daftar
+/// panjang tetap ringan digulir.
+ShapeBorder get cardShape => raisedShape(AppRadius.card);
 
-const cardSurface = ShapeDecoration(
-  color: fieldFill,
-  shape: cardShape,
-  shadows: [
-    BoxShadow(color: Color(0x142f353c), blurRadius: 10, offset: Offset(0, 3)),
-  ],
-);
+/// Tepi terang yang membuat bidang terasa timbul. Dipakai semua kartu dan
+/// kotak berwarna.
+BorderSide get rimSide => BorderSide(color: glassRim, width: 1.5);
+
+RoundedSuperellipseBorder raisedShape([double cut = AppRadius.compact]) =>
+    panelShape(cut: cut, side: rimSide);
+
+/// Kotak berwarna di dalam halaman: isian [color], tepi terang, dan bayangan.
+ShapeDecoration raisedBox(Color color, {double cut = AppRadius.compact}) =>
+    ShapeDecoration(
+      color: color,
+      shape: raisedShape(cut),
+      shadows: softShadows,
+    );
+
+ShapeDecoration get cardSurface =>
+    ShapeDecoration(color: fieldFill, shape: cardShape, shadows: softShadows);
+
+/// Dua lapis bayangan: rapat untuk tepi, lebar untuk kedalaman.
+List<BoxShadow> get softShadows => [
+  BoxShadow(color: softShadow, blurRadius: 3, offset: const Offset(0, 1)),
+  BoxShadow(color: softShadow, blurRadius: 18, offset: const Offset(0, 8)),
+];
 
 /// Bayangan yang sama untuk kartu berbasis [Material].
-const cardElevation = 2.0;
-const cardShadow = Color(0x592f353c);
+const cardElevation = 3.0;
+Color get cardShadow => softShadow.withValues(alpha: 0.4);
 
-/// Sudut lembut untuk permukaan selain kartu standar: panel slate, kotak di
-/// dalam panel (`AppCorner.small`), chip, dan dialog.
-RoundedRectangleBorder panelShape({
+/// Sudut squircle untuk permukaan selain kartu standar: panel, kotak di dalam
+/// panel (`AppCorner.small`), chip, dan dialog.
+RoundedSuperellipseBorder panelShape({
   double cut = AppCorner.large,
   BorderSide side = BorderSide.none,
-}) => RoundedRectangleBorder(
+}) => RoundedSuperellipseBorder(
   side: side,
   borderRadius: BorderRadius.circular(cut),
 );
 
-const cardDivider = Divider(height: 28, thickness: 1, color: ticketLine);
+Divider get cardDivider => Divider(height: 28, thickness: 1, color: ticketLine);
+
+/// Alas tombol bulat: lingkaran kaca bertepi terang.
+ButtonStyle glassCircle({double size = 48}) => IconButton.styleFrom(
+  foregroundColor: ink,
+  backgroundColor: fieldFill,
+  side: BorderSide(color: glassRim),
+  fixedSize: Size.square(size),
+  shape: const CircleBorder(),
+  elevation: 2,
+  shadowColor: cardShadow,
+);
+
+/// Cincin sebaran (donat) berujung bulat di atas bidang pekat.
+void paintRing(
+  Canvas canvas,
+  Size size, {
+  required List<({Color color, int value})> slices,
+  required double progress,
+  required Color track,
+}) {
+  const width = 14.0;
+  final rect = (Offset.zero & size).deflate(width / 2);
+  final paint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = width;
+  canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
+  final visible = [
+    for (final slice in slices)
+      if (slice.value > 0) slice,
+  ];
+  final total = visible.fold(0, (sum, slice) => sum + slice.value);
+  if (total == 0) return;
+  // Ujung bulat menambah setengah lebar di tiap sisi, jadi busur dipendekkan.
+  final cap = width / (rect.width / 2);
+  final gap = visible.length > 1 ? cap + 0.05 : 0.0;
+  var start = -math.pi / 2;
+  for (final slice in visible) {
+    final sweep = math.pi * 2 * slice.value / total * progress;
+    if (sweep > 0) {
+      canvas.drawArc(
+        rect,
+        start + gap / 2,
+        math.max(0.001, sweep - gap),
+        false,
+        paint..color = slice.color,
+      );
+    }
+    start += sweep;
+  }
+}
 
 /// Satu panel putih berisi baris-baris yang dipisah garis tipis.
 class Panel extends StatelessWidget {
@@ -179,7 +251,7 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: fieldFill,
     shape: cardShape,
     elevation: cardElevation,
     shadowColor: cardShadow,
@@ -189,7 +261,7 @@ class Panel extends StatelessWidget {
       children: [
         for (final (index, child) in children.indexed) ...[
           if (index > 0)
-            const Divider(
+            Divider(
               height: 1,
               thickness: 1,
               indent: 16,
@@ -207,32 +279,30 @@ class Panel extends StatelessWidget {
 /// di setiap baris adalah pola template, dan Dusk tidak memakainya.
 /// Kotak `size` dipertahankan agar teks di sebelahnya tetap sejajar.
 class LeadingIcon extends StatelessWidget {
-  const LeadingIcon(
-    this.icon, {
-    super.key,
-    this.size = 40,
-    this.color = accentBlue,
-  });
+  const LeadingIcon(this.icon, {super.key, this.size = 40, this.color});
 
   final IconData icon;
   final double size;
-  final Color color;
+  final Color? color;
 
   // Ikon di lingkaran basuhan warnanya sendiri, seperti ikon penawaran di
   // Affirm: memberi warna pada daftar tanpa blok berwarna penuh.
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: DecoratedBox(
-      decoration: ShapeDecoration(
-        color: color.withValues(alpha: 0.12),
-        shape: const CircleBorder(),
+  Widget build(BuildContext context) {
+    final color = this.color ?? accentBlue;
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: color.withValues(alpha: 0.14),
+          shape: CircleBorder(side: BorderSide(color: glassRim)),
+        ),
+        child: SizedBox.square(
+          dimension: size,
+          child: Icon(icon, color: color, size: size * 0.5),
+        ),
       ),
-      child: SizedBox.square(
-        dimension: size,
-        child: Icon(icon, color: color, size: size * 0.5),
-      ),
-    ),
-  );
+    );
+  }
 }
 
 /// Angka yang menghitung naik saat pertama tampil. Tanpa animasi bila
@@ -262,7 +332,7 @@ class PanelRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon,
-    this.iconColor = accentBlue,
+    this.iconColor,
     this.trailing,
     this.onTap,
   });
@@ -270,7 +340,7 @@ class PanelRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
-  final Color iconColor;
+  final Color? iconColor;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -296,7 +366,7 @@ class PanelRow extends StatelessWidget {
         trailing ??
         (onTap == null
             ? null
-            : const Icon(Icons.chevron_right_rounded, color: muted, size: 22)),
+            : Icon(Icons.chevron_right_rounded, color: muted, size: 22)),
   );
 }
 
@@ -319,33 +389,19 @@ class Tag extends StatelessWidget {
   );
 }
 
-/// Bentuk karcis: sudut lembut, dua coakan di sisi, dan garis putus yang
-/// memisahkan potongan bawah setinggi [stub].
-class TicketShape extends ShapeBorder {
-  const TicketShape({required this.stub});
+/// Kartu dengan potongan bawah setinggi [stub]: squircle bertepi terang dan
+/// garis pemisah halus.
+class SlipShape extends ShapeBorder {
+  const SlipShape({required this.stub});
 
   final double stub;
-
-  static const _notch = 7.0;
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
 
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final y = rect.bottom - stub;
-    return Path.combine(
-      PathOperation.difference,
-      Path()..addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.card)),
-      ),
-      Path()
-        ..addOval(Rect.fromCircle(center: Offset(rect.left, y), radius: _notch))
-        ..addOval(
-          Rect.fromCircle(center: Offset(rect.right, y), radius: _notch),
-        ),
-    );
-  }
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      panelShape(cut: AppRadius.card).getOuterPath(rect);
 
   @override
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
@@ -353,23 +409,25 @@ class TicketShape extends ShapeBorder {
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    final line = Paint()
-      ..color = ruleStrong
-      ..strokeWidth = 1;
+    raisedShape(AppRadius.card).paint(canvas, rect);
     final y = rect.bottom - stub;
-    for (var x = rect.left + 14; x < rect.right - 14; x += 9) {
-      canvas.drawLine(Offset(x, y), Offset(x + 4, y), line);
-    }
+    canvas.drawLine(
+      Offset(rect.left + 16, y),
+      Offset(rect.right - 16, y),
+      Paint()
+        ..color = ruleStrong.withValues(alpha: 0.5)
+        ..strokeWidth = 1,
+    );
   }
 
   @override
-  ShapeBorder scale(double t) => TicketShape(stub: stub * t);
+  ShapeBorder scale(double t) => SlipShape(stub: stub * t);
 }
 
 /// Kartu daftar yang dapat diketuk: tiket, tugas, peminjaman, barang.
 ///
 /// Urutan isi: judul, nomor atau keterangan singkat, chip status di kanan,
-/// lalu rincian. Catatan bawah ([footer]) menjadi potongan karcis berwarna.
+/// lalu rincian. Catatan bawah ([footer]) menjadi potongan berwarna.
 class RecordCard extends StatelessWidget {
   const RecordCard({
     super.key,
@@ -381,8 +439,8 @@ class RecordCard extends StatelessWidget {
     this.details = const [],
     this.footer,
     this.subtitleStyle,
-    this.stubColor = softBlue,
-    this.color = fieldFill,
+    this.stubColor,
+    this.color,
     this.onTap,
   });
 
@@ -396,8 +454,8 @@ class RecordCard extends StatelessWidget {
   final Widget? status;
   final List<Widget> details;
   final String? footer;
-  final Color stubColor;
-  final Color color;
+  final Color? stubColor;
+  final Color? color;
   final VoidCallback? onTap;
 
   @override
@@ -466,8 +524,8 @@ class RecordCard extends StatelessWidget {
     );
     return Material(
       key: cardKey,
-      color: color,
-      shape: footer == null ? cardShape : TicketShape(stub: stub),
+      color: color ?? fieldFill,
+      shape: footer == null ? cardShape : SlipShape(stub: stub),
       elevation: cardElevation,
       shadowColor: cardShadow,
       clipBehavior: Clip.antiAlias,
@@ -481,7 +539,7 @@ class RecordCard extends StatelessWidget {
                   content,
                   Container(
                     height: stub,
-                    color: stubColor,
+                    color: stubColor ?? softBlue,
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
@@ -520,8 +578,8 @@ class HeroSlip extends StatelessWidget {
   Widget build(BuildContext context) {
     final stub = math.max(44.0, MediaQuery.textScalerOf(context).scale(44));
     return Material(
-      color: color,
-      shape: TicketShape(stub: stub),
+      color: deepFill(color),
+      shape: SlipShape(stub: stub),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -636,7 +694,13 @@ class InlineNotice extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    decoration: ShapeDecoration(color: mist, shape: panelShape()),
+    decoration: ShapeDecoration(
+      color: fieldFill,
+      shape: panelShape(
+        cut: AppRadius.compact,
+        side: BorderSide(color: glassRim),
+      ),
+    ),
     child: Row(
       children: [
         if (icon != null) ...[
@@ -703,7 +767,7 @@ class FormSection extends StatelessWidget {
                   backgroundColor: blue,
                   child: Text(
                     '$step',
-                    style: AppText.action.copyWith(color: Colors.white),
+                    style: AppText.action.copyWith(color: onColor(blue)),
                   ),
                 ),
               ),
@@ -735,58 +799,57 @@ class FormSection extends StatelessWidget {
 
 UnderlineInputBorder _fieldBorder([BorderSide side = BorderSide.none]) =>
     UnderlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.field + 4),
       borderSide: side,
     );
 
 /// Gaya isian standar, senada dengan kolom cari: isi `mist` tanpa tepi,
 /// garis bawah hanya muncul saat fokus atau salah.
-InputDecoration fieldStyle(
-  String label, {
-  String? hint,
-  Widget? suffixIcon,
-}) => InputDecoration(
-  labelText: label,
-  hintText: hint,
-  suffixIcon: suffixIcon,
-  alignLabelWithHint: true,
-  counterText: '',
-  errorMaxLines: 2,
-  labelStyle: AppText.bodySmall.copyWith(color: muted),
-  floatingLabelStyle: AppText.bodySmall.copyWith(
-    color: accentBlue,
-    fontWeight: FontWeight.w600,
-  ),
-  hintStyle: AppText.bodySmall.copyWith(color: muted),
-  errorStyle: AppText.meta.copyWith(color: danger),
-  filled: true,
-  fillColor: mist,
-  contentPadding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-  border: _fieldBorder(),
-  enabledBorder: _fieldBorder(),
-  focusedBorder: _fieldBorder(const BorderSide(color: accentBlue, width: 2)),
-  errorBorder: _fieldBorder(const BorderSide(color: danger)),
-  focusedErrorBorder: _fieldBorder(const BorderSide(color: danger, width: 2)),
-);
+InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
+    InputDecoration(
+      labelText: label,
+      hintText: hint,
+      suffixIcon: suffixIcon,
+      alignLabelWithHint: true,
+      counterText: '',
+      errorMaxLines: 2,
+      labelStyle: AppText.bodySmall.copyWith(color: muted),
+      floatingLabelStyle: AppText.bodySmall.copyWith(
+        color: accentBlue,
+        fontWeight: FontWeight.w600,
+      ),
+      hintStyle: AppText.bodySmall.copyWith(color: muted),
+      errorStyle: AppText.meta.copyWith(color: danger),
+      filled: true,
+      fillColor: mist,
+      contentPadding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+      border: _fieldBorder(),
+      enabledBorder: _fieldBorder(),
+      focusedBorder: _fieldBorder(BorderSide(color: accentBlue, width: 2)),
+      errorBorder: _fieldBorder(BorderSide(color: danger)),
+      focusedErrorBorder: _fieldBorder(BorderSide(color: danger, width: 2)),
+    );
 
 /// Gaya kolom cari: ikon kaca pembesar dan petunjuk singkat.
 InputDecoration searchFieldStyle(
   String hint, {
   Widget? suffixIcon,
-  Color focusColor = accentBlue,
+  Color? focusColor,
 }) => InputDecoration(
   hintText: hint,
   hintStyle: AppText.bodySmall.copyWith(color: muted),
-  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: muted),
+  prefixIcon: Icon(Icons.search_rounded, size: 20, color: muted),
   prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 46),
   suffixIcon: suffixIcon,
   filled: true,
-  fillColor: mist,
+  fillColor: fieldFill,
   isDense: true,
   contentPadding: const EdgeInsets.symmetric(vertical: 13),
-  border: _searchBorder(BorderSide.none),
-  enabledBorder: _searchBorder(BorderSide.none),
-  focusedBorder: _searchBorder(BorderSide(color: focusColor, width: 1.5)),
+  border: _searchBorder(BorderSide(color: glassRim)),
+  enabledBorder: _searchBorder(BorderSide(color: glassRim)),
+  focusedBorder: _searchBorder(
+    BorderSide(color: focusColor ?? accentBlue, width: 1.5),
+  ),
 );
 
 OutlineInputBorder _searchBorder(BorderSide side) => OutlineInputBorder(
@@ -802,7 +865,7 @@ class FilterButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.activeFilters = 0,
-    this.accent = accentBlue,
+    this.accent,
   });
 
   /// Kunci bidang bulatnya, tempat warna aktif berada.
@@ -810,10 +873,11 @@ class FilterButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
   final int activeFilters;
-  final Color accent;
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
+    final accent = this.accent ?? accentBlue;
     final active = activeFilters > 0;
     return Container(
       key: surfaceKey,
@@ -822,6 +886,8 @@ class FilterButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: active ? accent : mist,
         shape: BoxShape.circle,
+        border: Border.all(color: glassRim),
+        boxShadow: softShadows,
       ),
       child: Semantics(
         value: active ? '$activeFilters filter aktif' : null,
@@ -829,7 +895,7 @@ class FilterButton extends StatelessWidget {
           tooltip: tooltip,
           onPressed: onPressed,
           icon: const Icon(Icons.tune_rounded, size: 21),
-          color: active ? Colors.white : accent,
+          color: active ? onColor(accent) : accent,
         ),
       ),
     );
@@ -849,7 +915,7 @@ class SearchFilterBar extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onCleared,
-    this.accent = accentBlue,
+    this.accent,
     this.fieldKey,
     this.filterKey,
     this.filterTooltip = 'Filter',
@@ -869,7 +935,7 @@ class SearchFilterBar extends StatelessWidget {
   /// Dipanggil setelah tombol hapus pencarian mengosongkan kolom.
   final VoidCallback? onCleared;
 
-  final Color accent;
+  final Color? accent;
   final Key? fieldKey;
   final Key? filterKey;
   final String filterTooltip;
@@ -1064,9 +1130,9 @@ class AppDropdownField<T> extends StatelessWidget {
     isExpanded: true,
     decoration: fieldStyle(label),
     style: AppText.field,
-    dropdownColor: Colors.white,
+    dropdownColor: pageSurface,
     borderRadius: BorderRadius.circular(AppRadius.field),
-    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: muted),
+    icon: Icon(Icons.keyboard_arrow_down_rounded, color: muted),
     items: [
       for (final item in items)
         DropdownMenuItem(value: item, child: Text(itemLabel(item))),
@@ -1096,11 +1162,11 @@ class FilterChoiceChip extends StatelessWidget {
     label: Text(label),
     selected: selected,
     onSelected: (_) => onSelected(),
-    backgroundColor: mist,
+    backgroundColor: fieldFill,
     selectedColor: blue,
-    side: BorderSide.none,
+    side: BorderSide(color: selected ? blue : ruleStrong),
     shape: const StadiumBorder(),
-    labelStyle: AppText.action.copyWith(color: selected ? Colors.white : ink),
+    labelStyle: AppText.action.copyWith(color: selected ? onColor(blue) : ink),
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
   );
 }
@@ -1109,13 +1175,38 @@ class FilterChoiceChip extends StatelessWidget {
 // Tombol
 // ---------------------------------------------------------------------------
 
-/// Tombol pil Dusk: datar, tanpa bayangan; kedalaman datang dari warna.
+/// Tombol pil bertekstur: bayangan berwarna di bawah dan kilap tipis di atas
+/// (kilapnya dipasang di tema, `buttonSheen`).
 const _pill = StadiumBorder();
+
+/// Kilap tipis dari atas, agar tombol terasa timbul.
+Widget buttonSheen(
+  BuildContext context,
+  Set<WidgetState> states,
+  Widget? child,
+) => DecoratedBox(
+  decoration: ShapeDecoration(
+    shape: const StadiumBorder(),
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.center,
+      colors: [
+        Colors.white.withValues(
+          alpha: states.contains(WidgetState.disabled) ? 0 : 0.14,
+        ),
+        Colors.white.withValues(alpha: 0),
+      ],
+    ),
+  ),
+  child: child,
+);
 
 ButtonStyle _filled(Color color, Size minimumSize, EdgeInsets? padding) =>
     FilledButton.styleFrom(
       backgroundColor: color,
-      foregroundColor: Colors.white,
+      foregroundColor: onColor(color),
+      elevation: 3,
+      shadowColor: color.withValues(alpha: 0.5),
       disabledBackgroundColor: paperSunken,
       disabledForegroundColor: muted,
       minimumSize: minimumSize,
@@ -1128,7 +1219,7 @@ ButtonStyle _outlined(Color color, Size minimumSize, EdgeInsets? padding) =>
     OutlinedButton.styleFrom(
       foregroundColor: color,
       backgroundColor: fieldFill,
-      side: const BorderSide(color: ruleStrong),
+      side: BorderSide(color: ruleStrong),
       minimumSize: minimumSize,
       padding: padding,
       textStyle: AppText.action.copyWith(fontSize: 14),
@@ -1136,42 +1227,42 @@ ButtonStyle _outlined(Color color, Size minimumSize, EdgeInsets? padding) =>
     );
 
 /// Tombol Kamera dan Galeri: bidang biru muda yang lega, bukan garis tepi.
-final photoButton = FilledButton.styleFrom(
+ButtonStyle get photoButton => FilledButton.styleFrom(
   backgroundColor: softBlue,
   foregroundColor: blue,
   minimumSize: const Size(0, 64),
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(AppRadius.compact),
-  ),
+  shape: panelShape(cut: AppRadius.compact),
   textStyle: AppText.action,
+  // Tanpa kilap tema: bentuknya bukan pil.
+  backgroundBuilder: (context, states, child) => child!,
 );
 
 /// Aksi utama selebar wadah.
-ButtonStyle primaryButton([Color color = accentBlue]) =>
-    _filled(color, const Size.fromHeight(48), null);
+ButtonStyle primaryButton([Color? color]) =>
+    _filled(color ?? accentBlue, const Size.fromHeight(48), null);
 
 /// Aksi pendamping.
-ButtonStyle secondaryButton([Color color = accentBlue]) =>
-    _outlined(color, const Size.fromHeight(48), null);
+ButtonStyle secondaryButton([Color? color]) =>
+    _outlined(color ?? accentBlue, const Size.fromHeight(48), null);
 
 /// Tombol selebar teksnya, untuk bilah aksi.
-ButtonStyle compactButton([Color color = accentBlue]) => _filled(
-  color,
+ButtonStyle compactButton([Color? color]) => _filled(
+  color ?? accentBlue,
   const Size(0, 46),
   const EdgeInsets.symmetric(horizontal: 14),
 );
 
-ButtonStyle compactOutlinedButton([Color color = accentBlue]) => _outlined(
-  color,
+ButtonStyle compactOutlinedButton([Color? color]) => _outlined(
+  color ?? accentBlue,
   const Size(0, 46),
   const EdgeInsets.symmetric(horizontal: 12),
 );
 
 /// Tombol ikon pendamping (misalnya chat), bulat seperti tombol pil.
-ButtonStyle iconKeyButton([Color color = accentBlue]) => IconButton.styleFrom(
-  foregroundColor: color,
+ButtonStyle iconKeyButton([Color? color]) => IconButton.styleFrom(
+  foregroundColor: color ?? accentBlue,
   backgroundColor: fieldFill,
-  side: const BorderSide(color: ruleStrong),
+  side: BorderSide(color: ruleStrong),
   fixedSize: const Size.square(46),
   shape: const CircleBorder(),
 );
@@ -1198,78 +1289,82 @@ class SheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: Container(
-      key: surfaceKey,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.sheet),
-        ),
+    child: ClipRSuperellipse(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppRadius.sheet),
       ),
-      child: SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-            maxWidth: pageMaxWidth,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 12, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: ruleStrong,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      // Kaca buram: hanya di lembar ini, karena ada halaman di belakangnya.
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: ColoredBox(
+          key: surfaceKey,
+          color: pageSurface.withValues(alpha: 0.9),
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+                maxWidth: pageMaxWidth,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(title, style: AppText.intro),
-                            ),
-                            if (subtitle != null) ...[
-                              const SizedBox(height: 4),
-                              Text(subtitle!, style: AppText.meta),
-                            ],
-                          ],
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: ruleStrong,
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Tutup',
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
-                      color: muted,
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(title, style: AppText.intro),
+                                ),
+                                if (subtitle != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(subtitle!, style: AppText.meta),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tutup',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close_rounded),
+                          color: muted,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1348,7 +1443,7 @@ Future<String?> askText(
   required String title,
   required String label,
   required String action,
-  Color actionColor = accentBlue,
+  Color? actionColor,
 }) => showSheet<String>(
   context,
   _TextSheet(
@@ -1370,7 +1465,7 @@ class _TextSheet extends StatefulWidget {
   final String title;
   final String label;
   final String action;
-  final Color actionColor;
+  final Color? actionColor;
 
   @override
   State<_TextSheet> createState() => _TextSheetState();

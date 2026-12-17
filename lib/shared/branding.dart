@@ -5,18 +5,20 @@ import 'design_system.dart';
 
 export 'design_system.dart';
 
-/// Latar semua halaman: `pageSurface` putih yang rata. Tetap berbentuk gradien
-/// (dua warna sama) karena `BackgroundSlice` melukis potongannya.
-const helpdeskBackground = BoxDecoration(
+/// Latar semua halaman: gradasi langit ke biru lembut (gelap: biru malam).
+BoxDecoration get helpdeskBackground => BoxDecoration(
   gradient: LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [pageSurface, pageSurface],
+    colors: [skyTop, skyMiddle, skyBottom],
+    stops: const [0, 0.45, 1],
   ),
 );
 
 /// Sudut atas lembar form halaman masuk.
-const sheetRadius = BorderRadius.vertical(top: Radius.circular(28));
+const sheetRadius = BorderRadius.vertical(
+  top: Radius.circular(AppRadius.sheet),
+);
 
 /// Latar untuk bilah yang menempel: melukis potongan gradasi halaman sesuai
 /// posisinya, sehingga menyatu tetapi tetap menutupi isi yang digulir.

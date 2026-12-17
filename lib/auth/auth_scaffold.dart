@@ -39,11 +39,11 @@ class AuthScaffold extends StatelessWidget {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        // Langit di bagian atas gambar terang, jadi ikon bilah status gelap.
-        value: SystemUiOverlayStyle.dark,
+        // Langit terang memakai ikon gelap; di tema gelap langitnya redup.
+        value: statusBarStyle,
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: heroSky),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [...heroSky.map(atNight)]),
           ),
           child: LayoutBuilder(
             builder: (context, viewport) => SingleChildScrollView(
@@ -59,8 +59,10 @@ class AuthScaffold extends StatelessWidget {
                     _HospitalImage(height: imageHeight),
                     // Warna tanah gambar terlihat di sudut lengkung lembar.
                     DecoratedBox(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(colors: heroGround),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [...heroGround.map(atNight)],
+                        ),
                       ),
                       child: _FormSheet(children: children),
                     ),
@@ -88,10 +90,7 @@ class _FormSheet extends StatelessWidget {
       key: const ValueKey('auth-sheet'),
       height: _sheetHeight * textScale + MediaQuery.paddingOf(context).bottom,
       clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(
-        color: pageSurface,
-        borderRadius: sheetRadius,
-      ),
+      decoration: BoxDecoration(color: pageSurface, borderRadius: sheetRadius),
       child: SafeArea(
         top: false,
         child: Align(
@@ -186,6 +185,8 @@ class _HospitalImage extends StatelessWidget {
       ).createShader(bounds),
       child: Image.asset(
         _heroAsset,
+        color: palette.brightness == Brightness.dark ? nightShade : null,
+        colorBlendMode: BlendMode.modulate,
         key: const ValueKey('auth-hero'),
         width: width,
         height: height,

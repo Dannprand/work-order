@@ -413,7 +413,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
         decoration:
             fieldStyle(
               required ? label : '$label (opsional)',
-              suffixIcon: const Icon(Icons.event_outlined, color: accentBlue),
+              suffixIcon: Icon(Icons.event_outlined, color: accentBlue),
             ).copyWith(
               errorText:
                   _serverError(key) ??
@@ -482,7 +482,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
         color: fieldFill,
         shape: panelShape(
           cut: AppCorner.small,
-          side: const BorderSide(color: ticketLine),
+          side: BorderSide(color: ticketLine),
         ),
       ),
       child: Column(

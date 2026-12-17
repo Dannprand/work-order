@@ -187,8 +187,8 @@ class TicketCard extends StatelessWidget {
             ? 'request-card-facility-${ticket.id}'
             : 'request-card-${ticket.id}',
       ),
-      color: pageSurface,
-      shape: TicketShape(stub: stub),
+      color: fieldFill,
+      shape: SlipShape(stub: stub),
       elevation: cardElevation,
       shadowColor: cardShadow,
       clipBehavior: Clip.antiAlias,

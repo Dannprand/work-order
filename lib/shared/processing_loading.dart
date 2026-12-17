@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'design_system.dart';
-import 'ui.dart' show TicketShape, cardShadow;
+import 'ui.dart' show SlipShape, cardShadow;
 
 typedef ProcessingOperation = FutureOr<void> Function();
 typedef ProcessingAction = Future<void> Function(ProcessingOperation operation);
@@ -95,7 +95,7 @@ class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
                 color: pageSurface,
                 elevation: 8,
                 shadowColor: cardShadow,
-                shape: TicketShape(stub: stub),
+                shape: SlipShape(stub: stub),
                 clipBehavior: Clip.antiAlias,
                 child: SizedBox(
                   width: 168,
@@ -108,6 +108,7 @@ class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
                         child: Image.asset(
                           'assets/images/helpdesk_logo_icon.png',
                           key: const ValueKey('loading-logo'),
+                          color: logoTint,
                           height: 60,
                           fit: BoxFit.contain,
                         ),
@@ -146,7 +147,7 @@ class _LoadingDots extends StatelessWidget {
 
   final Animation<double> pulse;
 
-  static const _colors = [blue, apricot, success];
+  static List<Color> get _colors => [blue, apricot, success];
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(

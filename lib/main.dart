@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +13,8 @@ import 'shared/branding.dart';
 import 'shared/helpdesk_controller.dart';
 import 'shared/page_transitions.dart';
 import 'shared/processing_loading.dart';
-import 'shared/ui.dart' show panelShape;
+import 'shared/theme_setting.dart';
+import 'shared/ui.dart' show buttonSheen, panelShape;
 import 'request/request_model.dart';
 import 'request/request_page.dart';
 
@@ -31,14 +31,47 @@ void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key, this.api});
+class MyApp extends StatefulWidget {
+  const MyApp({super.key, this.api, this.themeStore});
 
   /// Diisi di test dengan klien palsu; kosong berarti server sungguhan.
   final ApiClient? api;
 
+  /// Kosong berarti penyimpanan HP, atau memori bila [api] palsu.
+  final ThemeStore? themeStore;
+
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final _theming = ThemeSetting(
+    widget.themeStore ??
+        (widget.api == null ? SecureThemeStore() : MemoryThemeStore()),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _theming.load();
+  }
+
+  @override
+  void dispose() {
+    _theming.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ThemeScope(
+    setting: _theming,
+    child: ValueListenableBuilder(
+      valueListenable: _theming,
+      builder: (context, mode, _) => _app(mode),
+    ),
+  );
+
+  Widget _app(ThemeMode mode) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Ciputra Hospital Helpdesk',
     // Aplikasi hanya berbahasa Indonesia, termasuk kalender dan teks bawaan.
@@ -51,98 +84,179 @@ class MyApp extends StatelessWidget {
         data: mediaQuery.copyWith(
           textScaler: _SlightlySmallerTextScaler(mediaQuery.textScaler),
         ),
-        child: child!,
+        child: _PaletteScope(setting: _theming, child: child!),
       );
     },
-    theme: ThemeData(
-      // Tema Dusk (lihat `DESIGN.md`) berlaku untuk seluruh aplikasi,
-      // termasuk Splash dan Login.
-      fontFamily: appFont,
-      colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: blue),
-      textTheme: const TextTheme(
-        titleLarge: TextStyle(
-          fontSize: 19,
-          height: 1.16,
-          fontWeight: FontWeight.w600,
-        ),
-        titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        bodyLarge: TextStyle(fontSize: 14),
-        bodyMedium: TextStyle(fontSize: 12),
-        bodySmall: TextStyle(fontSize: 11),
-        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-      ).apply(fontFamily: appFont),
-      scaffoldBackgroundColor: pageSurface,
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: HelpdeskPageTransitionsBuilder(),
-          TargetPlatform.windows: HelpdeskPageTransitionsBuilder(),
-          TargetPlatform.linux: HelpdeskPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        },
+    theme: _theme(AppPalette.light),
+    darkTheme: _theme(AppPalette.dark),
+    themeMode: mode,
+    // Palet berganti seketika, jadi tema Material tidak dianimasikan.
+    themeAnimationDuration: Duration.zero,
+    home: AnimatedSplashScreen(nextPage: HelpdeskSession(api: widget.api)),
+  );
+}
+
+/// Tema Material untuk satu palet. Getter warna membaca [palette], jadi palet
+/// itu dipasang sementara selama tema dibangun.
+ThemeData _theme(AppPalette colors) {
+  final active = palette;
+  palette = colors;
+  final theme = ThemeData(
+    // Tema Dusk (lihat `DESIGN.md`) berlaku untuk seluruh aplikasi,
+    // termasuk Splash dan Login.
+    fontFamily: appFont,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: blue,
+      brightness: colors.brightness,
+      primary: blue,
+      onPrimary: onColor(blue),
+      surface: pageSurface,
+      onSurface: ink,
+      onSurfaceVariant: muted,
+      error: danger,
+    ),
+    textTheme: const TextTheme(
+      titleLarge: TextStyle(
+        fontSize: 19,
+        height: 1.16,
+        fontWeight: FontWeight.w600,
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: mist,
-        border: UnderlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-          // Segmented control seperti baki: pilihan aktif adalah kartu
-          // terang di atas baki abu-abu, bukan blok berwarna.
-          side: const WidgetStatePropertyAll(BorderSide.none),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.selected) ? fieldFill : paperRaised,
-          ),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected) ? ink : muted,
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.field),
-            ),
-          ),
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: fieldFill,
-        surfaceTintColor: Colors.transparent,
-        shape: panelShape(),
-        titleTextStyle: AppText.intro,
-        contentTextStyle: AppText.body,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: ink,
-        contentTextStyle: const TextStyle(
-          color: Colors.white,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.field),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          textStyle: AppText.action,
-        ),
+      titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      bodyLarge: TextStyle(fontSize: 14),
+      bodyMedium: TextStyle(fontSize: 12),
+      bodySmall: TextStyle(fontSize: 11),
+      labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+    ).apply(fontFamily: appFont),
+    // Latar gradasi dipasang tiap halaman (transisi dan kerangka).
+    scaffoldBackgroundColor: Colors.transparent,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: HelpdeskPageTransitionsBuilder(),
+        TargetPlatform.windows: HelpdeskPageTransitionsBuilder(),
+        TargetPlatform.linux: HelpdeskPageTransitionsBuilder(),
+        TargetPlatform.iOS: HelpdeskCupertinoTransitionsBuilder(),
+        TargetPlatform.macOS: HelpdeskCupertinoTransitionsBuilder(),
+      },
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: mist,
+      border: UnderlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.field + 4),
+        borderSide: BorderSide.none,
       ),
     ),
-    home: AnimatedSplashScreen(nextPage: HelpdeskSession(api: api)),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        // Segmented control seperti baki: pilihan aktif adalah kartu
+        // terang di atas baki abu-abu, bukan blok berwarna.
+        side: WidgetStatePropertyAll(BorderSide(color: glassRim)),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? fieldFill : paperRaised,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? ink : muted,
+        ),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: fieldFill,
+      surfaceTintColor: Colors.transparent,
+      shape: panelShape(),
+      titleTextStyle: AppText.intro,
+      contentTextStyle: AppText.body,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: ink,
+      contentTextStyle: TextStyle(
+        color: onColor(ink),
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+      shape: panelShape(cut: AppRadius.field),
+    ),
+    filledButtonTheme: const FilledButtonThemeData(
+      style: ButtonStyle(backgroundBuilder: buttonSheen),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        textStyle: AppText.action,
+      ),
+    ),
   );
+  palette = active;
+  return theme;
+}
+
+/// Memasang palet terang atau gelap sesuai pilihan tema (default: tema HP). Banyak widget membaca
+/// warna langsung dari getter, bukan dari `Theme`, jadi saat tema berganti
+/// seluruh pohon di bawahnya ditandai untuk dibangun ulang. Keadaan layar
+/// (tab, isian, posisi gulir) tetap.
+class _PaletteScope extends StatefulWidget {
+  const _PaletteScope({required this.setting, required this.child});
+
+  final ThemeSetting setting;
+  final Widget child;
+
+  @override
+  State<_PaletteScope> createState() => _PaletteScopeState();
+}
+
+class _PaletteScopeState extends State<_PaletteScope>
+    with WidgetsBindingObserver {
+  AppPalette get _resolved {
+    final dark = switch (widget.setting.value) {
+      ThemeMode.light => false,
+      ThemeMode.dark => true,
+      ThemeMode.system =>
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.dark,
+    };
+    return dark ? AppPalette.dark : AppPalette.light;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    palette = _resolved;
+    widget.setting.addListener(_apply);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.setting.removeListener(_apply);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _apply();
+
+  void _apply() {
+    if (_resolved == palette) return;
+    palette = _resolved;
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _SlightlySmallerTextScaler extends TextScaler {
@@ -355,9 +469,9 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Latar putih di belakang navigator, agar celah saat halaman
+          // Latar di belakang navigator, agar celah saat halaman
           // bergeser tidak tampil hitam.
-          const ColoredBox(color: pageSurface),
+          DecoratedBox(decoration: helpdeskBackground),
           // Login ↔ Beranda (termasuk saat keluar) memudar silang.
           AnimatedSwitcher(
             duration: disableAnimations ? Duration.zero : AppMotion.swap,

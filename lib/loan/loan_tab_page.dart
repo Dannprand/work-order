@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -207,7 +205,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
               children: [
                 Semantics(
                   header: true,
-                  child: const Text('Semua peminjaman', style: AppText.section),
+                  child: Text('Semua peminjaman', style: AppText.section),
                 ),
                 Text(
                   [
@@ -255,7 +253,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
       ),
       const SectionTitle('Pinjaman saya'),
       if (mine.isEmpty)
-        const Text('Belum ada barang yang Anda pinjam.', style: AppText.meta)
+        Text('Belum ada barang yang Anda pinjam.', style: AppText.meta)
       else
         for (final (index, loan) in mine.indexed) ...[
           if (index > 0) const SizedBox(height: 8),
@@ -265,7 +263,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
       ?placeholder,
       if (placeholder == null)
         if (_assets.isEmpty)
-          const Text(
+          Text(
             'Semua barang sedang dipinjam atau dalam perawatan.',
             style: AppText.meta,
           )
@@ -327,10 +325,16 @@ class _Action extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
           children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: color,
-              child: Icon(icon, color: Colors.white, size: 22),
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.fromBorderSide(rimSide),
+                boxShadow: softShadows,
+              ),
+              child: Icon(icon, color: onColor(color), size: 22),
             ),
             const SizedBox(height: 6),
             Text(label, style: AppText.meta, textAlign: TextAlign.center),
@@ -358,15 +362,8 @@ class _Grow extends StatelessWidget {
   );
 }
 
-/// Bidang biru bersudut kanan atas besar, seperti kartu statistik Beranda.
-const _heroShape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.only(
-    topLeft: Radius.circular(AppRadius.card),
-    topRight: Radius.circular(48),
-    bottomLeft: Radius.circular(AppRadius.card),
-    bottomRight: Radius.circular(AppRadius.card),
-  ),
-);
+/// Bidang biru squircle, seperti kartu statistik Beranda.
+ShapeBorder get _heroShape => raisedShape(AppRadius.overview);
 
 /// Cincin sebaran: tiap irisan satu warna, celah tipis di antaranya.
 class _RingPainter extends CustomPainter {
@@ -379,35 +376,10 @@ class _RingPainter extends CustomPainter {
   final List<({Color color, int value})> slices;
   final double progress;
   final Color track;
-  static const width = 14.0;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(width / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
-    final visible = [
-      for (final slice in slices)
-        if (slice.value > 0) slice,
-    ];
-    final total = visible.fold(0, (sum, slice) => sum + slice.value);
-    if (total == 0) return;
-    final gap = visible.length > 1 ? 0.06 : 0.0;
-    var start = -math.pi / 2;
-    for (final slice in visible) {
-      final sweep = math.pi * 2 * slice.value / total * progress;
-      canvas.drawArc(
-        rect,
-        start,
-        math.max(0, sweep - gap),
-        false,
-        paint..color = slice.color,
-      );
-      start += sweep;
-    }
-  }
+  void paint(Canvas canvas, Size size) =>
+      paintRing(canvas, size, slices: slices, progress: progress, track: track);
 
   @override
   bool shouldRepaint(_RingPainter old) =>
@@ -426,7 +398,7 @@ class _StockHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     key: const ValueKey('loan-stock-card'),
-    color: blue,
+    color: deepFill(blue),
     elevation: cardElevation,
     shadowColor: cardShadow,
     shape: _heroShape,
@@ -581,10 +553,10 @@ class _KindTile extends StatelessWidget {
           : '$kind: $ready unit siap dipinjam',
       button: !owned,
       excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Ink(
-          decoration: cardSurface,
+      child: DecoratedBox(
+        decoration: cardSurface,
+        child: Material(
+          type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
             customBorder: cardShape,
@@ -711,7 +683,7 @@ class _LoanFlow extends StatelessWidget {
             children: [
               for (final (index, status) in _steps.indexed) ...[
                 if (index > 0)
-                  const ExcludeSemantics(
+                  ExcludeSemantics(
                     child: Icon(
                       Icons.chevron_right_rounded,
                       size: 18,
@@ -722,10 +694,7 @@ class _LoanFlow extends StatelessWidget {
                   child: MergeSemantics(
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-                      decoration: BoxDecoration(
-                        color: status.tint,
-                        borderRadius: BorderRadius.circular(AppRadius.compact),
-                      ),
+                      decoration: raisedBox(status.tint),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -764,7 +733,7 @@ class _LoanFlow extends StatelessWidget {
             child: Row(
               spacing: 8,
               children: [
-                const Icon(Icons.schedule_rounded, size: 18, color: danger),
+                Icon(Icons.schedule_rounded, size: 18, color: danger),
                 Expanded(
                   child: Text(
                     'Terlambat dikembalikan',
@@ -787,7 +756,7 @@ class _DepartmentBars extends StatelessWidget {
 
   final Map<String, int> counts;
 
-  static const _palette = [blue, apricot, success, navy];
+  static List<Color> get _palette => [blue, apricot, success, navy];
 
   @override
   Widget build(BuildContext context) {
@@ -860,7 +829,7 @@ class _BorrowHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     key: const ValueKey('loan-borrow-card'),
-    color: blue,
+    color: deepFill(blue),
     elevation: cardElevation,
     shadowColor: cardShadow,
     shape: _heroShape,
@@ -903,7 +872,7 @@ class _BorrowHero extends StatelessWidget {
             onPressed: onBorrow,
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
-              foregroundColor: blue,
+              foregroundColor: deepFill(blue),
               minimumSize: const Size(0, 46),
               textStyle: AppText.action,
             ),

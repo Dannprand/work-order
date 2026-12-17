@@ -369,7 +369,6 @@ class _RequestListPageState extends State<_RequestListPage> {
             ? null
             : CreateTicketMenu(
                 controller: widget.controller,
-                onLoans: () => widget.onNavigate(4),
                 onCreated: () {
                   if (mounted) _resetFilters();
                 },

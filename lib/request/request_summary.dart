@@ -31,7 +31,7 @@ class RequestSummary extends StatelessWidget {
         children: [
           _FigureCard(
             width: 176,
-            color: blue,
+            color: deepFill(blue),
             top: DefaultTextStyle.merge(
               style: AppText.meta.copyWith(color: Colors.white),
               child: heading,
@@ -109,15 +109,7 @@ class _FigureCard extends StatelessWidget {
       color: color,
       elevation: cardElevation,
       shadowColor: cardShadow,
-      // Sudut kanan atas lebih besar, seperti tajuk fasad.
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(AppRadius.card),
-          topRight: Radius.circular(34),
-          bottomLeft: Radius.circular(AppRadius.card),
-          bottomRight: Radius.circular(AppRadius.card),
-        ),
-      ),
+      shape: raisedShape(AppRadius.card),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

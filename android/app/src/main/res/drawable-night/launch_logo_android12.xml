@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon splash Android 12+ di mode gelap: ukuran sama, warna terang. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="16%">
+    <bitmap
+        android:src="@drawable/launch_logo"
+        android:tint="#EEF3F9" />
+</inset>

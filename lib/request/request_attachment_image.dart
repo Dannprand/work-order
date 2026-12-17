@@ -43,7 +43,7 @@ class _RequestAttachmentImageState extends State<RequestAttachmentImage> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return _transition(
-            _placeholder(const Icon(Icons.broken_image_outlined, color: muted)),
+            _placeholder(Icon(Icons.broken_image_outlined, color: muted)),
           );
         }
         if (!snapshot.hasData) {

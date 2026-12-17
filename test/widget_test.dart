@@ -17,6 +17,7 @@ import 'package:helpdesk/inventory/facility_inventory_pages.dart';
 import 'package:helpdesk/loan/loan_pages.dart';
 import 'package:helpdesk/loan/loan_tab_page.dart';
 import 'package:helpdesk/main.dart';
+import 'package:helpdesk/shared/theme_setting.dart';
 import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
 import 'package:helpdesk/request/request_detail_page.dart';
@@ -32,7 +33,7 @@ import 'package:helpdesk/shared/design_system.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
 import 'package:helpdesk/shared/ui.dart'
-    show CountBadge, PanelRow, TicketShape, pushPage;
+    show CountBadge, PanelRow, SlipShape, pushPage;
 import 'package:helpdesk/home/home_page.dart';
 
 import 'fake_backend.dart';
@@ -125,6 +126,85 @@ Color? _filterColor(WidgetTester tester) =>
         .color;
 
 void main() {
+  testWidgets('Sakelar mode gelap di Profil disimpan dan bisa ikut HP lagi', (
+    tester,
+  ) async {
+    _tallView(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    final store = MemoryThemeStore();
+    await tester.pumpWidget(
+      MyApp(api: FakeBackend().client(), themeStore: store),
+    );
+    await tester.pumpAndSettle();
+    await _login(tester);
+    await _openTab(tester, 'Profil');
+
+    Color? navColor() =>
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).indicatorColor;
+    expect(navColor(), AppPalette.light.blue);
+
+    await _tapVisible(tester, find.byKey(const ValueKey('theme-switch')));
+    await tester.pumpAndSettle();
+    expect(store.mode, ThemeMode.dark);
+    expect(navColor(), AppPalette.dark.blue);
+
+    await _tapVisible(tester, find.text('Ikuti pengaturan HP'));
+    await tester.pumpAndSettle();
+    expect(store.mode, ThemeMode.system);
+    expect(navColor(), AppPalette.light.blue);
+  });
+
+  testWidgets('Pilihan tema tersimpan dipakai saat dibuka lagi', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(
+      MyApp(
+        api: FakeBackend().client(),
+        themeStore: MemoryThemeStore(ThemeMode.dark),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(palette, AppPalette.dark);
+  });
+
+  testWidgets('Tema mengikuti HP dan berganti tanpa kehilangan halaman', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpWidget(MyApp(api: FakeBackend().client()));
+    await tester.pumpAndSettle();
+    await _login(tester);
+    await _openTab(tester, 'Tiket');
+
+    Color? navColor() =>
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).indicatorColor;
+    expect(navColor(), AppPalette.light.blue);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(navColor(), AppPalette.dark.blue);
+    expect(find.text('Tiket saya'), findsWidgets);
+
+    for (final tab in ['Beranda', 'Tugas', 'Pinjam', 'Profil']) {
+      await _openTab(tester, tab);
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(navColor(), AppPalette.light.blue);
+  });
+
   group('Sesi tersimpan', () {
     Future<void> openApp(WidgetTester tester, TokenStore store) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -351,8 +431,8 @@ void main() {
 
     await _openTab(tester, 'Beranda');
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(navigation.indicatorColor, Colors.transparent);
-    expect(navigation.height, 56);
+    expect(navigation.indicatorColor, blue);
+    expect(navigation.height, 64);
     // Tab kelima, Pinjam, untuk semua pengguna.
     expect(navigation.destinations, hasLength(5));
 
@@ -371,7 +451,7 @@ void main() {
     final requestCard = find.byKey(const ValueKey('request-card-3'));
     expectOnlyStatusIcons(requestCard);
     // Kartu tiket berbentuk karcis (coakan dan garis putus).
-    expect(tester.widget<Material>(requestCard).shape, isA<TicketShape>());
+    expect(tester.widget<Material>(requestCard).shape, isA<SlipShape>());
     expect(
       find.byKey(const ValueKey('request-card-facility-2')),
       findsOneWidget,
@@ -782,12 +862,15 @@ void main() {
 
     await tester.tap(find.text('Email profil'));
     await tester.pumpAndSettle();
-    final editSheet = tester.widget<Container>(
-      find.byKey(const ValueKey('profile-edit-sheet')),
+    final editSheet = tester.widget<ClipRSuperellipse>(
+      find.ancestor(
+        of: find.byKey(const ValueKey('profile-edit-sheet')),
+        matching: find.byType(ClipRSuperellipse),
+      ),
     );
     expect(
-      (editSheet.decoration! as BoxDecoration).borderRadius,
-      const BorderRadius.vertical(top: Radius.circular(20)),
+      editSheet.borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
     );
     final emailField = find.byKey(const ValueKey('profile-edit-field'));
     final passwordField = find.byKey(const ValueKey('profile-password-field'));
