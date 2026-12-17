@@ -277,9 +277,7 @@ class _RequestListPageState extends State<_RequestListPage> {
 
   Widget _searchFilterBar() => SearchFilterBar(
     controller: _searchController,
-    hint: _isAssigned
-        ? 'Cari judul, nomor WO atau pengirim'
-        : 'Cari judul, nomor WO atau petugas',
+    hint: _isAssigned ? 'Cari judul atau pengirim' : 'Cari judul atau petugas',
     fieldKey: const ValueKey('request-search-field'),
     filterKey: const ValueKey('request-filter-button'),
     filterTooltip: 'Filter status dan kategori',

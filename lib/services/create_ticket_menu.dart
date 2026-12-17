@@ -24,14 +24,62 @@ class CreateTicketMenu extends StatefulWidget {
   State<CreateTicketMenu> createState() => _CreateTicketMenuState();
 }
 
-class _CreateTicketMenuState extends State<CreateTicketMenu> {
+class _CreateTicketMenuState extends State<CreateTicketMenu>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _menu = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 180),
+  );
   bool _open = false;
 
-  void _toggle() => setState(() => _open = !_open);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.disableAnimationsOf(context);
+    _menu.duration = Duration(milliseconds: still ? 0 : 320);
+    _menu.reverseDuration = Duration(milliseconds: still ? 0 : 180);
+  }
+
+  @override
+  void dispose() {
+    _menu.dispose();
+    super.dispose();
+  }
+
+  void _setOpen(bool open) {
+    setState(() => _open = open);
+    open ? _menu.forward() : _menu.reverse();
+  }
+
+  void _toggle() => _setOpen(!_open);
 
   void _pick(VoidCallback action) {
-    setState(() => _open = false);
+    _setOpen(false);
     action();
+  }
+
+  /// Meletup dari arah tombol plus. Pilihan terdekat (urutan 0) muncul
+  /// lebih dulu, yang lain menyusul.
+  Widget _pop(int order, int count, Widget child) {
+    final start = count < 2 ? 0.0 : 0.4 * order / (count - 1);
+    final animation = CurvedAnimation(
+      parent: _menu,
+      curve: Interval(start, start + 0.6, curve: Curves.easeOutBack),
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      // easeOutBack melewati 1, opasitas tidak boleh.
+      opacity: CurvedAnimation(
+        parent: _menu,
+        curve: Interval(start, start + 0.3),
+      ),
+      child: ScaleTransition(
+        alignment: Alignment.centerRight,
+        scale: Tween(begin: 0.4, end: 1.0).animate(animation),
+        child: child,
+      ),
+    );
   }
 
   Widget _option({
@@ -57,9 +105,30 @@ class _CreateTicketMenuState extends State<CreateTicketMenu> {
   @override
   Widget build(BuildContext context) {
     final units = widget.controller.serviceUnits;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
+    final options = [
+      for (final unit in units)
+        _option(
+          key: ValueKey('create-unit-${unit.name}'),
+          label: 'Tiket ke ${unit.name}',
+          icon: unit.icon,
+          color: unitColor(unit),
+          onTap: () => startNewTicket(
+            context,
+            widget.controller,
+            unit: unit,
+            onCreated: widget.onCreated,
+          ),
+        ),
+      if (units.isEmpty)
+        const Text('Belum ada unit yang menerima tiket.', style: AppText.meta),
+      _option(
+        label: 'Pinjam barang',
+        icon: Icons.inventory_2_outlined,
+        color: stone,
+        onTap: () =>
+            pushPage(context, LoanCatalogPage(controller: widget.controller)),
+      ),
+    ];
     // Tombol kembali menutup menu lebih dulu.
     return PopScope(
       canPop: !_open,
@@ -76,7 +145,12 @@ class _CreateTicketMenuState extends State<CreateTicketMenu> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _toggle,
-                  child: ColoredBox(color: pageSurface.withValues(alpha: 0.85)),
+                  child: FadeTransition(
+                    opacity: _menu,
+                    child: ColoredBox(
+                      color: pageSurface.withValues(alpha: 0.85),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -89,51 +163,21 @@ class _CreateTicketMenuState extends State<CreateTicketMenu> {
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: 10,
               children: [
-                AnimatedSwitcher(
-                  duration: duration,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, 0.15),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: !_open
+                AnimatedBuilder(
+                  animation: _menu,
+                  // Tetap ada selama animasi tutup, lalu dibuang.
+                  builder: (context, _) => !_open && _menu.isDismissed
                       ? const SizedBox.shrink()
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           spacing: 10,
                           children: [
-                            for (final unit in units)
-                              _option(
-                                key: ValueKey('create-unit-${unit.name}'),
-                                label: 'Tiket ke ${unit.name}',
-                                icon: unit.icon,
-                                color: unitColor(unit),
-                                onTap: () => startNewTicket(
-                                  context,
-                                  widget.controller,
-                                  unit: unit,
-                                  onCreated: widget.onCreated,
-                                ),
+                            for (final (index, option) in options.indexed)
+                              _pop(
+                                options.length - 1 - index,
+                                options.length,
+                                option,
                               ),
-                            if (units.isEmpty)
-                              const Text(
-                                'Belum ada unit yang menerima tiket.',
-                                style: AppText.meta,
-                              ),
-                            _option(
-                              label: 'Pinjam barang',
-                              icon: Icons.inventory_2_outlined,
-                              color: stone,
-                              onTap: () => pushPage(
-                                context,
-                                LoanCatalogPage(controller: widget.controller),
-                              ),
-                            ),
                           ],
                         ),
                 ),
@@ -149,7 +193,7 @@ class _CreateTicketMenuState extends State<CreateTicketMenu> {
                   ),
                   icon: AnimatedRotation(
                     turns: _open ? 0.125 : 0,
-                    duration: duration,
+                    duration: _menu.duration!,
                     child: const Icon(Icons.add_rounded, size: 28),
                   ),
                 ),

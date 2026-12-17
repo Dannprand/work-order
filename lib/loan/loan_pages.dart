@@ -259,11 +259,20 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
               FilledButton(
                 onPressed: _selected.isEmpty ? null : _apply,
                 style: primaryButton(),
-                child: Text(
-                  _selected.isEmpty
-                      ? 'Pilih barang yang akan dipinjam'
-                      : 'Ajukan peminjaman (${_selected.length} barang)',
-                ),
+                child: _selected.isEmpty
+                    ? const Text('Pilih barang yang akan dipinjam')
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          const Flexible(child: Text('Ajukan peminjaman')),
+                          CountBadge(
+                            _selected.length,
+                            label: 'barang',
+                            onColor: true,
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -738,7 +747,10 @@ class LoanDetailPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     InlineNotice(guide, icon: Icons.info_outline_rounded),
                   ],
-                  SectionTitle('Barang (${loan.items.length})'),
+                  SectionTitle(
+                    'Barang',
+                    badge: CountBadge(loan.items.length, label: 'barang'),
+                  ),
                   InfoCard(
                     children: [
                       for (final (index, line) in loan.items.indexed) ...[

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'design_system.dart';
+import 'ui.dart' show TicketShape, cardShadow;
 
 typedef ProcessingOperation = FutureOr<void> Function();
 typedef ProcessingAction = Future<void> Function(ProcessingOperation operation);
@@ -42,103 +43,135 @@ class ProcessingLoadingScreen extends StatefulWidget {
 
 class _ProcessingLoadingScreenState extends State<ProcessingLoadingScreen>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _rotationController = AnimationController(
+  late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
   );
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MediaQuery.of(context).disableAnimations) {
-      _rotationController.stop();
-    } else if (!_rotationController.isAnimating) {
-      _rotationController.repeat();
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat();
     }
   }
 
   @override
   void dispose() {
-    _rotationController.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    key: const ValueKey('processing-loading-screen'),
-    fit: StackFit.expand,
-    children: [
-      const ModalBarrier(dismissible: false, color: processingScrim),
-      Center(
-        child: Semantics(
-          container: true,
-          liveRegion: true,
-          label: 'Sedang memproses permintaan',
-          // Lambang membesar lembut saat overlay muncul, bersamaan dengan
-          // pudar masuk lapisan di belakangnya.
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(
-              begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0.88,
-              end: 1,
-            ),
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutCubic,
-            builder: (context, scale, child) =>
-                Transform.scale(scale: scale, child: child),
-            child: SizedBox.square(
-              dimension: 92,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  RotationTransition(
-                    key: const ValueKey('loading-spinner'),
-                    // Linear agar sambungan antar putaran tidak tersentak.
-                    turns: _rotationController,
-                    child: const RepaintBoundary(
-                      child: CustomPaint(
-                        size: Size.square(92),
-                        painter: _LoadingSpinnerPainter(),
+  Widget build(BuildContext context) {
+    // Potongan bawah ikut membesar bersama skala teks.
+    final stub = math.max(44.0, MediaQuery.textScalerOf(context).scale(44));
+    return Stack(
+      key: const ValueKey('processing-loading-screen'),
+      fit: StackFit.expand,
+      children: [
+        const ModalBarrier(dismissible: false, color: processingScrim),
+        Center(
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            label: 'Sedang memproses permintaan',
+            excludeSemantics: true,
+            // Karcis membesar lembut saat overlay muncul, bersamaan dengan
+            // pudar masuk lapisan di belakangnya.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(
+                begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0.88,
+                end: 1,
+              ),
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              // Bentuk karcis yang sama dengan kartu di seluruh aplikasi.
+              child: Material(
+                color: pageSurface,
+                elevation: 8,
+                shadowColor: cardShadow,
+                shape: TicketShape(stub: stub),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  width: 168,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Image.asset(
+                          'assets/images/helpdesk_logo_icon.png',
+                          key: const ValueKey('loading-logo'),
+                          height: 60,
+                          fit: BoxFit.contain,
+                        ),
                       ),
-                    ),
+                      Container(
+                        height: stub,
+                        color: softBlue,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Memproses',
+                              style: AppText.action.copyWith(color: ink),
+                            ),
+                            const SizedBox(width: 10),
+                            _LoadingDots(_pulse),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  Image.asset(
-                    'assets/images/helpdesk_logo_icon.png',
-                    key: const ValueKey('loading-logo'),
-                    width: 54,
-                    height: 54,
-                    fit: BoxFit.contain,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
-class _LoadingSpinnerPainter extends CustomPainter {
-  const _LoadingSpinnerPainter();
+/// Tiga titik warna aplikasi yang bergiliran membesar.
+class _LoadingDots extends StatelessWidget {
+  const _LoadingDots(this.pulse);
+
+  final Animation<double> pulse;
+
+  static const _colors = [blue, apricot, success];
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide / 2 - 3;
-    final bounds = Rect.fromCircle(center: center, radius: radius);
-    final trackPaint = Paint()
-      ..color = softBlue
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-    final spinnerPaint = Paint()
-      ..color = blue
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, trackPaint);
-    canvas.drawArc(bounds, -math.pi / 2, math.pi / 2, false, spinnerPaint);
-  }
-
-  @override
-  bool shouldRepaint(_LoadingSpinnerPainter oldDelegate) => false;
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: pulse,
+    builder: (context, child) => Row(
+      key: const ValueKey('loading-dots'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        for (final (index, color) in _colors.indexed)
+          Transform.scale(
+            // Tiap titik tertinggal seperlima putaran dari titik sebelumnya.
+            scale:
+                0.65 +
+                0.35 *
+                    math.max(
+                      0,
+                      math.sin((pulse.value - index * 0.2) * 2 * math.pi),
+                    ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: const SizedBox.square(dimension: 8),
+            ),
+          ),
+      ],
+    ),
+  );
 }

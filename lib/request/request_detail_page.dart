@@ -159,7 +159,6 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                         name: ticket.requestedBy,
                         department: assigned ? ticket.department : null,
                         departmentLabel: 'Departemen asal',
-                        accent: accent,
                         tint: softBlue,
                       ),
                       const SizedBox(height: 8),
@@ -168,7 +167,6 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                         name: ticket.assignee,
                         department: assigned ? null : ticket.department,
                         departmentLabel: 'Departemen tujuan',
-                        accent: accent,
                         tint: successTint,
                       ),
                       cardDivider,
@@ -185,10 +183,9 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                           const Expanded(
                             child: _CardHeading('Lampiran dari pengirim'),
                           ),
-                          Tag(
-                            '${ticket.attachments.length} gambar',
-                            color: muted,
-                            tint: mist,
+                          CountBadge(
+                            ticket.attachments.length,
+                            label: 'gambar',
                           ),
                         ],
                       ),
@@ -408,7 +405,6 @@ class _PartyRow extends StatelessWidget {
   const _PartyRow({
     required this.label,
     required this.name,
-    required this.accent,
     required this.departmentLabel,
     required this.tint,
     this.department,
@@ -416,7 +412,6 @@ class _PartyRow extends StatelessWidget {
 
   final String label;
   final String name;
-  final Color accent;
   final Color tint;
   final String departmentLabel;
   final String? department;
@@ -431,7 +426,8 @@ class _PartyRow extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PersonAvatar(name: name, color: accent),
+        // Putih dan abu agar tidak bersaing dengan warna kotaknya.
+        PersonAvatar(name: name, color: muted, background: pageSurface),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

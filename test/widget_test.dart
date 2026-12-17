@@ -29,7 +29,8 @@ import 'package:helpdesk/shared/animated_splash_screen.dart';
 import 'package:helpdesk/shared/design_system.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
-import 'package:helpdesk/shared/ui.dart' show PanelRow, TicketShape, pushPage;
+import 'package:helpdesk/shared/ui.dart'
+    show CountBadge, PanelRow, TicketShape, pushPage;
 import 'package:helpdesk/home/home_page.dart';
 
 import 'fake_backend.dart';
@@ -75,6 +76,12 @@ Future<void> _pushFrom(WidgetTester tester, Widget page) async {
   await tester.tap(find.text('Halaman awal'));
   await tester.pumpAndSettle();
 }
+
+/// Badge jumlah [count] untuk benda [label].
+Finder _badge(int count, String label) => find.byWidgetPredicate(
+  (widget) =>
+      widget is CountBadge && widget.count == count && widget.label == label,
+);
 
 void _tallView(WidgetTester tester) {
   tester.view.devicePixelRatio = 1;
@@ -476,7 +483,7 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('0 gambar'), findsOneWidget);
+    expect(_badge(0, 'gambar'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Chat dengan petugas'),
       300,
@@ -541,7 +548,7 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
-    expect(find.text('3 gambar'), findsOneWidget);
+    expect(_badge(3, 'gambar'), findsOneWidget);
     await tester.drag(
       find.byKey(const ValueKey('attachment-image')),
       const Offset(-200, 0),
@@ -894,10 +901,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('loan-asset-2')));
     await tester.tap(find.byKey(const ValueKey('loan-asset-3')));
     await tester.pump();
-    await tester.tap(find.text('Ajukan peminjaman (2 barang)'));
+    // Jumlah barang terpilih tampil sebagai badge di tombol.
+    expect(_badge(2, 'barang'), findsOneWidget);
+    await tester.tap(find.text('Ajukan peminjaman'));
     await tester.pumpAndSettle();
 
-    final submit = find.widgetWithText(FilledButton, 'Ajukan peminjaman');
+    // Tombol di katalog bertulisan sama; yang di lembar isian paling atas.
+    final submit = find.widgetWithText(FilledButton, 'Ajukan peminjaman').last;
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('Bagian ini wajib diisi.'), findsOneWidget);

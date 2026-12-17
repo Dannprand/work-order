@@ -53,10 +53,15 @@ class NotificationsPage extends StatelessWidget {
   Widget _summary(int unread) => SliverPadding(
     padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 12),
     sliver: SliverToBoxAdapter(
-      child: Text(
-        unread > 0 ? '$unread belum dibaca' : 'Semua sudah dibaca',
-        style: AppText.section,
-      ),
+      child: unread > 0
+          ? Row(
+              spacing: 8,
+              children: [
+                const Text('Belum dibaca', style: AppText.section),
+                CountBadge(unread, label: 'notifikasi'),
+              ],
+            )
+          : const Text('Semua sudah dibaca', style: AppText.section),
     ),
   );
 

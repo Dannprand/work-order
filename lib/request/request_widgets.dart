@@ -15,11 +15,15 @@ class PersonAvatar extends StatelessWidget {
     required this.name,
     required this.color,
     this.radius = 19,
+    this.background,
   });
 
   final String name;
   final Color color;
   final double radius;
+
+  /// Kosong berarti basuhan tipis dari [color].
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,7 @@ class PersonAvatar extends StatelessWidget {
     return ExcludeSemantics(
       child: CircleAvatar(
         radius: radius,
-        backgroundColor: color.withValues(alpha: 0.12),
+        backgroundColor: background ?? color.withValues(alpha: 0.12),
         child: Text(
           initials,
           style: TextStyle(

@@ -18,9 +18,10 @@ void pushPage(BuildContext context, Widget page) =>
 
 /// Judul bagian sederhana di antara kartu.
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.top = 20});
+  const SectionTitle(this.text, {super.key, this.top = 20, this.badge});
 
   final String text;
+  final Widget? badge;
   final double top;
 
   @override
@@ -29,7 +30,51 @@ class SectionTitle extends StatelessWidget {
     child: Semantics(
       header: true,
       // Judul bagian setingkat di bawah judul halaman, seperti Wise.
-      child: Text(text, style: AppText.section.copyWith(fontSize: 16)),
+      child: Row(
+        spacing: 8,
+        children: [
+          Flexible(
+            child: Text(text, style: AppText.section.copyWith(fontSize: 16)),
+          ),
+          ?badge,
+        ],
+      ),
+    ),
+  );
+}
+
+/// Jumlah dalam lingkaran, pengganti "(n)" di luar filter. Warnanya sama di
+/// semua tempat; [onColor] membalik warna bila diletakkan di bidang biru.
+class CountBadge extends StatelessWidget {
+  const CountBadge(
+    this.count, {
+    super.key,
+    required this.label,
+    this.onColor = false,
+  });
+
+  final int count;
+
+  /// Benda yang dihitung, dibacakan pembaca layar bersama angkanya.
+  final String label;
+  final bool onColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    decoration: ShapeDecoration(
+      color: onColor ? Colors.white : blue,
+      shape: const StadiumBorder(),
+    ),
+    child: Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Text(
+        '$count',
+        semanticsLabel: '$count $label',
+        style: AppText.action.copyWith(color: onColor ? blue : Colors.white),
+      ),
     ),
   );
 }
