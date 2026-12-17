@@ -94,7 +94,7 @@ class _TicketTransferSheetState extends State<TicketTransferSheet> {
     String Function(StaffMember)? labelOf,
   }) => Wrap(
     spacing: 8,
-    runSpacing: 8,
+    runSpacing: 0,
     children: [
       for (final person in people)
         FilterChoiceChip(
@@ -214,7 +214,7 @@ class _TicketPrioritySheetState extends State<TicketPrioritySheet> {
     children: [
       Wrap(
         spacing: 8,
-        runSpacing: 8,
+        runSpacing: 0,
         children: [
           for (final urgency in ticketPriorities)
             FilterChoiceChip(

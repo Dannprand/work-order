@@ -688,39 +688,41 @@ class FormSection extends StatelessWidget {
   );
 }
 
-OutlineInputBorder _fieldBorder(Color color, [double width = 1]) =>
-    OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      borderSide: BorderSide(color: color, width: width),
+UnderlineInputBorder _fieldBorder([BorderSide side = BorderSide.none]) =>
+    UnderlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: side,
     );
 
-/// Gaya isian standar: sudut kecil, isi putih, tepi tipis `ruleStrong` 1 px
-/// agar ringan; fokus biru 1.5 px. Label tetap `muted` sehingga isian
-/// tetap mudah dikenali.
-InputDecoration fieldStyle(String label, {String? hint, Widget? suffixIcon}) =>
-    InputDecoration(
-      labelText: label,
-      hintText: hint,
-      suffixIcon: suffixIcon,
-      alignLabelWithHint: true,
-      counterText: '',
-      errorMaxLines: 2,
-      labelStyle: AppText.bodySmall.copyWith(color: muted),
-      floatingLabelStyle: AppText.bodySmall.copyWith(
-        color: accentBlue,
-        fontWeight: FontWeight.w600,
-      ),
-      hintStyle: AppText.bodySmall.copyWith(color: muted),
-      errorStyle: AppText.meta.copyWith(color: danger),
-      filled: true,
-      fillColor: fieldFill,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      border: _fieldBorder(ruleStrong),
-      enabledBorder: _fieldBorder(ruleStrong),
-      focusedBorder: _fieldBorder(accentBlue, 1.5),
-      errorBorder: _fieldBorder(danger),
-      focusedErrorBorder: _fieldBorder(danger, 1.5),
-    );
+/// Gaya isian standar, senada dengan kolom cari: isi `mist` tanpa tepi,
+/// garis bawah hanya muncul saat fokus atau salah.
+InputDecoration fieldStyle(
+  String label, {
+  String? hint,
+  Widget? suffixIcon,
+}) => InputDecoration(
+  labelText: label,
+  hintText: hint,
+  suffixIcon: suffixIcon,
+  alignLabelWithHint: true,
+  counterText: '',
+  errorMaxLines: 2,
+  labelStyle: AppText.bodySmall.copyWith(color: muted),
+  floatingLabelStyle: AppText.bodySmall.copyWith(
+    color: accentBlue,
+    fontWeight: FontWeight.w600,
+  ),
+  hintStyle: AppText.bodySmall.copyWith(color: muted),
+  errorStyle: AppText.meta.copyWith(color: danger),
+  filled: true,
+  fillColor: mist,
+  contentPadding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+  border: _fieldBorder(),
+  enabledBorder: _fieldBorder(),
+  focusedBorder: _fieldBorder(const BorderSide(color: accentBlue, width: 2)),
+  errorBorder: _fieldBorder(const BorderSide(color: danger)),
+  focusedErrorBorder: _fieldBorder(const BorderSide(color: danger, width: 2)),
+);
 
 /// Gaya kolom cari: ikon kaca pembesar dan petunjuk singkat.
 InputDecoration searchFieldStyle(
@@ -746,6 +748,48 @@ OutlineInputBorder _searchBorder(BorderSide side) => OutlineInputBorder(
   borderRadius: BorderRadius.circular(24),
   borderSide: side,
 );
+
+/// Tombol filter bulat; terisi warna aksen selama ada filter aktif.
+class FilterButton extends StatelessWidget {
+  const FilterButton({
+    super.key,
+    this.surfaceKey,
+    required this.tooltip,
+    required this.onPressed,
+    this.activeFilters = 0,
+    this.accent = accentBlue,
+  });
+
+  /// Kunci bidang bulatnya, tempat warna aktif berada.
+  final Key? surfaceKey;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final int activeFilters;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = activeFilters > 0;
+    return Container(
+      key: surfaceKey,
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: active ? accent : mist,
+        shape: BoxShape.circle,
+      ),
+      child: Semantics(
+        value: active ? '$activeFilters filter aktif' : null,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: const Icon(Icons.tune_rounded, size: 21),
+          color: active ? Colors.white : accent,
+        ),
+      ),
+    );
+  }
+}
 
 /// Bilah cari dan filter bersama (pola tab Tiket dan Tugas): kolom cari
 /// selebar sisa ruang, lalu tombol filter bulat di sebelahnya. Tombol terisi
@@ -787,7 +831,6 @@ class SearchFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final active = activeFilters > 0;
     return Row(
       children: [
         Expanded(
@@ -818,23 +861,12 @@ class SearchFilterBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Container(
-          key: filterKey,
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: active ? accent : mist,
-            shape: BoxShape.circle,
-          ),
-          child: Semantics(
-            value: active ? '$activeFilters filter aktif' : null,
-            child: IconButton(
-              tooltip: filterTooltip,
-              onPressed: onFilter,
-              icon: const Icon(Icons.tune_rounded, size: 21),
-              color: active ? Colors.white : accent,
-            ),
-          ),
+        FilterButton(
+          surfaceKey: filterKey,
+          tooltip: filterTooltip,
+          onPressed: onFilter,
+          activeFilters: activeFilters,
+          accent: accent,
         ),
       ],
     );
@@ -874,7 +906,7 @@ class FilterGroup<T> extends StatelessWidget {
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 0,
           children: [
             if (allLabel case final all?)
               FilterChoiceChip(
@@ -891,53 +923,6 @@ class FilterGroup<T> extends StatelessWidget {
               ),
           ],
         ),
-      ],
-    ),
-  );
-}
-
-/// Chip status cepat di bawah [SearchFilterBar]: satu ketukan menyaring
-/// daftar. Pilihan yang sama juga ada di lembar filter.
-class StatusChipRow<T> extends StatelessWidget {
-  const StatusChipRow({
-    super.key,
-    required this.options,
-    required this.selected,
-    required this.label,
-    required this.onSelect,
-    this.allLabel = 'Semua',
-    this.optionKey,
-  });
-
-  final List<T> options;
-  final T? selected;
-  final String Function(T) label;
-  final ValueChanged<T?> onSelect;
-
-  /// Null bila salah satu pilihan sudah berarti "semua".
-  final String? allLabel;
-  final Key Function(T)? optionKey;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        if (allLabel case final all?)
-          FilterChoiceChip(
-            label: all,
-            selected: selected == null,
-            onSelected: () => onSelect(null),
-          ),
-        for (final option in options)
-          FilterChoiceChip(
-            key: optionKey?.call(option),
-            label: label(option),
-            selected: selected == option,
-            onSelected: () => onSelect(option),
-          ),
       ],
     ),
   );

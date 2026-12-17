@@ -457,42 +457,72 @@ class LoanManagePage extends StatefulWidget {
 class _LoanManagePageState extends State<LoanManagePage> {
   LoanStatus? _filter;
 
+  int _count(LoanStatus status) =>
+      widget.controller.loans.where((loan) => loan.status == status).length;
+
+  Future<void> _openFilter() async {
+    var selected = _filter;
+    final applied = await showSheet<bool>(
+      context,
+      StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SheetFrame(
+          title: 'Filter peminjaman',
+          children: [
+            FilterGroup<LoanStatus>(
+              title: 'Status',
+              options: [
+                for (final status in LoanStatus.values)
+                  if (_count(status) > 0) status,
+              ],
+              selected: selected,
+              allLabel: 'Semua (${widget.controller.loans.length})',
+              label: (status) => '${status.label} (${_count(status)})',
+              onSelect: (value) => setSheetState(() => selected = value),
+            ),
+            FilterSheetActions(
+              onReset: () => setSheetState(() => selected = null),
+              onApply: () => Navigator.pop(sheetContext, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (applied == true && mounted) setState(() => _filter = selected);
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
     builder: (context, _) {
       final all = widget.controller.loans;
-      int count(LoanStatus status) =>
-          all.where((loan) => loan.status == status).length;
-      final statuses = [
-        for (final status in LoanStatus.values)
-          if (count(status) > 0) status,
+      final shown = [
+        for (final loan in all)
+          if (_filter == null || loan.status == _filter) loan,
       ];
       return RequestPageShell(
         title: 'Kelola peminjaman',
         body: _LoanList(
           controller: widget.controller,
           showBorrower: true,
-          loans: [
-            for (final loan in all)
-              if (_filter == null || loan.status == _filter) loan,
-          ],
+          loans: shown,
           header: [
-            Wrap(
+            Row(
               spacing: 8,
-              runSpacing: 8,
               children: [
-                FilterChoiceChip(
-                  label: 'Semua (${all.length})',
-                  selected: _filter == null,
-                  onSelected: () => setState(() => _filter = null),
-                ),
-                for (final status in statuses)
-                  FilterChoiceChip(
-                    label: '${status.label} (${count(status)})',
-                    selected: _filter == status,
-                    onSelected: () => setState(() => _filter = status),
+                Expanded(
+                  child: Text(
+                    [
+                      '${shown.length} dari ${all.length} peminjaman.',
+                      if (_filter case final status?) 'Filter: ${status.label}',
+                    ].join(' '),
+                    style: AppText.meta,
                   ),
+                ),
+                FilterButton(
+                  tooltip: 'Filter status peminjaman',
+                  onPressed: _openFilter,
+                  activeFilters: _filter == null ? 0 : 1,
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -1064,16 +1094,6 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
             onFilter: _openFilter,
             filterTooltip: 'Filter status barang',
             activeFilters: _filter == null ? 0 : 1,
-          ),
-          StatusChipRow<AssetStatus>(
-            options: [
-              for (final status in AssetStatus.values)
-                if (_count(status) > 0) status,
-            ],
-            selected: _filter,
-            allLabel: 'Semua (${assets.length})',
-            label: (status) => '${status.label} (${_count(status)})',
-            onSelect: (value) => setState(() => _filter = value),
           ),
           const SizedBox(height: 14),
           if (empty != null)

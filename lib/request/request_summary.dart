@@ -4,7 +4,7 @@ import '../shared/ui.dart';
 import 'request_model.dart';
 
 /// Kartu angka yang digeser ke samping, seperti kartu saldo Wise: total,
-/// lalu tiga status yang menyaring atau membuka daftar saat diketuk.
+/// lalu tiga status yang membuka daftar tersaring saat diketuk (Beranda).
 class RequestSummary extends StatelessWidget {
   const RequestSummary({
     super.key,
@@ -12,7 +12,6 @@ class RequestSummary extends StatelessWidget {
     required this.total,
     required this.counts,
     required this.onStatus,
-    this.selected,
   });
 
   /// Keterangan di kartu total.
@@ -20,9 +19,6 @@ class RequestSummary extends StatelessWidget {
   final int total;
   final Map<TicketStatus, int> counts;
   final ValueChanged<TicketStatus> onStatus;
-
-  /// Status yang sedang menyaring daftar.
-  final TicketStatus? selected;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -57,14 +53,12 @@ class RequestSummary extends StatelessWidget {
           ])
             Semantics(
               button: true,
-              selected: selected == status,
               label: '${counts[status]} ${status.label.toLowerCase()}',
               excludeSemantics: true,
               child: _FigureCard(
                 key: ValueKey('home-status-${status.name}'),
                 width: 118,
                 color: status.tint,
-                outline: selected == status ? status.color : null,
                 onTap: () => onStatus(status),
                 top: Align(
                   alignment: Alignment.centerLeft,
@@ -99,13 +93,11 @@ class _FigureCard extends StatelessWidget {
     required this.color,
     required this.top,
     required this.bottom,
-    this.outline,
     this.onTap,
   });
 
   final double width;
   final Color color;
-  final Color? outline;
   final Widget top;
   final List<Widget> bottom;
   final VoidCallback? onTap;
@@ -125,9 +117,6 @@ class _FigureCard extends StatelessWidget {
           bottomLeft: Radius.circular(AppRadius.card),
           bottomRight: Radius.circular(AppRadius.card),
         ),
-        side: outline == null
-            ? BorderSide.none
-            : BorderSide(color: outline!, width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

@@ -201,18 +201,6 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
               filterTooltip: 'Filter work order',
               activeFilters: active,
             ),
-            StatusChipRow<String>(
-              options: _statuses.keys.toList(),
-              selected: _filter.status,
-              label: (value) => switch (_counts[value]) {
-                final count? => '${_statuses[value]!.label} ($count)',
-                null => _statuses[value]!.label,
-              },
-              onSelect: (value) {
-                _filter = _filter.withStatus(value);
-                _load();
-              },
-            ),
             const SizedBox(height: 14),
             ..._results(),
           ],
@@ -263,7 +251,7 @@ class _JobFilterSheetState extends State<_JobFilterSheet> {
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 0,
           children: [
             if (allowAll)
               FilterChoiceChip(

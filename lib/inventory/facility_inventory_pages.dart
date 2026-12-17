@@ -233,25 +233,6 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
                   filterTooltip: 'Filter inventaris',
                   activeFilters: _filter.activeCount,
                 ),
-                StatusChipRow<FacilityCondition>(
-                  options: [
-                    for (final condition in FacilityCondition.values)
-                      if ((_counts[condition] ?? 0) > 0) condition,
-                  ],
-                  selected: _filter.condition,
-                  label: (value) => '${value.label} (${_counts[value]})',
-                  onSelect: (value) {
-                    _filter = FacilityFilter(
-                      condition: value,
-                      company: _filter.company,
-                      ownership: _filter.ownership,
-                      division: _filter.division,
-                      floor: _filter.floor,
-                      sort: _filter.sort,
-                    );
-                    _load();
-                  },
-                ),
                 const SizedBox(height: 14),
                 ..._results(),
               ],
@@ -317,7 +298,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 0,
           children: [
             if (allowAll)
               FilterChoiceChip(

@@ -445,7 +445,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 0,
           children: [
             for (final value in values)
               FilterChoiceChip(
@@ -538,6 +538,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
               padding: pagePadding,
               children: [
                 FormSection(
+                  step: 1,
                   title: 'Kepala formulir',
                   children: [
                     _dateField(
@@ -565,6 +566,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
                 const SizedBox(height: 12),
                 if (_isDamage)
                   FormSection(
+                    step: 2,
                     title: 'Kerusakan',
                     children: [
                       _field('location', 'Lokasi'),
@@ -583,6 +585,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
                   )
                 else
                   FormSection(
+                    step: 2,
                     title: 'Keperluan',
                     children: [
                       _chips(
@@ -602,6 +605,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
                   ),
                 const SizedBox(height: 12),
                 FormSection(
+                  step: 3,
                   title: 'Daftar barang',
                   helper: 'Barang atau suku cadang yang dibutuhkan.',
                   children: [
@@ -618,26 +622,26 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
                 ),
                 const SizedBox(height: 12),
                 FormSection(
+                  step: 4,
                   title: 'Lampiran',
                   helper: 'Centang kotak lampiran sesuai urutan di formulir kertas.',
                   children: [
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
+                      runSpacing: 0,
                       children: [
                         for (
                           var box = 0;
                           box < facilityFormAttachmentBoxes;
                           box++
                         )
-                          FilterChip(
-                            label: Text('Lampiran ${box + 1}'),
+                          FilterChoiceChip(
+                            label: 'Lampiran ${box + 1}',
                             selected: _boxes.contains(box),
-                            onSelected: (selected) => setState(
-                              () => selected
-                                  ? _boxes.add(box)
-                                  : _boxes.remove(box),
-                            ),
+                            // Set.remove gagal berarti belum dicentang.
+                            onSelected: () => setState(() {
+                              if (!_boxes.remove(box)) _boxes.add(box);
+                            }),
                           ),
                       ],
                     ),

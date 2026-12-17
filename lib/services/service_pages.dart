@@ -108,9 +108,21 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
                   : 'Coba kata lain.',
             ),
           for (final (unit, services) in sections) ...[
-            SectionTitle(unit.name),
+            const SizedBox(height: 14),
             Panel(
               children: [
+                // Kepala berwarna unit agar tujuan tiket terbaca sekilas.
+                Container(
+                  color: unitColor(unit),
+                  padding: const EdgeInsets.all(16),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      unit.name,
+                      style: AppText.section.copyWith(color: Colors.white),
+                    ),
+                  ),
+                ),
                 for (final service in services)
                   PanelRow(
                     icon: service.icon,

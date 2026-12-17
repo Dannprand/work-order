@@ -130,13 +130,4 @@ class FacilityJobFilter {
 
   int get activeCount =>
       [jobType, scope, scale, floor].where((value) => value != null).length;
-
-  FacilityJobFilter withStatus(String? status) => FacilityJobFilter(
-    status: status,
-    jobType: jobType,
-    scope: scope,
-    scale: scale,
-    floor: floor,
-    sort: sort,
-  );
 }

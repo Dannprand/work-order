@@ -85,9 +85,10 @@ class MyApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: fieldFill,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.field),
+        fillColor: mist,
+        border: UnderlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(

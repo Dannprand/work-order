@@ -134,6 +134,7 @@ class _UsersPageState extends State<UsersPage> {
               options: UserRole.values,
               selected: role,
               label: _roleLabel,
+              optionKey: (value) => ValueKey('user-role-${value.name}'),
               onSelect: (value) => setSheetState(() => role = value),
             ),
             FilterGroup<UserStatusFilter>(
@@ -142,6 +143,7 @@ class _UsersPageState extends State<UsersPage> {
               selected: status,
               allLabel: null,
               label: (value) => value.label,
+              optionKey: (value) => ValueKey('user-status-${value.name}'),
               onSelect: (value) =>
                   setSheetState(() => status = value ?? UserStatusFilter.all),
             ),
@@ -239,28 +241,6 @@ class _UsersPageState extends State<UsersPage> {
                   onFilter: _openFilter,
                   filterTooltip: 'Filter peran dan status',
                   activeFilters: _activeFilters,
-                ),
-                StatusChipRow<UserRole>(
-                  options: UserRole.values,
-                  selected: _role,
-                  allLabel: 'Semua peran',
-                  label: _roleLabel,
-                  optionKey: (value) => ValueKey('user-role-${value.name}'),
-                  onSelect: (value) {
-                    _role = value;
-                    _load();
-                  },
-                ),
-                StatusChipRow<UserStatusFilter>(
-                  optionKey: (value) => ValueKey('user-status-${value.name}'),
-                  options: UserStatusFilter.values,
-                  selected: _status,
-                  allLabel: null,
-                  label: (value) => value.label,
-                  onSelect: (value) {
-                    _status = value ?? UserStatusFilter.all;
-                    _load();
-                  },
                 ),
                 const SizedBox(height: 14),
                 ..._results(),
@@ -536,7 +516,7 @@ class _UserFormPageState extends State<UserFormPage> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Wrap(
         spacing: 8,
-        runSpacing: 8,
+        runSpacing: 0,
         children: [
           for (final role in UserRole.values)
             FilterChoiceChip(

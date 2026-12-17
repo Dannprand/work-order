@@ -166,82 +166,27 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Perubahan belum dibaca ke dibaca memudar, bukan berkedip.
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
     final unread = !item.read;
     final kind = _kindOf(item.title);
-    // Belum dibaca: garis biru. Sudah dibaca: garis tipis biasa.
-    final shape = panelShape(
-      side: BorderSide(
-        color: unread ? blue : ticketLine,
-        width: unread ? 1.4 : 1,
-      ),
-    );
     return Semantics(
       label: unread ? 'Belum dibaca' : null,
-      child: AnimatedContainer(
-        duration: duration,
-        curve: Curves.easeOut,
-        decoration: ShapeDecoration(color: Colors.white, shape: shape),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: shape,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LeadingIcon(kind.icon, color: kind.color),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                style: AppText.section.copyWith(
-                                  // Belum dibaca: bobot judul penuh; sudah
-                                  // dibaca: satu tingkat lebih ringan.
-                                  fontWeight: unread
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            // Ruangnya tetap ada agar judul tidak bergeser.
-                            AnimatedOpacity(
-                              opacity: unread ? 1 : 0,
-                              duration: duration,
-                              child: const ExcludeSemantics(
-                                child: Tag(
-                                  'Baru',
-                                  color: Colors.white,
-                                  tint: blue,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(item.description, style: AppText.meta),
-                        const SizedBox(height: 4),
-                        Text(formatTicketDate(item.at), style: AppText.meta),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+      // Karcis seperti kartu tiket. Belum dibaca: isi biru muda dan tag.
+      child: RecordCard(
+        title: item.title,
+        leading: LeadingIcon(kind.icon, color: kind.color),
+        status: unread
+            ? const ExcludeSemantics(
+                child: Tag('Baru', color: Colors.white, tint: blue),
+              )
+            : null,
+        details: [Text(item.description, style: AppText.meta)],
+        footer: formatTicketDate(item.at),
+        color: unread ? mist : fieldFill,
+        stubColor: Color.alphaBlend(
+          kind.color.withValues(alpha: 0.14),
+          pageSurface,
         ),
+        onTap: onTap,
       ),
     );
   }

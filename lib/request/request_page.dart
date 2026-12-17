@@ -7,7 +7,6 @@ import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
 import 'request_detail_page.dart';
 import 'request_model.dart';
-import 'request_summary.dart';
 import 'request_widgets.dart';
 
 enum RequestPageMode { created, assigned }
@@ -72,10 +71,6 @@ class _RequestListPageState extends State<_RequestListPage> {
   List<HelpdeskTicket> get _tickets => _isAssigned
       ? widget.controller.assignedTickets
       : widget.controller.requests;
-
-  Map<TicketStatus, int> get _counts => _isAssigned
-      ? widget.controller.assignedCounts
-      : widget.controller.requestCounts;
 
   @override
   void dispose() {
@@ -211,7 +206,8 @@ class _RequestListPageState extends State<_RequestListPage> {
                     'Status',
                     statuses,
                     selectedStatus,
-                    (status) => status.label,
+                    (status) =>
+                        '${status.label} (${_tickets.where((ticket) => ticket.status == status).length})',
                     (value) => setSheetState(() => selectedStatus = value),
                   ),
                   group<String>(
@@ -368,17 +364,6 @@ class _RequestListPageState extends State<_RequestListPage> {
           onRefresh: _refresh,
           child: CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(
-                child: RequestSummary(
-                  heading: Text(_isAssigned ? 'Total tugas' : 'Total tiket'),
-                  total: _tickets.length,
-                  counts: _counts,
-                  selected: _filter,
-                  onStatus: (status) => setState(
-                    () => _filter = _filter == status ? null : status,
-                  ),
-                ),
-              ),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _SearchFilterHeaderDelegate(

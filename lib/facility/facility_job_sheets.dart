@@ -101,7 +101,7 @@ class _FacilityClassificationFieldsState
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
+            runSpacing: 0,
             children: [
               for (final value in values)
                 FilterChoiceChip(
@@ -523,6 +523,7 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
               padding: pagePadding,
               children: [
                 FormSection(
+                  step: 1,
                   title: 'Laporan',
                   children: [
                     _text(
@@ -538,6 +539,7 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
                 ),
                 const SizedBox(height: 12),
                 FormSection(
+                  step: 2,
                   title: 'Klasifikasi',
                   children: [
                     FacilityClassificationFields(
@@ -550,6 +552,7 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
                 ),
                 const SizedBox(height: 12),
                 FormSection(
+                  step: 3,
                   title: 'Hasil pemeriksaan',
                   children: [
                     _text(_analysis, 'Analisis', 'analysis', maxLines: 4),

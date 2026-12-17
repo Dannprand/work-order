@@ -349,7 +349,8 @@ void main() {
     // Tiket saya: tiket dan laporan Building & Facility dari /my-requests.
     await _openTab(tester, 'Tiket');
     expect(find.text('Tiket saya'), findsOneWidget);
-    expect(find.text('Total tiket'), findsOneWidget);
+    // Kartu ringkasan hanya di Beranda; status disaring lewat tombol filter.
+    expect(find.text('Total tiket'), findsNothing);
     expect(
       tester
           .widget<SliverPersistentHeader>(find.byType(SliverPersistentHeader))
@@ -377,7 +378,8 @@ void main() {
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
     expect(find.text('Kategori komplain'), findsOneWidget);
-    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Selesai'));
+    // Tiap status di lembar filter disertai jumlahnya.
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Selesai (1)'));
     await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(_filterColor(tester), blue);
@@ -509,7 +511,7 @@ void main() {
 
     // Tugas saya: detail dari server, lampiran gambar dan riwayat.
     await _openTab(tester, 'Tugas');
-    expect(find.text('Total tugas'), findsOneWidget);
+    expect(find.text('Total tugas'), findsNothing);
     expect(find.text(_shown('2026-12-02T01:05:00Z')), findsOneWidget);
     expect(find.text('Pengirim: Kartika Putri'), findsOneWidget);
     expect(find.text('Departemen asal: Sumber Daya Manusia'), findsOneWidget);
@@ -971,6 +973,28 @@ void main() {
     expect(find.text('Terima pengembalian'), findsNothing);
   });
 
+  testWidgets('Staf IT menyaring peminjaman lewat tombol filter', (
+    tester,
+  ) async {
+    final controller = await _signedIn(FakeBackend());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _withProcessing(LoanManagePage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 dari 2 peminjaman.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Filter status peminjaman'));
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Menunggu persetujuan (1)'));
+    await _tapVisible(tester, find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('1 dari 2 peminjaman. Filter: Menunggu persetujuan'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Staf IT menandai barang dalam perawatan', (tester) async {
     final backend = FakeBackend();
     final controller = await _signedIn(backend);
@@ -988,11 +1012,11 @@ void main() {
     await tester.tap(find.text('Tandai dalam perawatan'));
     await tester.pumpAndSettle();
     expect(backend.assets[3]!['status'], 'maintenance');
-    // Chip status di halaman ikut menghitung ulang dan langsung menyaring.
-    expect(find.text('Perawatan (2)'), findsOneWidget);
-    await tester.ensureVisible(find.text('Perawatan (2)'));
+    // Jumlah di lembar filter ikut dihitung ulang.
+    await tester.tap(find.byTooltip('Filter status barang'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Perawatan (2)'));
+    await _tapVisible(tester, find.text('Perawatan (2)'));
+    await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('inventory-asset-3')), findsOneWidget);
     expect(find.text('Dipinjam Staf Helpdesk'), findsNothing);
@@ -1065,9 +1089,12 @@ void main() {
     expect(find.text('Genset 500 kVA'), findsOneWidget);
     expect(find.text('Muat lagi'), findsNothing);
 
-    // Chip kondisi di halaman menyaring daftar di server dan menandai
-    // tombol filter sebagai aktif.
-    await tester.tap(find.text('Rusak (1)'));
+    // Kondisi disaring dari lembar filter; daftar dimuat ulang dari server
+    // dan tombol filter ditandai aktif.
+    await tester.tap(find.byTooltip('Filter inventaris'));
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Rusak (1)'));
+    await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(find.text('AC Split 2 PK'), findsOneWidget);
     expect(find.text('AC Split 1.5 PK'), findsNothing);
@@ -1081,7 +1108,9 @@ void main() {
           .color,
       accentBlue,
     );
-    await tester.tap(find.text('Semua'));
+    await tester.tap(find.byTooltip('Filter inventaris'));
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Atur ulang'));
     await tester.pumpAndSettle();
 
     // Tambah: nomor inventaris ganda ditolak, lalu diperbaiki.
@@ -1275,7 +1304,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Menampilkan 4 dari 4 work order'), findsOneWidget);
 
-    await tester.tap(find.text('Selesai (1)'));
+    await tester.tap(find.byTooltip('Filter work order'));
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Selesai (1)'));
+    await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(find.text('Menampilkan 1 dari 1 work order'), findsOneWidget);
     await tester.tap(find.text('Pintu gudang macet'));
@@ -1455,14 +1487,27 @@ void main() {
         (controller) => UsersPage(controller: controller),
       );
       expect(find.text('Menampilkan 5 dari 5 pengguna'), findsOneWidget);
-      // Chip peran dan status di halaman, di bawah kolom cari.
+      // Peran dan status hanya ada di lembar filter, tidak di halaman.
+      expect(find.text('Staf (2)'), findsNothing);
+      Future<void> openFilter() async {
+        await tester.tap(find.byTooltip('Filter peran dan status'));
+        await tester.pumpAndSettle();
+      }
+
+      await openFilter();
       expect(find.text('Staf (2)'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('user-role-staff')));
+      await _tapVisible(tester, find.byKey(const ValueKey('user-role-staff')));
+      await _tapVisible(tester, find.text('Terapkan'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('admin-user-2')), findsOneWidget);
       expect(find.byKey(const ValueKey('admin-user-20')), findsNothing);
-      await tester.tap(find.text('Semua peran'));
-      await tester.tap(find.byKey(const ValueKey('user-status-inactive')));
+      await openFilter();
+      await _tapVisible(tester, find.text('Atur ulang'));
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('user-status-inactive')),
+      );
+      await _tapVisible(tester, find.text('Terapkan'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('admin-user-30')), findsOneWidget);
       expect(find.text('Nonaktif'), findsWidgets);
