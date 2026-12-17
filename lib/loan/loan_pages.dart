@@ -199,40 +199,6 @@ class _LoanCatalogPageState extends _AssetListState<LoanCatalogPage> {
               child: ListView(
                 padding: pagePadding,
                 children: [
-                  Panel(
-                    children: [
-                      PanelRow(
-                        icon: Icons.history_rounded,
-                        iconColor: blue,
-                        title: 'Peminjaman saya',
-                        onTap: () => pushPage(
-                          context,
-                          MyLoansPage(controller: controller),
-                        ),
-                      ),
-                      if (controller.isItStaff) ...[
-                        PanelRow(
-                          icon: Icons.assignment_outlined,
-                          iconColor: apricotInk,
-                          title: 'Kelola peminjaman',
-                          onTap: () => pushPage(
-                            context,
-                            LoanManagePage(controller: controller),
-                          ),
-                        ),
-                        PanelRow(
-                          icon: Icons.inventory_2_outlined,
-                          iconColor: success,
-                          title: 'Inventaris IT',
-                          onTap: () => pushPage(
-                            context,
-                            AssetInventoryPage(controller: controller),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
                   searchField('Cari nama, kode, atau lokasi'),
                   const SectionTitle('Barang tersedia'),
                   if (empty != null)
@@ -394,13 +360,11 @@ class _LoanList extends StatelessWidget {
     required this.controller,
     required this.loans,
     required this.showBorrower,
-    this.header = const [],
   });
 
   final HelpdeskController controller;
   final List<Loan> loans;
   final bool showBorrower;
-  final List<Widget> header;
 
   Future<void> _refresh(BuildContext context) async {
     final error = await controller.refreshLoans();
@@ -413,7 +377,6 @@ class _LoanList extends StatelessWidget {
     child: ListView(
       padding: pagePadding,
       children: [
-        ...header,
         if (loans.isEmpty)
           const EmptyState(
             icon: Icons.inventory_2_outlined,
@@ -450,95 +413,6 @@ class MyLoansPage extends StatelessWidget {
         showBorrower: false,
       ),
     ),
-  );
-}
-
-/// Semua peminjaman untuk staf IT, disaring per status.
-class LoanManagePage extends StatefulWidget {
-  const LoanManagePage({super.key, required this.controller});
-
-  final HelpdeskController controller;
-
-  @override
-  State<LoanManagePage> createState() => _LoanManagePageState();
-}
-
-class _LoanManagePageState extends State<LoanManagePage> {
-  LoanStatus? _filter;
-
-  int _count(LoanStatus status) =>
-      widget.controller.loans.where((loan) => loan.status == status).length;
-
-  Future<void> _openFilter() async {
-    var selected = _filter;
-    final applied = await showSheet<bool>(
-      context,
-      StatefulBuilder(
-        builder: (sheetContext, setSheetState) => SheetFrame(
-          title: 'Filter peminjaman',
-          children: [
-            FilterGroup<LoanStatus>(
-              title: 'Status',
-              options: [
-                for (final status in LoanStatus.values)
-                  if (_count(status) > 0) status,
-              ],
-              selected: selected,
-              allLabel: 'Semua (${widget.controller.loans.length})',
-              label: (status) => '${status.label} (${_count(status)})',
-              onSelect: (value) => setSheetState(() => selected = value),
-            ),
-            FilterSheetActions(
-              onReset: () => setSheetState(() => selected = null),
-              onApply: () => Navigator.pop(sheetContext, true),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (applied == true && mounted) setState(() => _filter = selected);
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.controller,
-    builder: (context, _) {
-      final all = widget.controller.loans;
-      final shown = [
-        for (final loan in all)
-          if (_filter == null || loan.status == _filter) loan,
-      ];
-      return RequestPageShell(
-        title: 'Kelola peminjaman',
-        body: _LoanList(
-          controller: widget.controller,
-          showBorrower: true,
-          loans: shown,
-          header: [
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: Text(
-                    [
-                      '${shown.length} dari ${all.length} peminjaman.',
-                      if (_filter case final status?) 'Filter: ${status.label}',
-                    ].join(' '),
-                    style: AppText.meta,
-                  ),
-                ),
-                FilterButton(
-                  tooltip: 'Filter status peminjaman',
-                  onPressed: _openFilter,
-                  activeFilters: _filter == null ? 0 : 1,
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-          ],
-        ),
-      );
-    },
   );
 }
 

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../loan/loan_pages.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/ui.dart';
 import 'service_model.dart';
@@ -13,12 +12,16 @@ class CreateTicketMenu extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onCreated,
+    required this.onLoans,
   });
 
   final HelpdeskController controller;
 
   /// Dipanggil setelah tiket terkirim.
   final VoidCallback onCreated;
+
+  /// Membuka tab Pinjam.
+  final VoidCallback onLoans;
 
   @override
   State<CreateTicketMenu> createState() => _CreateTicketMenuState();
@@ -125,8 +128,7 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
         label: 'Pinjam barang',
         icon: Icons.inventory_2_outlined,
         color: stone,
-        onTap: () =>
-            pushPage(context, LoanCatalogPage(controller: widget.controller)),
+        onTap: widget.onLoans,
       ),
     ];
     // Tombol kembali menutup menu lebih dulu.

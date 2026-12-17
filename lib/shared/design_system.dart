@@ -115,6 +115,9 @@ const slateMuted = Color(0xffb4babf);
 /// Biru langit terang: sinyal biru di atas slate (9.3:1).
 const slateSignal = Color(0xff7ba8d1);
 
+/// Merah muda: barang dalam perawatan di atas bidang biru.
+const slateAlert = Color(0xfff2b3ad);
+
 /// Lapisan penghalang layar saat memproses: slate tembus pandang, agar kartu
 /// putih di tengahnya menonjol dan halaman di belakang tetap terlihat.
 const processingScrim = Color(0x732f353c);

@@ -131,6 +131,7 @@ class _HomePageState extends State<HomePage> {
             : CreateTicketMenu(
                 controller: controller,
                 onCreated: () => onNavigate(1),
+                onLoans: () => onNavigate(4),
               ),
         body: controller.state == LoadState.failed
             ? EmptyState(
@@ -238,6 +239,10 @@ class _HomePageState extends State<HomePage> {
                         SectionHeader(
                           title: 'Peminjaman barang',
                           subtitle: '${myLoans.length} peminjaman berlangsung',
+                          actionLabel: controller.isItStaff
+                              ? 'Kelola'
+                              : 'Lihat semua',
+                          onAction: () => onNavigate(4),
                         ),
                       ),
                       if (myLoans.isEmpty)

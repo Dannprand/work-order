@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api/api_client.dart';
 import 'auth/login_page.dart';
 import 'home/home_page.dart';
+import 'loan/loan_tab_page.dart';
 import 'profile/profile_page.dart';
 import 'shared/animated_splash_screen.dart';
 import 'shared/branding.dart';
@@ -302,6 +303,7 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
         mode: RequestPageMode.assigned,
         initialFilter: filter,
       ),
+      4 => LoanTabPage(controller: controller, onNavigate: navigate),
       _ => ProfilePage(
         controller: controller,
         onNavigate: navigate,

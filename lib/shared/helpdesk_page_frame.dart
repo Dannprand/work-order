@@ -105,6 +105,10 @@ class HelpdeskPageFrame extends StatelessWidget {
     ),
   );
 
+  /// Nomor tab sesuai urutan di bilah. Pinjam bernomor 4 (ditambahkan
+  /// belakangan) agar Profil tetap 3.
+  static const _tabs = [0, 1, 2, 4, 3];
+
   Widget _navigationBar(BuildContext context) => DecoratedBox(
     // Garis tipis, bukan bayangan: memisahkan bilah dari isi.
     decoration: const BoxDecoration(
@@ -132,20 +136,20 @@ class HelpdeskPageFrame extends StatelessWidget {
           // Tanpa indikator: tab aktif cukup ditandai ikon terisi dan
           // label biru, seperti bilah navigasi pada referensi.
           indicatorColor: Colors.transparent,
-          selectedIndex: selectedTab,
-          onDestinationSelected: onNavigate,
-          destinations: const [
-            NavigationDestination(
+          selectedIndex: _tabs.indexOf(selectedTab),
+          onDestinationSelected: (index) => onNavigate(_tabs[index]),
+          destinations: [
+            const NavigationDestination(
               icon: Icon(Icons.home_outlined, color: muted, size: 22),
               selectedIcon: Icon(Icons.home_rounded, color: blue, size: 22),
               label: 'Beranda',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.outbox_outlined, color: muted, size: 22),
               selectedIcon: Icon(Icons.outbox_rounded, color: blue, size: 22),
               label: 'Tiket',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.assignment_outlined, color: muted, size: 22),
               selectedIcon: Icon(
                 Icons.assignment_turned_in_rounded,
@@ -154,7 +158,16 @@ class HelpdeskPageFrame extends StatelessWidget {
               ),
               label: 'Tugas',
             ),
-            NavigationDestination(
+            const NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined, color: muted, size: 22),
+              selectedIcon: Icon(
+                Icons.inventory_2_rounded,
+                color: blue,
+                size: 22,
+              ),
+              label: 'Pinjam',
+            ),
+            const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded, color: muted, size: 22),
               selectedIcon: Icon(Icons.person_rounded, color: blue, size: 22),
               label: 'Profil',

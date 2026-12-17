@@ -4,7 +4,6 @@ import '../admin/admin_pages.dart';
 import '../api/api_client.dart';
 import '../facility/facility_jobs_page.dart';
 import '../inventory/facility_inventory_pages.dart';
-import '../loan/loan_pages.dart';
 import '../more/more_pages.dart';
 import '../request/request_model.dart';
 import '../shared/helpdesk_controller.dart';
@@ -55,6 +54,7 @@ class ProfilePage extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           _Stats(
+            onOpen: onNavigate,
             tickets: controller.requests.where((t) => t.isRunning).length,
             tasks: controller.assignedTickets.where((t) => t.isRunning).length,
             loans: controller.myLoans
@@ -82,23 +82,6 @@ class ProfilePage extends StatelessWidget {
           const SectionTitle('Lainnya'),
           Panel(
             children: [
-              PanelRow(
-                icon: Icons.inventory_2_outlined,
-                iconColor: success,
-                title: 'Peminjaman saya',
-                onTap: () =>
-                    pushPage(context, MyLoansPage(controller: controller)),
-              ),
-              if (controller.isItStaff)
-                PanelRow(
-                  icon: Icons.devices_other_outlined,
-                  iconColor: accentBlue,
-                  title: 'Inventaris IT',
-                  onTap: () => pushPage(
-                    context,
-                    AssetInventoryPage(controller: controller),
-                  ),
-                ),
               if (controller.isFacilityStaff)
                 PanelRow(
                   icon: Icons.handyman_outlined,
@@ -355,17 +338,20 @@ class _Identity extends StatelessWidget {
   );
 }
 
-/// Tiga angka aktivitas yang sedang berjalan, dari data controller.
+/// Tiga angka aktivitas yang sedang berjalan, dari data controller. Tiap
+/// angka membuka tabnya.
 class _Stats extends StatelessWidget {
   const _Stats({
     required this.tickets,
     required this.tasks,
     required this.loans,
+    required this.onOpen,
   });
 
   final int tickets;
   final int tasks;
   final int loans;
+  final void Function(int) onOpen;
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
@@ -373,37 +359,50 @@ class _Stats extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        for (final (label, value, icon, color, tint) in [
-          ('Tiket berjalan', tickets, Icons.outbox_rounded, blue, softBlue),
+        for (final (label, value, icon, color, tint, tab) in [
+          ('Tiket berjalan', tickets, Icons.outbox_rounded, blue, softBlue, 1),
           (
             'Tugas aktif',
             tasks,
             Icons.assignment_rounded,
             apricotInk,
             apricotTint,
+            2,
           ),
-          ('Dipinjam', loans, Icons.inventory_2_rounded, success, successTint),
+          (
+            'Dipinjam',
+            loans,
+            Icons.inventory_2_rounded,
+            success,
+            successTint,
+            4,
+          ),
         ])
           Expanded(
             child: MergeSemantics(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
+              child: Semantics(
+                button: true,
+                child: Material(
                   color: tint,
                   borderRadius: BorderRadius.circular(AppRadius.card),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ExcludeSemantics(
-                        child: Icon(icon, size: 18, color: color),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onOpen(tab),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(icon, size: 18, color: color),
+                          ),
+                          const SizedBox(height: 10),
+                          CountUp(value, style: AppText.figure),
+                          const SizedBox(height: 4),
+                          Text(label, style: AppText.meta.copyWith(color: ink)),
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                      CountUp(value, style: AppText.figure),
-                      const SizedBox(height: 4),
-                      Text(label, style: AppText.meta.copyWith(color: ink)),
-                    ],
+                    ),
                   ),
                 ),
               ),

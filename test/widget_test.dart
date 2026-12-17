@@ -15,6 +15,7 @@ import 'package:helpdesk/facility/facility_job_sheets.dart';
 import 'package:helpdesk/facility/facility_jobs_page.dart';
 import 'package:helpdesk/inventory/facility_inventory_pages.dart';
 import 'package:helpdesk/loan/loan_pages.dart';
+import 'package:helpdesk/loan/loan_tab_page.dart';
 import 'package:helpdesk/main.dart';
 import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
@@ -351,7 +352,8 @@ void main() {
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(navigation.indicatorColor, Colors.transparent);
     expect(navigation.height, 56);
-    expect(navigation.destinations, hasLength(4));
+    // Tab kelima, Pinjam, untuk semua pengguna.
+    expect(navigation.destinations, hasLength(5));
 
     // Tiket saya: tiket dan laporan Building & Facility dari /my-requests.
     await _openTab(tester, 'Tiket');
@@ -986,10 +988,13 @@ void main() {
   testWidgets('Staf IT menyaring peminjaman lewat tombol filter', (
     tester,
   ) async {
+    _tallView(tester);
     final controller = await _signedIn(FakeBackend());
     addTearDown(controller.dispose);
     await tester.pumpWidget(
-      _withProcessing(LoanManagePage(controller: controller)),
+      _withProcessing(
+        LoanTabPage(controller: controller, onNavigate: (_, {filter}) {}),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('2 dari 2 peminjaman.'), findsOneWidget);
@@ -997,6 +1002,8 @@ void main() {
     await tester.tap(find.byTooltip('Filter status peminjaman'));
     await tester.pumpAndSettle();
     await _tapVisible(tester, find.text('Menunggu persetujuan (1)'));
+    // Ringkasan stok dari /assets ikut tampil di tab.
+    expect(find.byKey(const ValueKey('loan-stock-card')), findsOneWidget);
     await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(
@@ -1004,6 +1011,33 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Tab Pinjam: pengguna biasa hanya melihat pinjaman dan stok siap',
+    (tester) async {
+      _tallView(tester);
+      final controller = await _signedIn(FakeBackend(departmentId: 8));
+      addTearDown(controller.dispose);
+      expect(controller.isItStaff, isFalse);
+      await tester.pumpWidget(
+        _withProcessing(
+          LoanTabPage(controller: controller, onNavigate: (_, {filter}) {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations,
+        hasLength(5),
+      );
+      // Tanpa grafik stok dan pengelolaan; hanya ajakan, pinjaman, barang siap.
+      expect(find.byKey(const ValueKey('loan-borrow-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('loan-stock-card')), findsNothing);
+      expect(find.byTooltip('Filter status peminjaman'), findsNothing);
+      expect(find.text('Pinjaman saya'), findsOneWidget);
+      expect(find.text('Siap dipinjam'), findsOneWidget);
+      expect(find.text('Proyektor'), findsOneWidget);
+    },
+  );
 
   testWidgets('Staf IT menandai barang dalam perawatan', (tester) async {
     final backend = FakeBackend();
@@ -2157,7 +2191,8 @@ void main() {
         body: LoanFormPage(controller: controller, assets: assets),
       ),
       MyLoansPage(controller: controller),
-      LoanManagePage(controller: controller),
+      LoanTabPage(controller: controller, onNavigate: (_, {filter}) {}),
+      LoanTabPage(controller: facility, onNavigate: (_, {filter}) {}),
       AssetInventoryPage(controller: controller),
       FacilityInventoryPage(controller: facility),
       FacilityJobsPage(controller: facility),
