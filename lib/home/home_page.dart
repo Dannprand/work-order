@@ -144,7 +144,9 @@ class _HomePageState extends State<HomePage> {
                 onRefresh: () => _refresh(context),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 88),
+                  padding: EdgeInsets.only(
+                    bottom: 88 + floatingNavSpace(context),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

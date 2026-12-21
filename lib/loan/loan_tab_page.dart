@@ -283,7 +283,9 @@ class _LoanTabPageState extends State<LoanTabPage> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
-          padding: pagePadding,
+          padding: pagePadding.copyWith(
+            bottom: pagePadding.bottom + floatingNavSpace(context),
+          ),
           children: _manages ? _managerView() : _borrowerView(),
         ),
       ),

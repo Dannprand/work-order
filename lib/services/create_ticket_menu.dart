@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../loan/loan_pages.dart';
 import '../shared/helpdesk_controller.dart';
+import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
 import 'service_model.dart';
 import 'service_pages.dart';
@@ -169,7 +170,7 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
             ),
           Positioned(
             right: pageInset,
-            bottom: 12,
+            bottom: 12 + floatingNavSpace(context),
             left: pageInset,
             child: Column(
               mainAxisSize: MainAxisSize.min,

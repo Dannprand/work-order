@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,9 +10,15 @@ import '../request/request_model.dart';
 import 'branding.dart';
 import 'helpdesk_controller.dart';
 import 'processing_loading.dart';
-import 'ui.dart' show cardSurface, glassCircle, showMessage, softShadows;
+import 'ui.dart' show cardShape, glassCircle, showMessage, softShadows;
 
 export 'design_system.dart';
+
+/// Tinggi kapsul navigasi bawah beserta jaraknya ke tepi layar. Isi halaman
+/// memanjang sampai di belakang kapsul, jadi daftar dan tombol mengambang
+/// perlu jarak bawah sebesar ini agar tidak tertutup.
+double floatingNavSpace(BuildContext context) =>
+    6 + 64 + math.max(10, MediaQuery.viewPaddingOf(context).bottom);
 
 /// Kerangka tab utama: kepala berjudul besar, isi, dan navigasi bawah.
 class HelpdeskPageFrame extends StatelessWidget {
@@ -128,7 +136,12 @@ class HelpdeskPageFrame extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: pageMaxWidth),
           child: DecoratedBox(
-            decoration: cardSurface,
+            // Pekat, supaya isi yang lewat di belakangnya tidak tembus.
+            decoration: ShapeDecoration(
+              color: pageSurface,
+              shape: cardShape,
+              shadows: softShadows,
+            ),
             child: ClipRSuperellipse(
               borderRadius: BorderRadius.circular(AppRadius.card),
               // Jarak bawah perangkat sudah ditangani SafeArea di luar.
@@ -139,13 +152,10 @@ class HelpdeskPageFrame extends StatelessWidget {
                 child: NavigationBarTheme(
                   data: NavigationBarThemeData(
                     labelTextStyle: WidgetStateProperty.resolveWith(
+                      // Hanya ikon yang menandai tab aktif; label tetap sama.
                       (states) => AppText.chip.copyWith(
-                        color: states.contains(WidgetState.selected)
-                            ? blue
-                            : muted,
-                        fontWeight: states.contains(WidgetState.selected)
-                            ? FontWeight.w600
-                            : FontWeight.w500,
+                        color: muted,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
@@ -154,9 +164,8 @@ class HelpdeskPageFrame extends StatelessWidget {
                     labelPadding: EdgeInsets.zero,
                     backgroundColor: Colors.transparent,
                     surfaceTintColor: Colors.transparent,
-                    // Tab aktif: ikon di pil biru dan label biru.
-                    indicatorColor: blue,
-                    indicatorShape: const StadiumBorder(),
+                    // Tab aktif: ikon biru tebal tanpa pil.
+                    indicatorColor: Colors.transparent,
                     selectedIndex: _tabs.indexOf(selectedTab),
                     onDestinationSelected: (index) => onNavigate(_tabs[index]),
                     destinations: [
@@ -164,7 +173,7 @@ class HelpdeskPageFrame extends StatelessWidget {
                         icon: Icon(Icons.home_outlined, color: muted, size: 22),
                         selectedIcon: Icon(
                           Icons.home_rounded,
-                          color: onColor(blue),
+                          color: blue,
                           size: 22,
                         ),
                         label: 'Beranda',
@@ -177,7 +186,7 @@ class HelpdeskPageFrame extends StatelessWidget {
                         ),
                         selectedIcon: Icon(
                           Icons.outbox_rounded,
-                          color: onColor(blue),
+                          color: blue,
                           size: 22,
                         ),
                         label: 'Tiket',
@@ -190,7 +199,7 @@ class HelpdeskPageFrame extends StatelessWidget {
                         ),
                         selectedIcon: Icon(
                           Icons.assignment_turned_in_rounded,
-                          color: onColor(blue),
+                          color: blue,
                           size: 22,
                         ),
                         label: 'Tugas',
@@ -203,7 +212,7 @@ class HelpdeskPageFrame extends StatelessWidget {
                         ),
                         selectedIcon: Icon(
                           Icons.inventory_2_rounded,
-                          color: onColor(blue),
+                          color: blue,
                           size: 22,
                         ),
                         label: 'Pinjam',
@@ -216,7 +225,7 @@ class HelpdeskPageFrame extends StatelessWidget {
                         ),
                         selectedIcon: Icon(
                           Icons.person_rounded,
-                          color: onColor(blue),
+                          color: blue,
                           size: 22,
                         ),
                         label: 'Profil',
@@ -236,30 +245,40 @@ class HelpdeskPageFrame extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
       decoration: helpdeskBackground,
-      child: Column(
+      // Kapsul navigasi melayang di atas isi; tidak ada latar di belakangnya.
+      child: Stack(
         children: [
-          _header(context),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: pageMaxWidth),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [body, ?overlay],
+          Column(
+            children: [
+              _header(context),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [body, ?overlay],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-          // Jarak bilah status tidak boleh masuk ke SafeArea bawaan
-          // NavigationBar.
-          MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: _navigationBar(context),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            // Jarak bilah status tidak boleh masuk ke SafeArea bawaan
+            // NavigationBar.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: _navigationBar(context),
+            ),
           ),
         ],
       ),

@@ -143,8 +143,16 @@ void main() {
     await _login(tester);
     await _openTab(tester, 'Profil');
 
+    // Warna tab aktif ada di ikonnya; kapsul tidak punya pil penanda.
     Color? navColor() =>
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).indicatorColor;
+        ((tester
+                            .widget<NavigationBar>(find.byType(NavigationBar))
+                            .destinations
+                            .first
+                        as NavigationDestination)
+                    .selectedIcon!
+                as Icon)
+            .color;
     expect(navColor(), AppPalette.light.blue);
 
     await _tapVisible(tester, find.byKey(const ValueKey('theme-switch')));
@@ -187,8 +195,16 @@ void main() {
     await _login(tester);
     await _openTab(tester, 'Tiket');
 
+    // Warna tab aktif ada di ikonnya; kapsul tidak punya pil penanda.
     Color? navColor() =>
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).indicatorColor;
+        ((tester
+                            .widget<NavigationBar>(find.byType(NavigationBar))
+                            .destinations
+                            .first
+                        as NavigationDestination)
+                    .selectedIcon!
+                as Icon)
+            .color;
     expect(navColor(), AppPalette.light.blue);
 
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
@@ -428,7 +444,7 @@ void main() {
 
     await _openTab(tester, 'Beranda');
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(navigation.indicatorColor, blue);
+    expect(navigation.indicatorColor, Colors.transparent);
     expect(navigation.height, 64);
     // Tab kelima, Pinjam, untuk semua pengguna.
     expect(navigation.destinations, hasLength(5));

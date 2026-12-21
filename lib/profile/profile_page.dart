@@ -46,7 +46,12 @@ class ProfilePage extends StatelessWidget {
       controller: controller,
       onNavigate: onNavigate,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(pageInset, 4, pageInset, 24),
+        padding: EdgeInsets.fromLTRB(
+          pageInset,
+          4,
+          pageInset,
+          24 + floatingNavSpace(context),
+        ),
         children: [
           _Identity(
             name: attributes[ProfileAttribute.name]!,

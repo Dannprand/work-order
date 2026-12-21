@@ -388,7 +388,7 @@ class _RequestListPageState extends State<_RequestListPage> {
                   pageInset,
                   4,
                   pageInset,
-                  _isAssigned ? 20 : 88,
+                  (_isAssigned ? 20 : 88) + floatingNavSpace(context),
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
