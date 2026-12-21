@@ -350,18 +350,15 @@ void main() {
     expect(find.byKey(const ValueKey('splash-logo')), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('animated-splash-screen')), findsNothing);
-    // Ilustrasi gedung utuh di atas lembar form putih tanpa logo, yang
-    // menempel di bawah dengan tinggi tetap.
+    // Header biru bergelombang berisi logo di atas, form mengisi sisanya.
     expect(find.byKey(const ValueKey('auth-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-logo')), findsOneWidget);
     final hero = tester.getRect(find.byKey(const ValueKey('auth-hero')));
-    // Perbandingan gambar dipertahankan, jadi tidak ada yang dipotong.
     expect(hero.width, 360);
-    expect(hero.height, closeTo(360 * 853 / 1280, 0.5));
-    expect(hero.top, greaterThanOrEqualTo(0));
+    expect(hero.top, 0);
     final sheet = tester.getRect(find.byKey(const ValueKey('auth-sheet')));
-    expect(sheet.bottom, 640);
     expect(sheet.top, closeTo(hero.bottom, 0.5));
-    expect(sheet.height, 380);
+    expect(sheet.bottom, 640);
     expect(find.text('Version 1.0.0'), findsOneWidget);
 
     // Validasi dan galat login.
@@ -2053,7 +2050,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Masuk'), findsOneWidget);
 
-      // Tanpa tombol kembali: ukuran lembar tetap, tautan kembali ke Login.
+      // Tanpa tombol kembali: header dan area form tetap, tautan kembali ke
+      // Login.
       final sheet = find.byKey(const ValueKey('auth-sheet'));
       final loginSheet = tester.getRect(sheet);
       for (final link in ['Lupa kata sandi?', 'Daftar akun']) {

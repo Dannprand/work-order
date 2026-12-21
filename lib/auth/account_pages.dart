@@ -250,7 +250,7 @@ class _RegisterPageState extends State<RegisterPage>
           child: const Text('Kirim kode verifikasi'),
         ),
         const SizedBox(height: 4),
-        const _BackToLogin('Sudah punya akun? Masuk'),
+        const AuthLinks(left: _BackToLogin('Sudah punya akun? Masuk')),
       ],
     ),
   );
@@ -309,22 +309,16 @@ class _RegisterPageState extends State<RegisterPage>
           child: const Text('Daftar dan masuk'),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: AuthLink(
-                _resendSeconds > 0
-                    ? 'Kirim ulang ($_resendSeconds dtk)'
-                    : 'Kirim ulang kode',
-                onPressed: _resendSeconds > 0 ? null : _sendCode,
-              ),
-            ),
-            Expanded(
-              child: AuthLink('Ubah data diri', onPressed: _editDetails),
-            ),
-          ],
+        AuthLinks(
+          left: AuthLink(
+            _resendSeconds > 0
+                ? 'Kirim ulang ($_resendSeconds dtk)'
+                : 'Kirim ulang kode',
+            onPressed: _resendSeconds > 0 ? null : _sendCode,
+          ),
+          right: AuthLink('Ubah data diri', onPressed: _editDetails),
         ),
-        const _BackToLogin(),
+        const AuthLinks(left: _BackToLogin()),
       ],
     ),
   );
@@ -400,7 +394,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
           child: const Text('Tempel tautan dari email'),
         ),
         const SizedBox(height: 8),
-        const _BackToLogin(),
+        const AuthLinks(left: _BackToLogin()),
       ] else
         Form(
           key: _form,
@@ -425,8 +419,13 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
                 child: const Text('Kirim tautan'),
               ),
               const SizedBox(height: 8),
-              AuthLink('Sudah punya tautan dari email?', onPressed: _openReset),
-              const _BackToLogin(),
+              AuthLinks(
+                left: AuthLink(
+                  'Sudah punya tautan dari email?',
+                  onPressed: _openReset,
+                ),
+                right: const _BackToLogin(),
+              ),
             ],
           ),
         ),
@@ -533,7 +532,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage>
               child: const Text('Simpan kata sandi'),
             ),
             const SizedBox(height: 4),
-            const _BackToLogin(),
+            const AuthLinks(left: _BackToLogin()),
           ],
         ),
       ),

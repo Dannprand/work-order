@@ -66,7 +66,7 @@ class _LoginPageState extends State<LoginPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AuthTitle('Login', subtitle: 'Ciputra Hospital Helpdesk'),
+        const AuthTitle('Login'),
         TextFormField(
           controller: _nik,
           // NIK bisa berisi huruf, jadi bukan keyboard angka.
@@ -118,25 +118,19 @@ class _LoginPageState extends State<LoginPage> {
           child: const Text('Masuk'),
         ),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: AuthLink(
-                'Lupa kata sandi?',
-                onPressed: () =>
-                    pushPage(context, ForgotPasswordPage(api: widget.api)),
-              ),
+        AuthLinks(
+          left: AuthLink(
+            'Lupa kata sandi?',
+            onPressed: () =>
+                pushPage(context, ForgotPasswordPage(api: widget.api)),
+          ),
+          right: AuthLink(
+            'Daftar akun',
+            onPressed: () => pushPage(
+              context,
+              RegisterPage(api: widget.api, onSignIn: widget.onSignIn),
             ),
-            Expanded(
-              child: AuthLink(
-                'Daftar akun',
-                onPressed: () => pushPage(
-                  context,
-                  RegisterPage(api: widget.api, onSignIn: widget.onSignIn),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     ),

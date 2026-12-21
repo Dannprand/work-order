@@ -278,20 +278,6 @@ SystemUiOverlayStyle get statusBarStyle => palette.brightness == Brightness.dark
 /// Logo aslinya biru tua; di tema gelap diberi warna terang agar terlihat.
 Color? get logoTint => palette.brightness == Brightness.dark ? ink : null;
 
-/// Peredup ilustrasi gedung di tema gelap: menurunkan kecerahan, terutama
-/// cahaya senja yang hangat, agar tidak silau.
-const nightShade = Color(0xff7f889e);
-
-/// [color] apa adanya di tema terang, diredupkan dengan [nightShade] di gelap.
-Color atNight(Color color) => palette.brightness == Brightness.dark
-    ? Color.from(
-        alpha: color.a,
-        red: color.r * nightShade.r,
-        green: color.g * nightShade.g,
-        blue: color.b * nightShade.b,
-      )
-    : color;
-
 /// Teks dan ikon di atas isian [fill]: putih, atau gelap bila isiannya terang
 /// (warna aksen di tema gelap).
 Color onColor(Color fill) =>
@@ -322,7 +308,7 @@ const unreadDot = Color(0xffe5484d);
 const ratingStar = Color(0xffb57c0f);
 
 /// Warna baris paling atas dan paling bawah ilustrasi gedung, kiri ke kanan.
-/// Menyambung gambar yang ditampilkan utuh di layar akun tanpa garis batas.
+/// Menyambung gambar yang ditampilkan utuh di splash tanpa garis batas.
 const heroSky = [
   Color(0xff94b2ca),
   Color(0xff83abc5),
@@ -334,7 +320,6 @@ const heroSky = [
   Color(0xff557397),
   Color(0xff5b7492),
 ];
-const heroGround = [Color(0xff96855a), Color(0xff8b7e16)];
 
 // ---------------------------------------------------------------------------
 // Slate: satu-satunya permukaan gelap, paling banyak satu per layar

@@ -15,11 +15,6 @@ BoxDecoration get helpdeskBackground => BoxDecoration(
   ),
 );
 
-/// Sudut atas lembar form halaman masuk.
-const sheetRadius = BorderRadius.vertical(
-  top: Radius.circular(AppRadius.sheet),
-);
-
 /// Latar untuk bilah yang menempel: melukis potongan gradasi halaman sesuai
 /// posisinya, sehingga menyatu tetapi tetap menutupi isi yang digulir.
 class BackgroundSlice extends StatelessWidget {

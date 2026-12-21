@@ -5,21 +5,17 @@ import 'package:flutter/services.dart';
 
 import '../shared/branding.dart';
 
-/// Ilustrasi gedung Ciputra Hospital Surabaya (salinan 1280px dari
-/// `Ciputra-Hospital-Surabaya-cartoon-dreamworks.jpg`).
+/// Ilustrasi gedung Ciputra Hospital Surabaya, dipakai buram di header
+/// seperti pada splash.
 const _heroAsset = 'assets/images/login_hero.jpg';
 
-/// Perbandingan lebar dan tinggi gambar (1280 x 853).
-const _heroAspect = 1280 / 853;
+/// Kedalaman gelombang di tepi bawah header.
+const _waveDepth = 34.0;
 
-/// Tinggi lembar putih, sama di semua layar akun; diukur dari isi Login.
-/// Isi yang lebih panjang digulir di dalam lembar.
-const _sheetHeight = 380.0;
-
-/// Kerangka Login, Daftar akun, Lupa dan Atur ulang kata sandi: ilustrasi
-/// gedung ditampilkan utuh (tanpa dipotong) tepat di atas lembar form putih
-/// yang menempel di bawah. Ruang di atasnya disambung dengan warna langit
-/// gambar. Tidak ada teks di atas gambar.
+/// Kerangka Login, Daftar akun, Lupa dan Atur ulang kata sandi: header biru
+/// bergelombang berisi logo dan nama aplikasi (senada splash), lalu form di
+/// halaman penuh di bawahnya. Header tetap sama di semua layar akun, jadi
+/// berpindah layar hanya mengganti isi form.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({super.key, required this.children});
 
@@ -28,23 +24,19 @@ class AuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Keyboard ditangani sebagai jarak bawah di dalam gulungan, bukan dengan
-    // mengecilkan Scaffold, agar gambar di belakang tidak ikut melompat.
+    // mengecilkan Scaffold, agar header tidak ikut melompat.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final screen = MediaQuery.sizeOf(context);
-    // Selebar layar; dibatasi di layar lebar agar form tidak terdorong habis.
-    final imageHeight = math.min(
-      screen.width / _heroAspect,
-      screen.height * 0.6,
-    );
+    final top = MediaQuery.paddingOf(context).top;
+    final headerHeight = (screen.height * 0.34).clamp(210.0, 340.0) + top;
     return Scaffold(
+      backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: false,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        // Langit terang memakai ikon gelap; di tema gelap langitnya redup.
-        value: statusBarStyle,
+        // Header selalu biru pekat, jadi ikon bilah status selalu terang.
+        value: SystemUiOverlayStyle.light,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [...heroSky.map(atNight)]),
-          ),
+          decoration: helpdeskBackground,
           child: LayoutBuilder(
             builder: (context, viewport) => SingleChildScrollView(
               padding: EdgeInsets.only(bottom: keyboard),
@@ -53,18 +45,15 @@ class AuthScaffold extends StatelessWidget {
                   minHeight: math.max(0, viewport.maxHeight - keyboard),
                 ),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _HospitalImage(height: imageHeight),
-                    // Warna tanah gambar terlihat di sudut lengkung lembar.
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [...heroGround.map(atNight)],
-                        ),
+                    _Header(height: headerHeight, topInset: top),
+                    _FormBody(
+                      minHeight: math.max(
+                        0,
+                        viewport.maxHeight - keyboard - headerHeight,
                       ),
-                      child: _FormSheet(children: children),
+                      children: children,
                     ),
                   ],
                 ),
@@ -77,48 +66,151 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-class _FormSheet extends StatelessWidget {
-  const _FormSheet({required this.children});
+class _FormBody extends StatelessWidget {
+  const _FormBody({required this.minHeight, required this.children});
 
+  final double minHeight;
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    // Teks yang diperbesar pengguna ikut meninggikan lembar.
-    final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
-    return Container(
-      key: const ValueKey('auth-sheet'),
-      height: _sheetHeight * textScale + MediaQuery.paddingOf(context).bottom,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: pageSurface, borderRadius: sheetRadius),
-      child: SafeArea(
-        top: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 424),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  pageInset,
-                  22,
-                  pageInset,
-                  12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ),
-              ),
+  Widget build(BuildContext context) => ConstrainedBox(
+    key: const ValueKey('auth-sheet'),
+    constraints: BoxConstraints(minHeight: minHeight),
+    child: SafeArea(
+      top: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 424),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              pageInset + 4,
+              4,
+              pageInset + 4,
+              20,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-/// Tautan teks kecil bergaris bawah untuk berpindah antar layar akun.
+/// Header biru: gedung rumah sakit yang jelas di atas gradasi biru, merek
+/// kecil di pojok kiri atas, dan tepi bawah bergelombang.
+class _Header extends StatelessWidget {
+  const _Header({required this.height, required this.topInset});
+
+  final double height;
+  final double topInset;
+
+  @override
+  Widget build(BuildContext context) => ClipPath(
+    clipper: const _WaveClipper(),
+    child: SizedBox(
+      key: const ValueKey('auth-hero'),
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [blue, navy],
+              ),
+            ),
+          ),
+          Opacity(
+            opacity: 0.6,
+            child: Image.asset(
+              _heroAsset,
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomCenter,
+              excludeFromSemantics: true,
+            ),
+          ),
+          // Bayangan tipis di atas agar merek tetap terbaca di atas gambar.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.center,
+                colors: [Color(0x66000000), Color(0x00000000)],
+              ),
+            ),
+          ),
+          Positioned(
+            left: pageInset + 4,
+            top: topInset + 14,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  'assets/images/helpdesk_logo_icon.png',
+                  key: const ValueKey('auth-logo'),
+                  color: Colors.white,
+                  height: 22,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                  excludeFromSemantics: true,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Ciputra Hospital Helpdesk',
+                  style: AppText.caption.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Tepi bawah header: satu gelombang landai, seperti contoh rujukan.
+class _WaveClipper extends CustomClipper<Path> {
+  const _WaveClipper();
+
+  @override
+  Path getClip(Size size) {
+    final base = size.height - _waveDepth;
+    return Path()
+      ..lineTo(0, base + _waveDepth * 0.35)
+      ..cubicTo(
+        size.width * 0.28,
+        base - _waveDepth * 0.2,
+        size.width * 0.5,
+        base + _waveDepth * 0.1,
+        size.width * 0.72,
+        base + _waveDepth * 0.7,
+      )
+      ..cubicTo(
+        size.width * 0.84,
+        size.height,
+        size.width * 0.94,
+        base + _waveDepth * 0.9,
+        size.width,
+        base + _waveDepth * 0.6,
+      )
+      ..lineTo(size.width, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_WaveClipper oldClipper) => false;
+}
+
+/// Tautan teks kecil tanpa garis bawah untuk berpindah antar layar akun.
 class AuthLink extends StatelessWidget {
   const AuthLink(this.label, {super.key, required this.onPressed});
 
@@ -129,13 +221,34 @@ class AuthLink extends StatelessWidget {
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      textStyle: AppText.caption.copyWith(decoration: TextDecoration.underline),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      minimumSize: const Size(0, 40),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: AppText.caption.copyWith(fontWeight: FontWeight.w600),
     ),
-    child: Text(label, textAlign: TextAlign.center),
+    child: Text(label),
   );
 }
 
-/// Judul halaman akun di tengah lembar form.
+/// Dua tautan sebaris: satu di kiri, satu di kanan. Bila hanya satu, ia
+/// berada di sisinya.
+class AuthLinks extends StatelessWidget {
+  const AuthLinks({super.key, this.left, this.right});
+
+  final Widget? left;
+  final Widget? right;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      if (left case final left?) Flexible(child: left),
+      if (right case final right?) Flexible(child: right),
+    ],
+  );
+}
+
+/// Judul halaman akun, rata kiri di bawah gelombang.
 class AuthTitle extends StatelessWidget {
   const AuthTitle(this.title, {super.key, this.subtitle});
 
@@ -146,57 +259,17 @@ class AuthTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
           header: true,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: AppText.figure.copyWith(fontSize: 24),
-          ),
+          child: Text(title, style: AppText.figure.copyWith(fontSize: 24)),
         ),
         if (subtitle case final subtitle?) ...[
           const SizedBox(height: 2),
-          Text(subtitle, textAlign: TextAlign.center, style: AppText.meta),
+          Text(subtitle, style: AppText.meta),
         ],
       ],
     ),
   );
-}
-
-class _HospitalImage extends StatelessWidget {
-  const _HospitalImage({required this.height});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final ratio = MediaQuery.devicePixelRatioOf(context);
-    // Tepi atas gambar dipudarkan sedikit agar menyatu dengan warna langit
-    // di atasnya; jaraknya pendek supaya gedung tidak ikut pudar.
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Colors.transparent, Colors.black],
-        stops: [0, 0.1],
-      ).createShader(bounds),
-      child: Image.asset(
-        _heroAsset,
-        color: palette.brightness == Brightness.dark ? nightShade : null,
-        colorBlendMode: BlendMode.modulate,
-        key: const ValueKey('auth-hero'),
-        width: width,
-        height: height,
-        // Seluruh gambar terlihat; tidak ada bagian yang dipotong.
-        fit: BoxFit.contain,
-        alignment: Alignment.bottomCenter,
-        cacheWidth: math.min(1280, (width * ratio).round()),
-        excludeFromSemantics: true,
-        gaplessPlayback: true,
-      ),
-    );
-  }
 }
