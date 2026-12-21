@@ -3,14 +3,12 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../home/notifications_page.dart';
-import '../profile/profile_attribute.dart';
 import '../request/request_detail_page.dart';
 import '../request/request_model.dart';
-import '../request/request_widgets.dart' show PersonAvatar;
 import 'branding.dart';
 import 'helpdesk_controller.dart';
 import 'processing_loading.dart';
-import 'ui.dart' show cardSurface, glassCircle, showMessage;
+import 'ui.dart' show cardSurface, glassCircle, showMessage, softShadows;
 
 export 'design_system.dart';
 
@@ -39,7 +37,7 @@ class HelpdeskPageFrame extends StatelessWidget {
   /// Lapisan di atas isi, misalnya menu tombol plus.
   final Widget? overlay;
 
-  /// Kepala ala Wise: inisial (ke Profil), lonceng, lalu judul besar.
+  /// Kepala ala Wise: logo aplikasi (ke Profil), lonceng, lalu judul besar.
   Widget _header(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: statusBarStyle,
     child: SafeArea(
@@ -60,10 +58,23 @@ class HelpdeskPageFrame extends StatelessWidget {
                       child: InkWell(
                         onTap: () => onNavigate(3),
                         customBorder: const CircleBorder(),
-                        child: PersonAvatar(
-                          name: controller.profile[ProfileAttribute.name]!,
-                          color: blue,
-                          radius: 22,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: mist,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: glassRim),
+                            boxShadow: softShadows,
+                          ),
+                          child: Image.asset(
+                            'assets/images/helpdesk_logo_icon.png',
+                            color: logoTint,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.medium,
+                            excludeFromSemantics: true,
+                          ),
                         ),
                       ),
                     ),

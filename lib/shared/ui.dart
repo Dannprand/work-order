@@ -125,17 +125,24 @@ class SectionHeader extends StatelessWidget {
         ),
         if (actionLabel != null) ...[
           const SizedBox(width: 8),
-          // Tautan bergaris bawah ala Wise.
+          // Pil kecil bertint dengan tanda panah, supaya terbaca sebagai tombol.
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
               foregroundColor: blue,
-              padding: EdgeInsets.zero,
-              textStyle: AppText.action.copyWith(
-                decoration: TextDecoration.underline,
-              ),
+              backgroundColor: blue.withValues(alpha: 0.12),
+              padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
+              minimumSize: const Size(0, 30),
+              shape: const StadiumBorder(),
+              textStyle: AppText.caption.copyWith(fontWeight: FontWeight.w600),
             ),
-            child: Text(actionLabel!),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(actionLabel!),
+                const Icon(Icons.chevron_right_rounded, size: 18),
+              ],
+            ),
           ),
         ],
       ],

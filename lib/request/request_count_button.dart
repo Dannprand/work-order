@@ -1,7 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../shared/ui.dart';
 import 'request_model.dart';
+
+/// Status yang dipakai server selalu tampil; yang lain hanya bila ada.
+const _alwaysShown = [
+  TicketStatus.open,
+  TicketStatus.active,
+  TicketStatus.done,
+];
 
 /// Tombol bulat kecil di samping filter. Saat diketuk, ringkasan jumlah per
 /// status meletup dari tombolnya. Yang dihitung seluruh daftar, bukan hasil
@@ -88,23 +97,23 @@ class RequestCountButton extends StatelessWidget {
   );
 }
 
+/// Kartu ringkasan: donat mini berisi total, lalu satu baris per status
+/// dengan batang proporsi terhadap total.
 class _CountCard extends StatelessWidget {
   const _CountCard({required this.tickets, required this.noun});
 
   final List<HelpdeskTicket> tickets;
   final String noun;
 
-  /// Status yang dipakai server selalu tampil; yang lain hanya bila ada.
-  static const _always = [
-    TicketStatus.open,
-    TicketStatus.active,
-    TicketStatus.done,
-  ];
-
   @override
   Widget build(BuildContext context) {
     int count(TicketStatus status) =>
         tickets.where((ticket) => ticket.status == status).length;
+    final shown = [
+      for (final status in TicketStatus.values)
+        if (_alwaysShown.contains(status) || count(status) > 0) status,
+    ];
+    final total = tickets.length;
     return Material(
       key: const ValueKey('request-count-card'),
       color: pageSurface,
@@ -115,17 +124,45 @@ class _CountCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _CountRow(label: 'Total $noun', count: tickets.length),
+            MergeSemantics(
+              child: Row(
+                spacing: 14,
+                children: [
+                  ExcludeSemantics(
+                    child: CustomPaint(
+                      size: const Size.square(64),
+                      painter: _DonutPainter(
+                        slices: [
+                          for (final status in shown)
+                            (count(status), status.color),
+                        ],
+                        track: ruleStrong,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('$total', style: AppText.figure),
+                        Text('Total $noun', style: AppText.meta),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
             cardDivider,
-            for (final status in TicketStatus.values)
-              if (_always.contains(status) || count(status) > 0)
-                _CountRow(
-                  label: status.label,
-                  icon: status.icon,
-                  color: status.color,
-                  count: count(status),
-                ),
+            for (final status in shown)
+              _CountRow(
+                label: status.label,
+                icon: status.icon,
+                color: status.color,
+                count: count(status),
+                share: total == 0 ? 0 : count(status) / total,
+              ),
           ],
         ),
       ),
@@ -133,35 +170,96 @@ class _CountCard extends StatelessWidget {
   }
 }
 
+/// Cincin tipis terbagi per status; kosong digambar sebagai cincin polos.
+class _DonutPainter extends CustomPainter {
+  const _DonutPainter({required this.slices, required this.track});
+
+  final List<(int, Color)> slices;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 9.0;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+    canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
+    final total = slices.fold<int>(0, (sum, slice) => sum + slice.$1);
+    if (total == 0) return;
+    // Celah kecil antar irisan, kecuali bila hanya ada satu irisan.
+    final used = slices.where((slice) => slice.$1 > 0).length;
+    final gap = used > 1 ? 0.07 : 0.0;
+    var start = -math.pi / 2;
+    for (final (count, color) in slices) {
+      if (count == 0) continue;
+      final sweep = math.pi * 2 * count / total;
+      canvas.drawArc(
+        rect,
+        start + gap / 2,
+        math.max(0.01, sweep - gap),
+        false,
+        paint..color = color,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DonutPainter old) =>
+      old.track != track ||
+      old.slices.length != slices.length ||
+      Iterable.generate(slices.length)
+          .any((index) => old.slices[index] != slices[index]);
+}
+
 class _CountRow extends StatelessWidget {
   const _CountRow({
     required this.label,
     required this.count,
-    this.icon,
-    this.color,
+    required this.icon,
+    required this.color,
+    required this.share,
   });
 
   final String label;
   final int count;
-  final IconData? icon;
-  final Color? color;
+  final IconData icon;
+  final Color color;
+
+  /// Bagian dari total, 0 sampai 1.
+  final double share;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        spacing: 8,
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Column(
         children: [
-          if (icon != null)
-            ExcludeSemantics(child: Icon(icon, size: 16, color: color)),
-          Expanded(
-            child: Text(
-              label,
-              style: icon == null ? AppText.section : AppText.bodySmall,
+          Row(
+            spacing: 8,
+            children: [
+              ExcludeSemantics(child: Icon(icon, size: 16, color: color)),
+              Expanded(child: Text(label, style: AppText.bodySmall)),
+              CountBadge(count, label: label),
+            ],
+          ),
+          const SizedBox(height: 5),
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: Stack(
+                children: [
+                  Container(height: 5, color: ruleStrong),
+                  FractionallySizedBox(
+                    widthFactor: share.clamp(0.0, 1.0),
+                    child: Container(height: 5, color: color),
+                  ),
+                ],
+              ),
             ),
           ),
-          CountBadge(count, label: label),
         ],
       ),
     ),
