@@ -421,7 +421,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
               const SizedBox(height: 8),
               AuthLinks(
                 left: AuthLink(
-                  'Sudah punya tautan dari email?',
+                  'Sudah punya link dari email?',
                   onPressed: _openReset,
                 ),
                 right: const _BackToLogin(),

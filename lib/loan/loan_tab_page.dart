@@ -205,7 +205,10 @@ class _LoanTabPageState extends State<LoanTabPage> {
               children: [
                 Semantics(
                   header: true,
-                  child: Text('Semua peminjaman', style: AppText.section),
+                  child: Text(
+                    'Peminjaman semua departemen',
+                    style: AppText.section,
+                  ),
                 ),
                 Text(
                   [
@@ -247,10 +250,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
     ];
     final placeholder = _stockPlaceholder();
     return [
-      _BorrowHero(
-        ready: placeholder == null ? _assets.length : null,
-        onBorrow: _openCatalog,
-      ),
+      _BorrowHero(loans: _controller.myLoans, onBorrow: _openCatalog),
       const SectionTitle('Pinjaman saya'),
       if (mine.isEmpty)
         Text('Belum ada barang yang Anda pinjam.', style: AppText.meta)
@@ -820,69 +820,180 @@ class _DepartmentBars extends StatelessWidget {
   }
 }
 
-/// Ajakan meminjam untuk pengguna biasa, dengan jumlah barang siap.
+/// Ringkasan pinjaman milik pengguna biasa: satu angka besar dan satu garis
+/// bertahap. Stok siap dipinjam sudah tampil di bawahnya, jadi tidak diulang.
+/// Tombol pinjam hanya ikon kecil di sudut kanan atas.
 class _BorrowHero extends StatelessWidget {
-  const _BorrowHero({required this.ready, required this.onBorrow});
+  const _BorrowHero({required this.loans, required this.onBorrow});
 
-  /// Null selama stok dimuat atau gagal dimuat.
-  final int? ready;
+  /// Pinjaman milik pengguna ini.
+  final List<Loan> loans;
   final VoidCallback onBorrow;
 
+  static const _steps = [
+    LoanStatus.waiting,
+    LoanStatus.approved,
+    LoanStatus.borrowed,
+  ];
+
+  /// Merah muda terang agar terbaca di atas bidang biru.
+  static Color get dangerOnBlue => const Color(0xFFFF8A80);
+
+  /// Warna tahap di atas bidang biru.
+  static Color _tone(LoanStatus status) => switch (status) {
+    LoanStatus.waiting => Colors.white,
+    LoanStatus.approved => slateSuccess,
+    _ => apricot,
+  };
+
   @override
-  Widget build(BuildContext context) => Material(
-    key: const ValueKey('loan-borrow-card'),
-    color: deepFill(blue),
-    elevation: cardElevation,
-    shadowColor: cardShadow,
-    shape: _heroShape,
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 10,
-            children: [
-              if (ready case final count?)
-                CountUp(
-                  count,
-                  style: AppText.figure.copyWith(
-                    color: Colors.white,
-                    fontSize: 40,
-                    height: 1,
+  Widget build(BuildContext context) {
+    // Yang terlambat dipisah dari "Dipinjam" supaya terlihat di garis.
+    final late = loans.where((loan) => loan.isLate).length;
+    final counts = {
+      for (final status in _steps)
+        status:
+            loans.where((loan) => loan.status == status).length -
+            (status == LoanStatus.borrowed ? late : 0),
+    };
+    final open = counts.values.fold(late, (a, b) => a + b);
+    return Material(
+      key: const ValueKey('loan-borrow-card'),
+      color: deepFill(blue),
+      elevation: cardElevation,
+      shadowColor: cardShadow,
+      shape: _heroShape,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 12, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: MergeSemantics(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: 10,
+                      children: [
+                        CountUp(
+                          open,
+                          style: AppText.figure.copyWith(
+                            color: Colors.white,
+                            fontSize: 44,
+                            height: 1,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            'pinjaman berjalan',
+                            style: AppText.meta.copyWith(color: Colors.white),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              Expanded(
-                child: Text(
-                  ready == null
-                      ? 'Memeriksa stok barang ICT…'
-                      : 'barang ICT siap dipinjam',
-                  style: AppText.bodySmall.copyWith(color: Colors.white),
+                IconButton.filled(
+                  tooltip: 'Pinjam barang',
+                  onPressed: onBorrow,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: deepFill(blue),
+                  ),
+                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 20),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Pilih barang, isi keperluan, lalu ambil di ruang ICT setelah '
-            'disetujui.',
-            style: AppText.meta.copyWith(color: slateInk),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onBorrow,
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: deepFill(blue),
-              minimumSize: const Size(0, 46),
-              textStyle: AppText.action,
+              ],
             ),
-            icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-            label: const Text('Pinjam barang'),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Satu garis: tiap tahap sebagian dari lebarnya.
+                  ExcludeSemantics(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: ColoredBox(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        child: SizedBox(
+                          height: 10,
+                          child: _Grow(
+                            builder: (progress) => Row(
+                              children: [
+                                for (final (flex, color) in [
+                                  for (final status in _steps)
+                                    (counts[status]!, _tone(status)),
+                                  (late, dangerOnBlue),
+                                ])
+                                  if (flex > 0)
+                                    Expanded(
+                                      flex: flex,
+                                      child: FractionallySizedBox(
+                                        alignment: Alignment.centerLeft,
+                                        widthFactor: progress,
+                                        child: ColoredBox(
+                                          color: color,
+                                          child: const SizedBox.expand(),
+                                        ),
+                                      ),
+                                    ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (late > 0) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: MergeSemantics(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.compact,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 6,
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  size: 16,
+                                  color: danger,
+                                ),
+                                Text(
+                                  '\$late terlambat dikembalikan',
+                                  style: AppText.caption.copyWith(
+                                    color: danger,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

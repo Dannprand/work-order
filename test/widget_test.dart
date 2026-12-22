@@ -1098,7 +1098,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 dari 2 peminjaman.'), findsOneWidget);
+    expect(
+      find.text('2 dari 2 peminjaman, bukan hanya milik Anda.'),
+      findsOneWidget,
+    );
     // Kartu per barang: nama dari server, jumlah siap dari total unit.
     expect(
       find.byWidgetPredicate(
@@ -1119,7 +1122,9 @@ void main() {
     await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(
-      find.text('1 dari 2 peminjaman. Filter: Menunggu persetujuan'),
+      find.text(
+        '1 dari 2 peminjaman, bukan hanya milik Anda. Filter: Menunggu persetujuan',
+      ),
       findsOneWidget,
     );
   });
