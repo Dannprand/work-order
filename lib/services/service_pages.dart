@@ -421,13 +421,17 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                             controller: _location,
                             style: AppText.field,
                             textCapitalization: TextCapitalization.sentences,
-                            decoration: fieldStyle('Ruangan (opsional)'),
+                            decoration: fieldStyle('Ruangan'),
+                            // Opsional di server, tetapi petugas perlu tahu
+                            // harus datang ke mana.
+                            validator: _required,
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _floor,
                             style: AppText.field,
-                            decoration: fieldStyle('Lantai (opsional)'),
+                            decoration: fieldStyle('Lantai'),
+                            validator: _required,
                           ),
                         ],
                       ),
@@ -549,14 +553,8 @@ class _ReviewPage extends StatelessWidget {
                   for (final entry in request.details.entries)
                     InfoRow(entry.key, entry.value),
                   if (service.isFacility) ...[
-                    InfoRow(
-                      'Ruangan',
-                      request.location.isEmpty ? '-' : request.location,
-                    ),
-                    InfoRow(
-                      'Lantai',
-                      request.floor.isEmpty ? '-' : request.floor,
-                    ),
+                    InfoRow('Ruangan', request.location),
+                    InfoRow('Lantai', request.floor),
                   ],
                   InfoRow('Foto', '${request.attachments.length} gambar'),
                 ],

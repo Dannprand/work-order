@@ -7,6 +7,7 @@ import '../facility/facility_jobs_page.dart';
 import '../inventory/facility_inventory_pages.dart';
 import '../more/more_pages.dart';
 import '../request/request_model.dart';
+import '../request/all_tickets_page.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/notification_model.dart';
@@ -121,6 +122,13 @@ class ProfilePage extends StatelessWidget {
           const SectionTitle('Lainnya'),
           Panel(
             children: [
+              if (controller.handlesTickets)
+                PanelRow(
+                  icon: Icons.confirmation_number_outlined,
+                  title: 'Semua tiket',
+                  onTap: () =>
+                      pushPage(context, AllTicketsPage(controller: controller)),
+                ),
               if (controller.isFacilityStaff)
                 PanelRow(
                   icon: Icons.handyman_outlined,

@@ -84,6 +84,21 @@ class HelpdeskController extends ChangeNotifier {
 
   bool get isSuperAdmin => _user['role'] == 'super_admin';
 
+  /// Staf dari unit yang menerima tiket (dan Super Admin). `my_units` null
+  /// berarti semua unit.
+  bool get handlesTickets =>
+      isSuperAdmin ||
+      (isStaff &&
+          switch (_metadata['my_units']) {
+            final List<dynamic> mine => serviceUnits.any(
+              (unit) => !unit.isFacility && mine.contains(unit.id),
+            ),
+            _ => true,
+          });
+
+  bool isMyRequest(HelpdeskTicket ticket) =>
+      requests.any((request) => request.key == ticket.key);
+
   /// Pilihan jenis pekerjaan, lingkup, lantai, dan inventaris dari daftar
   /// work order terakhir yang dimuat.
   FacilityJobOptions facilityOptions = const FacilityJobOptions();
@@ -326,7 +341,15 @@ class HelpdeskController extends ChangeNotifier {
       ticket.status == TicketStatus.active &&
       (isSuperAdmin || ticket.assigneeIds.contains(userId));
 
-  /// Rekan yang bisa menerima pengalihan: staf unit tiket yang belum ikut
+  /// Server membatasi jumlah petugas per tiket (`max_assignees`). Tanpa
+  /// batas dari server, server sendiri yang menolak bila penuh.
+  bool hasRoom(HelpdeskTicket ticket) =>
+      switch ((_metadata['max_assignees'] as num?)?.toInt()) {
+        final max? => ticket.assigneeIds.length < max,
+        null => true,
+      };
+
+  /// Rekan yang bisa ditambahkan atau menerima pengalihan: staf unit tiket yang belum ikut
   /// menangani. Staf tanpa unit yang diketahui tetap ditawarkan.
   List<StaffMember> colleaguesFor(HelpdeskTicket ticket) => [
     for (final member in staffFromMetadata(_metadata))
@@ -337,6 +360,9 @@ class HelpdeskController extends ChangeNotifier {
               member.unitIds.contains(ticket.unitId)))
         member,
   ];
+
+  Future<String?> addColleague(HelpdeskTicket ticket, StaffMember colleague) =>
+      _act(ticket, api.assignTicket(ticket.id, colleague.id));
 
   /// Menyerahkan tempat [from] (null = tempat saya) kepada [to]. Hanya
   /// Super Admin yang boleh memindahkan tempat orang lain.
@@ -771,6 +797,22 @@ class HelpdeskController extends ChangeNotifier {
     );
     facilityOptions = result.options;
     return result;
+  }
+
+  /// Satu halaman tiket unit saya dengan status apa pun.
+  /// Melempar [ApiException].
+  Future<TicketPage> loadTickets({
+    int page = 1,
+    String? query,
+    TicketStatus? status,
+  }) async {
+    final json = await api.tickets(
+      page: page,
+      query: query,
+      status: status == null ? null : ticketStatusToApi(status),
+      sort: 'newest',
+    );
+    return ticketPageFromJson(json, api, myId: userId);
   }
 
   /// CSV dengan filter yang sama seperti daftar. Melempar [ApiException].

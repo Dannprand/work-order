@@ -1053,7 +1053,10 @@ class FakeBackend {
         final ticket = tickets[id]!;
         ticket['assignees'] = [
           ...ticket['assignees'] as List,
-          {'id': body['assignee_id'], 'name': 'Staf Helpdesk'},
+          {
+            'id': body['assignee_id'],
+            'name': adminUsers[body['assignee_id']]!['name'],
+          },
         ];
         ticket['status'] = 'in_progress';
         (activities[id] ??= []).insert(0, {

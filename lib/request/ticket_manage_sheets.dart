@@ -166,6 +166,89 @@ class _TicketTransferSheetState extends State<TicketTransferSheet> {
   }
 }
 
+/// Menambah rekan sebagai petugas kedua dan seterusnya. Mengembalikan nama
+/// rekan bila berhasil.
+class TicketAddColleagueSheet extends StatefulWidget {
+  const TicketAddColleagueSheet({
+    super.key,
+    required this.controller,
+    required this.ticket,
+  });
+
+  final HelpdeskController controller;
+  final HelpdeskTicket ticket;
+
+  @override
+  State<TicketAddColleagueSheet> createState() =>
+      _TicketAddColleagueSheetState();
+}
+
+class _TicketAddColleagueSheetState extends State<TicketAddColleagueSheet> {
+  late final List<StaffMember> _colleagues = widget.controller.colleaguesFor(
+    widget.ticket,
+  );
+  StaffMember? _selected;
+  String? _error;
+
+  Future<void> _save() async {
+    final colleague = _selected;
+    if (colleague == null) {
+      setState(() => _error = 'Pilih satu rekan.');
+      return;
+    }
+    String? error;
+    await ProcessingActions.run(
+      context,
+      () async => error = await widget.controller.addColleague(
+        widget.ticket,
+        colleague,
+      ),
+    );
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.pop(context, colleague.name);
+    } else {
+      setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetFrame(
+    title: 'Tambah rekan',
+    subtitle: 'Rekan ikut menangani ${widget.ticket.number}.',
+    children: [
+      if (_colleagues.isEmpty)
+        Text('Belum ada rekan lain di unit ini.', style: AppText.meta)
+      else
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final person in _colleagues)
+              FilterChoiceChip(
+                key: ValueKey('add-person-${person.id}'),
+                label: person.name,
+                selected: _selected?.id == person.id,
+                onSelected: () => setState(() {
+                  _selected = person;
+                  _error = null;
+                }),
+              ),
+          ],
+        ),
+      if (_error != null) ...[
+        const SizedBox(height: 10),
+        Text(_error!, style: AppText.meta.copyWith(color: danger)),
+      ],
+      const SizedBox(height: 16),
+      FilledButton(
+        onPressed: _colleagues.isEmpty ? null : _save,
+        style: primaryButton(),
+        child: const Text('Tambahkan'),
+      ),
+    ],
+  );
+}
+
 /// Mengubah prioritas tiket. Mengembalikan prioritas baru bila berhasil.
 class TicketPrioritySheet extends StatefulWidget {
   const TicketPrioritySheet({

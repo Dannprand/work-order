@@ -20,6 +20,7 @@ import 'package:helpdesk/main.dart';
 import 'package:helpdesk/shared/theme_setting.dart';
 import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
+import 'package:helpdesk/request/all_tickets_page.dart';
 import 'package:helpdesk/request/request_detail_page.dart';
 import 'package:helpdesk/request/request_model.dart';
 import 'package:helpdesk/request/request_page.dart';
@@ -33,7 +34,7 @@ import 'package:helpdesk/shared/design_system.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
 import 'package:helpdesk/shared/ui.dart'
-    show CountBadge, PanelRow, SlipShape, pushPage;
+    show CountBadge, FilterChoiceChip, PanelRow, SlipShape, pushPage;
 import 'package:helpdesk/home/home_page.dart';
 
 import 'fake_backend.dart';
@@ -965,7 +966,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Laporan Building & Facility wajib berfoto', (tester) async {
+  testWidgets('Laporan Building & Facility wajib berlokasi dan berfoto', (tester) async {
     final controller = await _signedIn(FakeBackend());
     addTearDown(controller.dispose);
     final facility = controller.serviceUnits.firstWhere((u) => u.isFacility);
@@ -981,7 +982,8 @@ void main() {
     expect(find.text('Judul singkat'), findsNothing);
     await tester.tap(find.text('Tinjau laporan'));
     await tester.pumpAndSettle();
-    expect(find.text('Bagian ini wajib diisi.'), findsOneWidget);
+    // Deskripsi, ruangan, dan lantai.
+    expect(find.text('Bagian ini wajib diisi.'), findsNWidgets(3));
     expect(find.text('Tambahkan minimal satu foto.'), findsOneWidget);
   });
 
@@ -2189,6 +2191,101 @@ void main() {
       expect(backend.uploads, hasLength(2));
       expect(backend.deletedUploads, isEmpty);
     });
+  });
+
+  testWidgets('Semua tiket: ikut menangani tiket rekan, lalu penuh', (
+    tester,
+  ) async {
+    _tallView(tester);
+    final backend = FakeBackend();
+    // Sudah diambil Rina: tidak ada di "Tugas saya".
+    backend.tickets[103]!
+      ..['status'] = 'in_progress'
+      ..['assignees'] = [
+        {'id': 2, 'name': 'Rina Lestari'},
+      ];
+    final controller = await _signedIn(backend);
+    addTearDown(controller.dispose);
+    expect(controller.handlesTickets, isTrue);
+    expect(controller.assignedTickets.any((t) => t.id == 103), isFalse);
+
+    await tester.pumpWidget(
+      _withProcessing(AllTicketsPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter status tiket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChoiceChip, 'Diproses'));
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.textContaining('WO-0103'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ikut menangani'));
+    await _pumpProcessing(tester);
+    expect(backend.tickets[103]!['assignees'], hasLength(2));
+    expect(find.text('Lepas tugas'), findsOneWidget);
+    // `max_assignees` = 2: tidak ada tempat untuk rekan lagi.
+    await tester.tap(find.byTooltip('Kelola tiket'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alihkan ke rekan'), findsOneWidget);
+    expect(find.text('Tambah rekan'), findsNothing);
+  });
+
+  testWidgets('Semua tiket: staf membuka kembali tiket yang selesai', (
+    tester,
+  ) async {
+    _tallView(tester);
+    final backend = FakeBackend();
+    backend.tickets[103]!
+      ..['status'] = 'complete'
+      ..['assignees'] = [
+        {'id': 2, 'name': 'Rina Lestari'},
+      ];
+    final controller = await _signedIn(backend);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _withProcessing(AllTicketsPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.textContaining('WO-0103'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Buka kembali'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Masih putus.');
+    await tester.tap(find.widgetWithText(FilledButton, 'Buka kembali').last);
+    await _pumpProcessing(tester);
+    expect(backend.tickets[103]!['status'], 'in_progress');
+  });
+
+  testWidgets('Petugas menambah rekan ke tiketnya', (tester) async {
+    _tallView(tester);
+    final backend = FakeBackend();
+    final controller = await _signedIn(backend);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _withProcessing(
+        RequestDetailPage(
+          controller: controller,
+          ticket: controller.findTicket('ticket-104')!,
+          isAssignedTask: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kelola tiket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tambah rekan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tambahkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih satu rekan.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-person-5')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('add-person-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tambahkan'));
+    await _pumpProcessing(tester);
+    expect(controller.findTicket('ticket-104')!.assigneeIds, [1, 2]);
+    expect(find.text('Rina Lestari ikut menangani WO-0104.'), findsOneWidget);
   });
 
   testWidgets('Petugas mengubah prioritas lalu mengalihkan tiket ke rekan', (

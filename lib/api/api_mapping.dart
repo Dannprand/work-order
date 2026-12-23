@@ -215,6 +215,43 @@ HelpdeskTicket ticketFromJson(
   );
 }
 
+/// Status tiket untuk filter `GET /tickets`; null bila server tidak
+/// mengenalnya.
+String? ticketStatusToApi(TicketStatus status) => switch (status) {
+  TicketStatus.open => 'open',
+  TicketStatus.active => 'in_progress',
+  TicketStatus.done => 'complete',
+  _ => null,
+};
+
+/// Satu halaman `GET /tickets`. [counts] = jumlah per status dari server.
+typedef TicketPage = ({
+  List<HelpdeskTicket> rows,
+  bool hasMore,
+  int total,
+  Map<TicketStatus, int> counts,
+});
+
+/// Permintaan milik [myId] dibaca dari sisi pengirim (departemen tujuan).
+TicketPage ticketPageFromJson(Json json, ApiClient api, {required int myId}) {
+  final page = pageFromJson(json);
+  final counts = json['counts'];
+  return (
+    rows: [
+      for (final row in page.rows)
+        ticketFromJson(row, api, assignedView: ticketRequesterId(row) != myId),
+    ],
+    hasMore: page.hasMore,
+    total: _int(json['total']) ?? page.rows.length,
+    // PHP mengirim `[]` bila tidak ada hitungan.
+    counts: {
+      if (counts is Map)
+        for (final MapEntry(:key, :value) in counts.entries)
+          statusFromApi(key): _int(value) ?? 0,
+    },
+  );
+}
+
 FacilityScale? _scale(Object? value) => switch (value) {
   'minor' => FacilityScale.minor,
   'moderate' => FacilityScale.moderate,

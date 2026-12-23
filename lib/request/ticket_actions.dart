@@ -57,6 +57,13 @@ class TicketActions extends StatelessWidget {
         children: [
           Panel(
             children: [
+              if (controller.hasRoom(ticket))
+                PanelRow(
+                  icon: Icons.person_add_alt_outlined,
+                  title: 'Tambah rekan',
+                  subtitle: 'Kerjakan tiket ini bersama rekan',
+                  onTap: () => Navigator.pop(context, 'add'),
+                ),
               PanelRow(
                 icon: Icons.swap_horiz_rounded,
                 title: 'Alihkan ke rekan',
@@ -76,6 +83,14 @@ class TicketActions extends StatelessWidget {
     );
     if (!context.mounted) return;
     switch (choice) {
+      case 'add':
+        final added = await showSheet<String>(
+          context,
+          TicketAddColleagueSheet(controller: controller, ticket: ticket),
+        );
+        if (added != null && context.mounted) {
+          showMessage(context, '$added ikut menangani ${ticket.number}.');
+        }
       case 'transfer':
         final wasMine = ticket.assigneeIds.contains(controller.userId);
         final receiver = await showSheet<String>(
@@ -357,6 +372,8 @@ class TicketActions extends StatelessWidget {
           ),
           primary('Selesaikan', () => _complete(context)),
         ],
+        // Tiket penuh: server menolak petugas tambahan.
+        TicketStatus.active when !controller.hasRoom(ticket) => const [],
         TicketStatus.active => [
           primary(
             'Ikut menangani',
