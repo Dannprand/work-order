@@ -1440,6 +1440,57 @@ class EmptyState extends StatelessWidget {
   );
 }
 
+/// Keadaan kosong satu seksi di dalam halaman; [EmptyState] untuk satu halaman.
+class EmptyCard extends StatelessWidget {
+  const EmptyCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+    decoration: cardSurface,
+    child: Column(
+      children: [
+        // Lingkaran berlapis memberi titik fokus tanpa ilustrasi.
+        ExcludeSemantics(
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: blue.withValues(alpha: 0.08),
+            ),
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: softBlue,
+              ),
+              child: Icon(icon, size: 26, color: blue),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        Text(message, textAlign: TextAlign.center, style: AppText.meta),
+      ],
+    ),
+  );
+}
+
 void showMessage(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));

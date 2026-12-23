@@ -378,10 +378,10 @@ class _LoanList extends StatelessWidget {
       padding: pagePadding,
       children: [
         if (loans.isEmpty)
-          const EmptyState(
+          const EmptyCard(
             icon: Icons.inventory_2_outlined,
-            title: 'Belum ada peminjaman',
-            message: 'Peminjaman yang diajukan akan muncul di sini.',
+            title: 'Belum ada barang yang Anda pinjam',
+            message: 'Barang yang Anda pinjam akan muncul di sini.',
           )
         else
           for (final (index, loan) in loans.indexed) ...[

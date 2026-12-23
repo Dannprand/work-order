@@ -439,7 +439,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tugas saya'), findsOneWidget);
     expect(find.text('WO-0103'), findsOneWidget);
-    expect(find.text('WO-0104'), findsNothing);
+    expect(find.text('WO-0105'), findsNothing);
     expect(_filterColor(tester), navy);
 
     await _openTab(tester, 'Beranda');
@@ -750,7 +750,7 @@ void main() {
   });
 
   testWidgets(
-    'Beranda merangkum enam tugas terbaru dan menampilkan Semua tugas jika ada lebih',
+    'Beranda merangkum lima tugas terbaru dan menampilkan Semua tugas jika ada lebih',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 1600);
@@ -808,14 +808,15 @@ void main() {
       );
 
       expect(await showHome(FakeBackend(extraAssigned: 5)), 2);
-      for (final id in [104, 105, 106, 107, 108, 109]) {
+      for (final id in [104, 106, 107, 108, 109]) {
         expect(
           find.text('WO-${id.toString().padLeft(4, '0')}'),
           findsOneWidget,
         );
       }
       expect(find.text('WO-0103'), findsNothing);
-      expect(find.text('6 terbaru dari 7 tugas'), findsOneWidget);
+      expect(find.text('WO-0105'), findsNothing);
+      expect(find.text('5 terbaru dari 7 tugas'), findsOneWidget);
       expect(
         find.descendant(of: overview, matching: find.text('7')),
         findsOneWidget,
@@ -1099,7 +1100,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('2 dari 2 peminjaman, bukan hanya milik Anda.'),
+      find.text('2 dari 2 peminjaman.'),
       findsOneWidget,
     );
     // Kartu per barang: nama dari server, jumlah siap dari total unit.
@@ -1123,7 +1124,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        '1 dari 2 peminjaman, bukan hanya milik Anda. Filter: Menunggu persetujuan',
+        '1 dari 2 peminjaman. Filter: Menunggu persetujuan',
       ),
       findsOneWidget,
     );

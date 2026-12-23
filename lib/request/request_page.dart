@@ -404,23 +404,27 @@ class _RequestListPageState extends State<_RequestListPage> {
                         actionLabel: 'Coba lagi',
                         onAction: _refresh,
                       )
-                    else if (visibleTickets.isEmpty)
+                    else if (visibleTickets.isEmpty && _tickets.isNotEmpty)
                       EmptyState(
-                        icon: _tickets.isNotEmpty
-                            ? Icons.search_off_rounded
-                            : Icons.inbox_outlined,
-                        title: _tickets.isNotEmpty
-                            ? 'Tidak ada yang cocok'
-                            : _isAssigned
-                            ? 'Belum ada tugas untuk Anda.'
-                            : 'Belum ada tiket.',
-                        message: _tickets.isNotEmpty
-                            ? 'Ubah kata pencarian atau filter.'
-                            : 'Daftar akan terisi saat ada tiket.',
-                        actionLabel: _tickets.isNotEmpty
-                            ? 'Hapus filter'
-                            : null,
-                        onAction: _tickets.isNotEmpty ? _resetFilters : null,
+                        icon: Icons.search_off_rounded,
+                        title: 'Tidak ada yang cocok',
+                        message: 'Ubah kata pencarian atau filter.',
+                        actionLabel: 'Hapus filter',
+                        onAction: _resetFilters,
+                      )
+                    else if (visibleTickets.isEmpty && _isAssigned)
+                      const EmptyCard(
+                        icon: Icons.task_alt_rounded,
+                        title: 'Belum ada tugas untuk Anda',
+                        message:
+                            'Tugas baru untuk unit Anda akan muncul di sini.',
+                      )
+                    else if (visibleTickets.isEmpty)
+                      const EmptyCard(
+                        icon: Icons.confirmation_number_outlined,
+                        title: 'Belum ada tiket',
+                        message:
+                            'Ada kendala? Tekan tombol + untuk membuat tiket.',
                       ),
                     for (final (index, ticket) in visibleTickets.indexed) ...[
                       if (index > 0) const SizedBox(height: 10),

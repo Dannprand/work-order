@@ -229,7 +229,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
       ),
       const SizedBox(height: 10),
       if (shown.isEmpty)
-        const EmptyState(
+        const EmptyCard(
           icon: Icons.inventory_2_outlined,
           title: 'Belum ada peminjaman',
           message: 'Peminjaman yang diajukan akan muncul di sini.',
@@ -253,7 +253,11 @@ class _LoanTabPageState extends State<LoanTabPage> {
       _BorrowHero(loans: _controller.myLoans, onBorrow: _openCatalog),
       const SectionTitle('Pinjaman saya'),
       if (mine.isEmpty)
-        Text('Belum ada barang yang Anda pinjam.', style: AppText.meta)
+        const EmptyCard(
+          icon: Icons.inventory_2_outlined,
+          title: 'Belum ada barang yang Anda pinjam',
+          message: 'Barang yang Anda pinjam akan muncul di sini.',
+        )
       else
         for (final (index, loan) in mine.indexed) ...[
           if (index > 0) const SizedBox(height: 8),

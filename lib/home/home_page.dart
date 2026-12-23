@@ -12,7 +12,7 @@ import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
 
-const _latestAssignmentLimit = 6;
+const _latestAssignmentLimit = 5;
 const _myTicketLimit = 3;
 
 String _todayDateLabel() {
@@ -179,7 +179,10 @@ class _HomePageState extends State<HomePage> {
                             title: 'Tugas saya',
                             // Subjudul jumlah, sama seperti Tiket saya dan
                             // Peminjaman barang.
-                            subtitle: hasMoreAssignments
+                            // Saat kosong, kartu di bawah yang menjelaskan.
+                            subtitle: latestAssignments.isEmpty
+                                ? null
+                                : hasMoreAssignments
                                 ? '$_latestAssignmentLimit terbaru dari '
                                       '${controller.assignedTickets.length} tugas'
                                 : '${controller.assignedTickets.length} tugas '
@@ -191,7 +194,13 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                         if (latestAssignments.isEmpty)
-                          _inset(const _Empty('Belum ada tugas untuk Anda.'))
+                          _inset(
+                            const EmptyCard(
+                              icon: Icons.task_alt_rounded,
+                              title: 'Belum ada tugas untuk Anda',
+                              message: 'Tugas baru untuk unit Anda akan muncul di sini.',
+                            ),
+                          )
                         else
                           Column(
                             key: const ValueKey('latest-assignment-list'),
@@ -218,14 +227,21 @@ class _HomePageState extends State<HomePage> {
                       _inset(
                         SectionHeader(
                           title: 'Tiket saya',
-                          subtitle:
-                              '${myRunning.length} pengajuan masih berjalan',
+                          subtitle: myRunning.isEmpty
+                              ? null
+                              : '${myRunning.length} pengajuan masih berjalan',
                           actionLabel: 'Semua tiket',
                           onAction: () => onNavigate(1),
                         ),
                       ),
                       if (myRunning.isEmpty)
-                        _inset(const _Empty('Tidak ada tiket yang berjalan.')),
+                        _inset(
+                          const EmptyCard(
+                            icon: Icons.confirmation_number_outlined,
+                            title: 'Belum ada tiket berjalan',
+                            message: 'Ada kendala? Tekan tombol + untuk membuat tiket.',
+                          ),
+                        ),
                       for (final ticket in myRunning.take(_myTicketLimit))
                         _inset(
                           Padding(
@@ -242,7 +258,9 @@ class _HomePageState extends State<HomePage> {
                       _inset(
                         SectionHeader(
                           title: 'Peminjaman barang',
-                          subtitle: '${myLoans.length} peminjaman berlangsung',
+                          subtitle: myLoans.isEmpty
+                              ? null
+                              : '${myLoans.length} peminjaman berlangsung',
                           actionLabel: controller.isItStaff
                               ? 'Kelola'
                               : 'Lihat semua',
@@ -251,7 +269,11 @@ class _HomePageState extends State<HomePage> {
                       ),
                       if (myLoans.isEmpty)
                         _inset(
-                          const _Empty('Belum ada barang yang Anda pinjam.'),
+                          const EmptyCard(
+                            icon: Icons.inventory_2_outlined,
+                            title: 'Belum ada barang yang Anda pinjam',
+                            message: 'Butuh alat? Tekan tombol +, lalu Pinjam barang.',
+                          ),
                         ),
                       for (final loan in myLoans.take(_myTicketLimit))
                         _inset(
@@ -282,17 +304,5 @@ class _HomePageState extends State<HomePage> {
   Widget _inset(Widget child) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: pageInset),
     child: child,
-  );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Text(message, style: AppText.meta),
   );
 }
