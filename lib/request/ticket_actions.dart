@@ -549,8 +549,6 @@ class _TicketHistoryState extends State<TicketHistory> {
             child: Row(
               children: [
                 Expanded(child: title),
-                CountBadge(widget.events.length, label: 'aktivitas'),
-                const SizedBox(width: 8),
                 AnimatedRotation(
                   turns: _open ? 0.5 : 0,
                   duration: duration,
