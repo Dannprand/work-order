@@ -4,7 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
 import '../loan/loan_pages.dart';
-import '../request/request_attachment_image.dart';
+import '../request/attachment_viewer.dart';
 import '../request/request_model.dart';
 import '../request/request_page_shell.dart';
 import '../shared/branding.dart';
@@ -168,7 +168,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
   final _description = TextEditingController();
   final _location = TextEditingController();
   final _floor = TextEditingController();
-  final _images = <XFile>[];
+  final _images = <TicketAttachment>[];
   final _fields = <String, String>{};
   final _details = <String, String>{};
   String? _photoError;
@@ -208,7 +208,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
       if (!mounted) return;
       final room = _maxPhotos - _images.length;
       setState(() {
-        _images.addAll(files.take(room));
+        _images.addAll(files.take(room).map(TicketAttachment.file));
         _photoError = files.length > room
             ? 'Maksimal $_maxPhotos foto; sebagian tidak ditambahkan.'
             : null;
@@ -235,7 +235,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
       floor: _floor.text.trim(),
       fields: {..._fields},
       details: {..._details},
-      attachments: [for (final image in _images) TicketAttachment.file(image)],
+      attachments: [..._images],
     );
     final ticket = await Navigator.of(context).push<HelpdeskTicket>(
       MaterialPageRoute(
@@ -283,7 +283,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     );
   }
 
-  Widget _photoRow(int index, XFile image) => Container(
+  Widget _photoRow(int index, TicketAttachment image) => Container(
     key: ObjectKey(image),
     margin: const EdgeInsets.only(top: 10),
     padding: const EdgeInsets.all(8),
@@ -296,15 +296,9 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
     ),
     child: Row(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox.square(
-            dimension: 56,
-            child: RequestAttachmentImage(
-              attachment: TicketAttachment.file(image),
-              fit: BoxFit.cover,
-            ),
-          ),
+        SizedBox.square(
+          dimension: 56,
+          child: PhotoTile(attachments: _images, index: index),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -556,9 +550,41 @@ class _ReviewPage extends StatelessWidget {
                     InfoRow('Ruangan', request.location),
                     InfoRow('Lantai', request.floor),
                   ],
-                  InfoRow('Foto', '${request.attachments.length} gambar'),
+                  if (request.attachments.isEmpty)
+                    const InfoRow('Foto', 'Tidak ada'),
                 ],
               ),
+              if (request.attachments.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                InfoCard(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text('Foto', style: AppText.section)),
+                        CountBadge(request.attachments.length, label: 'gambar'),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Pastikan fotonya benar. Tekan foto untuk memperbesar.',
+                      style: AppText.meta,
+                    ),
+                    const SizedBox(height: 12),
+                    GridView.extent(
+                      maxCrossAxisExtent: 130,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        for (var i = 0; i < request.attachments.length; i++)
+                          PhotoTile(attachments: request.attachments, index: i),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               const InlineNotice(
                 'Setelah dikirim, unit tujuan akan menunjuk petugas.',

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../request/request_model.dart';
 import '../shared/design_system.dart';
 
 /// Status satu barang inventaris IT di server.
@@ -132,6 +133,7 @@ class Loan {
     this.until,
     this.note,
     this.ticketId,
+    this.handoverPhoto,
   });
 
   final int id;
@@ -152,6 +154,9 @@ class Loan {
 
   /// Tiket `kind = loan` yang dibuat server, untuk percakapan.
   final int? ticketId;
+
+  /// Foto peminjam saat menerima barang; kosong sebelum diserahkan.
+  final TicketAttachment? handoverPhoto;
 
   String get title => items.isEmpty
       ? 'Peminjaman'

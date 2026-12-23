@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
+import '../request/attachment_viewer.dart';
 import '../request/request_chat_page.dart';
 import '../request/request_model.dart';
 import '../request/request_page_shell.dart';
@@ -451,7 +452,7 @@ class LoanDetailPage extends StatelessWidget {
   }
 
   Future<void> _checkout(BuildContext context, Loan loan) async {
-    final result = await showSheet<({XFile photo, String? note})>(
+    final result = await showSheet<({TicketAttachment photo, String? note})>(
       context,
       const _CheckoutSheet(),
     );
@@ -621,6 +622,40 @@ class LoanDetailPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     InlineNotice(guide, icon: Icons.info_outline_rounded),
                   ],
+                  // Server tidak membukakan foto ini untuk peminjam.
+                  if (loan.handoverPhoto case final photo?
+                      when controller.isItStaff) ...[
+                    const SizedBox(height: 12),
+                    InfoCard(
+                      children: [
+                        Row(
+                          children: [
+                            SizedBox.square(
+                              dimension: 84,
+                              child: PhotoTile(attachments: [photo], index: 0),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Foto serah terima',
+                                    style: AppText.section,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Tekan foto untuk memperbesar.',
+                                    style: AppText.meta,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
                   SectionTitle(
                     'Barang',
                     badge: CountBadge(loan.items.length, label: 'barang'),
@@ -692,7 +727,7 @@ class _CheckoutSheet extends StatefulWidget {
 
 class _CheckoutSheetState extends State<_CheckoutSheet> {
   final _note = TextEditingController();
-  XFile? _photo;
+  TicketAttachment? _photo;
   bool _photoMissing = false;
 
   @override
@@ -708,7 +743,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         maxWidth: 1600,
         imageQuality: 80,
       );
-      if (photo != null && mounted) setState(() => _photo = photo);
+      if (photo != null && mounted) {
+        setState(() => _photo = TicketAttachment.file(photo));
+      }
     } catch (_) {
       if (mounted) showMessage(context, 'Kamera tidak dapat dibuka.');
     }
@@ -735,10 +772,24 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         icon: const Icon(Icons.photo_camera_outlined, size: 18),
         label: Text(_photo == null ? 'Foto peminjam' : 'Ganti foto'),
       ),
-      if (_photo != null)
+      if (_photo case final photo?)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('Foto terpilih: ${_photo!.name}', style: AppText.meta),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 84,
+                child: PhotoTile(attachments: [photo], index: 0),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Pastikan fotonya benar. Tekan foto untuk memperbesar.',
+                  style: AppText.meta,
+                ),
+              ),
+            ],
+          ),
         )
       else if (_photoMissing)
         Padding(

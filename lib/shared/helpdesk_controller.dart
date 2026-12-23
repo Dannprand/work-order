@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
-import 'package:image_picker/image_picker.dart';
 
 import '../admin/admin_model.dart';
 import '../api/api_client.dart';
@@ -148,7 +147,7 @@ class HelpdeskController extends ChangeNotifier {
           ?myRequestFromJson(row, api, facilityName: _facilityName),
       ];
       assignedTickets = assigned;
-      loans = [for (final row in loanRows) loanFromJson(row)];
+      loans = [for (final row in loanRows) loanFromJson(row, api)];
       state = LoadState.ready;
       loadError = null;
       _syncRealtime();
@@ -540,7 +539,7 @@ class HelpdeskController extends ChangeNotifier {
   Future<String?> refreshLoans() async {
     try {
       final rows = await _allPages((page) => api.loans(page: page));
-      loans = [for (final row in rows) loanFromJson(row)];
+      loans = [for (final row in rows) loanFromJson(row, api)];
       notifyListeners();
       return null;
     } on ApiException catch (e) {
@@ -563,7 +562,7 @@ class HelpdeskController extends ChangeNotifier {
     final json = await api.requestLoan([
       for (final asset in assets) asset.id,
     ], purpose);
-    final created = loanFromJson((json['data'] ?? json) as Json);
+    final created = loanFromJson((json['data'] ?? json) as Json, api);
     await refreshLoans();
     return findLoan(created.id) ?? created;
   }
@@ -588,15 +587,18 @@ class HelpdeskController extends ChangeNotifier {
       _loanAct(loan, () => api.cancelLoan(loan.id, note: note));
 
   /// Serah terima: foto peminjam diunggah dulu, lalu status jadi Dipinjam.
-  Future<String?> checkoutLoan(Loan loan, XFile photo, String? note) =>
-      _loanAct(
-        loan,
-        () => _withUploads(
-          [TicketAttachment.file(photo)],
-          inline: true,
-          (ids) => api.checkoutLoan(loan.id, photoId: ids.single, note: note),
-        ),
-      );
+  Future<String?> checkoutLoan(
+    Loan loan,
+    TicketAttachment photo,
+    String? note,
+  ) => _loanAct(
+    loan,
+    () => _withUploads(
+      [photo],
+      inline: true,
+      (ids) => api.checkoutLoan(loan.id, photoId: ids.single, note: note),
+    ),
+  );
 
   Future<String?> returnLoan(
     Loan loan,

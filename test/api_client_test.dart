@@ -123,6 +123,7 @@ void main() {
         'ticket_id': 9,
         'requester_id': 3,
         'status': 'returned',
+        'handover_photo_id': 77,
         'due_at': '2026-12-20T00:00:00.000000Z',
         'checked_out_at': '2026-12-10T02:00:00.000000Z',
         'returned_at': '2026-12-12T02:00:00.000000Z',
@@ -143,11 +144,12 @@ void main() {
             'asset': {'id': 7, 'code': 'LP-01', 'name': 'Laptop'},
           },
         ],
-      });
+      }, api);
       expect(loan.note, 'Lengkap dengan charger');
       expect(loan.items.single.condition, LoanCondition.damaged);
       expect(loan.until, isNotNull);
       expect(loan.ticketId, 9);
+      expect(loan.handoverPhoto, isNotNull);
     });
 
     test('riwayat work order: detail menjadi catatan', () {
@@ -163,6 +165,61 @@ void main() {
       ], api);
       expect(events.single.note, 'Kabel diganti');
       expect(events.single.actor, 'Budi');
+    });
+
+    // Bentuk asli work order uji di server, 23-12-2026.
+    test('riwayat work order: status dibaca dari detail', () {
+      Map<String, Object?> status(int minute, String detail) => {
+        'action': 'status',
+        'detail': detail,
+        'created_at': '2026-12-23T08:$minute:00.000000Z',
+        'user': {'id': 5, 'name': 'Budi'},
+        'photos': [],
+      };
+      final events = eventsFromJson([
+        status(35, 'in_progress → done'),
+        status(34, 'done → in_progress • Masih bocor\nperlu dicek'),
+        status(33, 'in_progress → done • Pipa diganti'),
+      ], api);
+      expect(
+        [for (final event in events) (event.title, event.note)],
+        [
+          ('Status: Selesai', 'Pipa diganti'),
+          ('Status: Diproses', 'Masih bocor\nperlu dicek'),
+          ('Status: Selesai', null),
+        ],
+      );
+    });
+
+    // Teks asli server, 23-12-2026.
+    test('riwayat tiket: catatan server dirapikan', () {
+      String? note(String action, String detail) => eventsFromJson([
+        {
+          'action': action,
+          'detail': detail,
+          'user': {'id': 5, 'name': 'Budi'},
+        },
+      ], api).single.note;
+      expect(note('taken', 'Budi'), null);
+      expect(
+        note('released', 'Budi • back to the open queue'),
+        'Kembali ke antrean terbuka',
+      );
+      expect(note('assigned', 'Assigned to: Sari'), 'Ditugaskan ke Sari');
+      expect(note('assigned', 'Assigned to: Budi'), null);
+      expect(note('note', 'Budi'), 'Budi');
+      final old = eventsFromJson([
+        {'action': 'status', 'detail': 'in_progress → resolved'},
+      ], api).single;
+      expect((old.title, old.note), ('Status: Selesai', null));
+    });
+
+    test('riwayat: status yang tidak dikenal tidak dibaca Terbuka', () {
+      final event = eventsFromJson([
+        {'action': 'status', 'detail': 'in_progress → archived'},
+      ], api).single;
+      expect(event.title, 'Status diperbarui');
+      expect(event.note, 'in_progress → archived');
     });
 
     test('dashboard tiket', () {

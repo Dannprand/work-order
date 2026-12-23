@@ -49,7 +49,8 @@ List<Json> _list(Object? value) => [
 /// (`open | in_progress | done`).
 TicketStatus statusFromApi(Object? value) => switch (value) {
   'in_progress' => TicketStatus.active,
-  'complete' || 'done' => TicketStatus.done,
+  // 'resolved' hanya ada di riwayat tiket lama.
+  'complete' || 'done' || 'resolved' => TicketStatus.done,
   _ => TicketStatus.open,
 };
 
@@ -436,6 +437,27 @@ HelpdeskTicket? myRequestFromJson(
       : ticketFromJson(item, api, assignedView: false);
 }
 
+/// Perubahan status di `detail`: `in_progress → done • catatan`.
+final _changeDetail = RegExp(
+  r'^(\w+)\s*→\s*(\w+)(?:\s*[•·]\s*(.*))?$',
+  dotAll: true,
+);
+
+/// Merapikan `detail` buatan server untuk kejadian petugas: nama pelaku
+/// dibuang karena sudah tampil di bawah judul, kalimat Inggris diterjemahkan.
+String? _staffDetail(String? detail, String? actor) {
+  if (detail == null) return null;
+  const assignedTo = 'Assigned to: ';
+  final parts = [
+    for (final part in detail.split(' • '))
+      if (part.replaceFirst(assignedTo, '') != actor)
+        part == 'back to the open queue'
+            ? 'Kembali ke antrean terbuka'
+            : part.replaceFirst(assignedTo, 'Ditugaskan ke '),
+  ];
+  return parts.isEmpty ? null : parts.join(' • ');
+}
+
 /// Aktivitas tiket atau work order, urut dari yang terlama. Kejadian
 /// pembuatan dilewati karena [HelpdeskTicket.history] sudah mengawalinya.
 List<TicketEvent> eventsFromJson(Object? activities, ApiClient api) {
@@ -447,7 +469,32 @@ List<TicketEvent> eventsFromJson(Object? activities, ApiClient api) {
       final Map<String, dynamic> map => map,
       _ => const <String, dynamic>{},
     };
-    final to = activity['to'] ?? data['to'] ?? data['status'];
+    final actor = _name(activity['user'] ?? activity['actor']);
+    final rawDetail = _text(activity['detail']);
+    final detail = switch (action) {
+      'taken' ||
+      'joined' ||
+      'assigned' ||
+      'transferred' ||
+      'released' => _staffDetail(rawDetail, actor),
+      _ => rawDetail,
+    };
+    final change = action == 'status' || action == 'priority'
+        ? _changeDetail.firstMatch(detail ?? '')
+        : null;
+    final to =
+        activity['to'] ?? data['to'] ?? data['status'] ?? change?.group(2);
+    // [statusFromApi] membaca nilai asing sebagai Terbuka. Di riwayat itu
+    // menyesatkan, jadi teks asli dari server yang ditampilkan.
+    final unknownStatus =
+        action == 'status' &&
+        !const {
+          'open',
+          'in_progress',
+          'complete',
+          'done',
+          'resolved',
+        }.contains(to);
     events.add((
       title: switch (action) {
         'taken' => 'Tugas diambil',
@@ -456,6 +503,7 @@ List<TicketEvent> eventsFromJson(Object? activities, ApiClient api) {
         'transferred' => 'Tugas dialihkan',
         'released' => 'Petugas melepas tugas',
         'priority' => 'Prioritas diubah: ${urgencyFromApi(to).label}',
+        'status' when unknownStatus => 'Status diperbarui',
         'status' => 'Status: ${statusFromApi(to).label}',
         'note' => 'Catatan petugas',
         'update' ||
@@ -464,12 +512,12 @@ List<TicketEvent> eventsFromJson(Object? activities, ApiClient api) {
         final other when other.startsWith('loan.') => 'Peminjaman diperbarui',
         _ => _text(activity['description']) ?? 'Pembaruan',
       },
-      actor: _name(activity['user'] ?? activity['actor']) ?? '-',
+      actor: actor ?? '-',
       at: _date(activity['created_at']),
       note:
           _text(activity['note']) ??
           _text(activity['body']) ??
-          _text(activity['detail']),
+          (change == null || unknownStatus ? detail : _text(change.group(3))),
       photos: _images(activity['photos'], api),
     ));
   }
@@ -638,7 +686,7 @@ LoanAsset assetFromJson(Json json) {
 
 /// Peminjaman (`GET /loans`). Barangnya bisa berupa objek aset langsung
 /// atau baris `{ asset, condition }`; kondisi juga dicari di `pivot`.
-Loan loanFromJson(Json json) {
+Loan loanFromJson(Json json, ApiClient api) {
   final borrower = json['borrower'] ?? json['user'] ?? json['requester'];
   final ticket = json['ticket'];
   final items = _list(json['items'] ?? json['assets']);
@@ -685,6 +733,14 @@ Loan loanFromJson(Json json) {
         _int(json['ticket_id']) ??
         (ticket is Map ? _int(ticket['id']) : null) ??
         (json['kind'] == 'loan' ? _int(json['id']) : null),
+    // Server hanya mengirim nomor berkasnya, tanpa nama asli.
+    handoverPhoto: switch (_int(json['handover_photo_id'])) {
+      final photoId? => TicketAttachment.remote(
+        name: 'Foto serah terima',
+        load: () async => (await api.downloadFile(photoId)).bytes,
+      ),
+      null => null,
+    },
   );
 }
 

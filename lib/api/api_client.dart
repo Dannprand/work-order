@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
+import 'http_client.dart';
 import 'token_store.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -44,7 +45,7 @@ class ApiFile {
 /// ditutup; panggil [restoreSession] saat aplikasi dibuka.
 class ApiClient {
   ApiClient({http.Client? httpClient, TokenStore? tokenStore})
-    : _http = httpClient ?? http.Client(),
+    : _http = httpClient ?? createHttpClient(),
       _store = tokenStore ?? SecureTokenStore();
 
   final http.Client _http;

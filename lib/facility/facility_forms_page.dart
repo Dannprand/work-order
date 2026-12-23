@@ -569,7 +569,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
                     step: 2,
                     title: 'Kerusakan',
                     children: [
-                      _field('location', 'Lokasi'),
+                      _field('location', 'Lokasi', required: true),
                       _field('asset_name', 'Nama aset'),
                       _field('asset_brand', 'Merek / tipe'),
                       _field('asset_sn', 'Nomor seri'),

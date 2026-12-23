@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/admin/admin_model.dart';
 import 'package:helpdesk/admin/admin_pages.dart';
@@ -966,7 +968,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Laporan Building & Facility wajib berlokasi dan berfoto', (tester) async {
+  testWidgets('Laporan Building & Facility wajib berlokasi dan berfoto', (
+    tester,
+  ) async {
     final controller = await _signedIn(FakeBackend());
     addTearDown(controller.dispose);
     final facility = controller.serviceUnits.firstWhere((u) => u.isFacility);
@@ -985,6 +989,190 @@ void main() {
     // Deskripsi, ruangan, dan lantai.
     expect(find.text('Bagian ini wajib diisi.'), findsNWidgets(3));
     expect(find.text('Tambahkan minimal satu foto.'), findsOneWidget);
+  });
+
+  testWidgets('Foto di form dan halaman tinjau bisa diperbesar', (
+    tester,
+  ) async {
+    _tallView(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    const picker = MethodChannel('plugins.flutter.io/image_picker');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    // Berkas sungguhan, karena foto dibaca dari penyimpanan HP.
+    final icon = File('assets/images/helpdesk_logo_icon.png').absolute.path;
+    messenger.setMockMethodCallHandler(picker, (_) async => [icon, icon]);
+    addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+    final controller = await _signedIn(FakeBackend());
+    addTearDown(controller.dispose);
+    final facility = controller.serviceUnits.firstWhere((u) => u.isFacility);
+    await tester.pumpWidget(
+      _withProcessing(
+        ServiceFormPage(
+          controller: controller,
+          unit: facility,
+          service: facility.services.single,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in ['Deskripsi', 'Ruangan', 'Lantai']) {
+      await tester.enterText(
+        find.widgetWithText(TextFormField, label),
+        'Isian $label',
+      );
+    }
+    await tester.tap(find.byKey(const ValueKey('pick-request-images')));
+    await tester.pumpAndSettle();
+    // Di form pun foto bisa diperbesar sebelum ditinjau.
+    final formPhoto = find.byTooltip('Perbesar gambar 1');
+    await tester.ensureVisible(formPhoto);
+    await tester.tap(formPhoto);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2 gambar'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup lampiran'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tinjau laporan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kirim laporan'), findsOneWidget);
+    expect(_badge(2, 'gambar'), findsOneWidget);
+    final shown = find.byKey(const ValueKey('attachment-image-content'));
+    // Pembacaan berkas berjalan di luar waktu semu tes.
+    for (var i = 0; i < 50 && shown.evaluate().length < 2; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(shown, findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('Perbesar gambar 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2 gambar'), findsOneWidget);
+    final viewer = find.byType(InteractiveViewer);
+    final zoom = tester
+        .widget<InteractiveViewer>(viewer)
+        .transformationController!;
+
+    // Cubit untuk memperbesar; geseran sesudahnya tidak berpindah foto.
+    final center = tester.getCenter(viewer);
+    final left = await tester.startGesture(center - const Offset(40, 0));
+    final right = await tester.startGesture(center + const Offset(40, 0));
+    await left.moveBy(const Offset(-80, 0));
+    await right.moveBy(const Offset(80, 0));
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+    expect(zoom.value.getMaxScaleOnAxis(), greaterThan(1.5));
+    await tester.drag(viewer, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2 gambar'), findsOneWidget);
+
+    zoom.value = Matrix4.identity();
+    await tester.drag(viewer, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2 gambar'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Tutup lampiran'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kirim laporan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Foto progres dan serah terima bisa diperbesar sebelum dikirim', (
+    tester,
+  ) async {
+    _tallView(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    const picker = MethodChannel('plugins.flutter.io/image_picker');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final icon = File('assets/images/helpdesk_logo_icon.png').absolute.path;
+    messenger.setMockMethodCallHandler(
+      picker,
+      (call) async => call.method == 'pickImage' ? icon : [icon, icon],
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+
+    Future<void> openAndClose(String tooltip, String count) async {
+      // Menekan tepat di tengah foto tidak boleh mengenai tombol hapus.
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pumpAndSettle();
+      expect(find.text(count), findsOneWidget);
+      await tester.tap(find.byTooltip('Tutup lampiran'));
+      await tester.pumpAndSettle();
+    }
+
+    final facility = await _signedIn(FakeBackend(departmentId: 8));
+    addTearDown(facility.dispose);
+    await tester.pumpWidget(
+      _withProcessing(
+        RequestDetailPage(
+          controller: facility,
+          ticket: facility.findTicket('facility-6')!,
+          isAssignedTask: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim progres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Galeri'));
+    await tester.pumpAndSettle();
+    await openAndClose('Perbesar gambar 2', '2 / 2 gambar');
+    await tester.tap(find.byTooltip('Hapus foto 2'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hapus foto 2'), findsNothing);
+    expect(find.byTooltip('Hapus foto 1'), findsOneWidget);
+
+    final it = await _signedIn(FakeBackend());
+    addTearDown(it.dispose);
+    // Buang layar tadi beserta lembar progres yang masih terbuka.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _withProcessing(LoanDetailPage(controller: it, id: 51)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Foto serah terima'), findsNothing);
+    await tester.tap(find.text('Serahkan barang'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Foto peminjam'));
+    await tester.pumpAndSettle();
+    await openAndClose('Perbesar gambar 1', '1 / 1 gambar');
+    // Foto dibaca dari berkas sungguhan, di luar waktu semu tes.
+    await tester.tap(find.text('Konfirmasi serah terima'));
+    final card = find.text('Foto serah terima');
+    for (var i = 0; i < 50 && card.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Dipinjam'), findsWidgets);
+    expect(card, findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('attachment-image-content')),
+      findsOneWidget,
+    );
+    await openAndClose('Perbesar gambar 1', '1 / 1 gambar');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Foto serah terima tidak tampil untuk peminjam', (tester) async {
+    final backend = FakeBackend(role: 'requester');
+    backend.loans[50]!['handover_photo_id'] = 77;
+    final controller = await _signedIn(backend);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _withProcessing(LoanDetailPage(controller: controller, id: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.findLoan(50)!.handoverPhoto, isNotNull);
+    expect(find.text('Pelatihan staf baru'), findsOneWidget);
+    expect(find.text('Foto serah terima'), findsNothing);
   });
 
   testWidgets('Pemohon memilih barang tersedia lalu mengajukan peminjaman', (
@@ -1101,10 +1289,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('2 dari 2 peminjaman.'),
-      findsOneWidget,
-    );
+    expect(find.text('2 dari 2 peminjaman.'), findsOneWidget);
     // Kartu per barang: nama dari server, jumlah siap dari total unit.
     expect(
       find.byWidgetPredicate(
@@ -1125,9 +1310,7 @@ void main() {
     await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        '1 dari 2 peminjaman. Filter: Menunggu persetujuan',
-      ),
+      find.text('1 dari 2 peminjaman. Filter: Menunggu persetujuan'),
       findsOneWidget,
     );
   });
@@ -1410,8 +1593,17 @@ void main() {
     await tester.tap(find.text('Tandai selesai'));
     await tester.pumpAndSettle();
     expect(job['status'], 'done');
-    expect(find.text('Pekerjaan selesai'), findsOneWidget);
+    expect(find.text('Status: Selesai'), findsOneWidget);
     expect(find.text('Buka kembali'), findsOneWidget);
+    // Ketiga langkah memakai satu warna: warna status saat ini.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is CircleAvatar &&
+            widget.backgroundColor == TicketStatus.done.color,
+      ),
+      findsNWidgets(3),
+    );
   });
 
   testWidgets('Staf B&F mengubah data dan melihat foto progres', (
@@ -1433,6 +1625,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kabel diganti sebagian.'), findsOneWidget);
     expect(find.text('Kirim progres'), findsOneWidget);
+
+    // Foto progres di riwayat bisa diperbesar.
+    final historyPhoto = find.byTooltip('Perbesar gambar 1');
+    await tester.ensureVisible(historyPhoto);
+    await tester.tap(historyPhoto);
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.text('progres.png'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup lampiran'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Kelola work order'));
     await tester.pumpAndSettle();
@@ -1544,6 +1746,12 @@ void main() {
     expect(find.text('Stop kontak ruang perawat longgar'), findsOneWidget);
 
     final save = find.text('Simpan formulir');
+    final location = find.widgetWithText(TextFormField, 'Lokasi');
+    await tester.enterText(location, '');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Bagian ini wajib diisi.'), findsOneWidget);
+    await tester.enterText(location, 'Koridor');
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('Pilih unit.'), findsOneWidget);

@@ -573,8 +573,9 @@ class FakeBackend {
     final path = request.url.path.replaceFirst('/helpdesk/api/v1/', '');
     final method = request.method;
     final body =
-        request.body.isNotEmpty &&
-            (request.headers['content-type'] ?? '').contains('json')
+        // Jenisnya dicek dulu: isi unggahan foto bukan teks UTF-8.
+        (request.headers['content-type'] ?? '').contains('json') &&
+            request.body.isNotEmpty
         ? jsonDecode(request.body) as Map<String, dynamic>
         : const <String, dynamic>{};
 
@@ -1232,12 +1233,16 @@ class FakeBackend {
         if ((job['assignee'] as Map?)?['id'] != 1) {
           return _json({'message': 'Only the handler can post.'}, 403);
         }
-        if (body['status'] != null) job['status'] = body['status'];
+        final from = job['status'];
+        final to = body['status'];
+        if (to != null) job['status'] = to;
         (facilityActivities[id] ??= []).add({
-          'action': 'update',
-          'to': body['status'],
+          // Bentuk asli server (23-12-2026): status ada di dalam `detail`.
+          'action': to == null ? 'note' : 'status',
+          'detail': to == null
+              ? body['note']
+              : '$from → $to • ${body['note']}',
           'user': {'id': 1, 'name': 'Staf Helpdesk'},
-          'note': body['note'],
           'photos': [
             for (final photoId in body['photo_ids'] as List)
               _photo(photoId as int, 'foto-$photoId.png'),
@@ -1439,6 +1444,7 @@ class FakeBackend {
             setAssets('available');
           case 'checkout':
             loan['status'] = 'borrowed';
+            loan['handover_photo_id'] = body['photo_id'];
             setAssets('borrowed');
           case 'return':
             final conditions = body['conditions'] as Map;

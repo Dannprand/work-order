@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
 import '../request/request_model.dart';
@@ -351,7 +350,7 @@ class FacilityUpdateSheet extends StatefulWidget {
 class _FacilityUpdateSheetState extends State<FacilityUpdateSheet> {
   final _form = GlobalKey<FormState>();
   final _note = TextEditingController();
-  final _photos = <XFile>[];
+  final _photos = <TicketAttachment>[];
 
   @override
   void dispose() {
@@ -368,7 +367,7 @@ class _FacilityUpdateSheetState extends State<FacilityUpdateSheet> {
         widget.job,
         note: _note.text.trim(),
         status: widget.status,
-        photos: [for (final photo in _photos) TicketAttachment.file(photo)],
+        photos: _photos,
       ),
     );
     if (!mounted) return;

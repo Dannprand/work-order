@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../request/request_attachment_image.dart';
+import '../request/attachment_viewer.dart';
 import '../request/request_model.dart';
 import 'ui.dart';
 
 /// Pilih foto dari kamera atau galeri, tampil sebagai deretan pratinjau
-/// yang bisa dihapus. Daftar [photos] milik pemanggil dan diubah di tempat.
+/// yang bisa diperbesar dan dihapus. Daftar [photos] milik pemanggil dan diubah di tempat.
 class PhotoPickerField extends StatefulWidget {
   const PhotoPickerField({
     super.key,
@@ -16,7 +16,7 @@ class PhotoPickerField extends StatefulWidget {
     this.error,
   });
 
-  final List<XFile> photos;
+  final List<TicketAttachment> photos;
   final int max;
   final String? error;
 
@@ -51,7 +51,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
       if (!mounted) return;
       final room = widget.max - widget.photos.length;
       setState(() {
-        widget.photos.addAll(files.take(room));
+        widget.photos.addAll(files.take(room).map(TicketAttachment.file));
         _notice = files.length > room
             ? 'Maksimal ${widget.max} foto; sebagian tidak ditambahkan.'
             : null;
@@ -99,14 +99,11 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                 Stack(
                   key: ObjectKey(photo),
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: SizedBox.square(
-                        dimension: 64,
-                        child: RequestAttachmentImage(
-                          attachment: TicketAttachment.file(photo),
-                          fit: BoxFit.cover,
-                        ),
+                    SizedBox.square(
+                      dimension: 84,
+                      child: PhotoTile(
+                        attachments: widget.photos,
+                        index: index,
                       ),
                     ),
                     Positioned(
@@ -118,7 +115,10 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                             setState(() => widget.photos.remove(photo)),
                         style: IconButton.styleFrom(
                           backgroundColor: pageSurface,
-                          minimumSize: const Size(28, 28),
+                          minimumSize: const Size(32, 32),
+                          // Area tekan bawaan (48) menutupi tengah foto,
+                          // sehingga niat memperbesar malah menghapus.
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: EdgeInsets.zero,
                         ),
                         icon: Icon(

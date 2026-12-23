@@ -6,7 +6,7 @@ import '../shared/helpdesk_controller.dart';
 import '../shared/processing_loading.dart';
 import '../shared/share_file.dart';
 import '../shared/ui.dart';
-import 'request_attachment_image.dart';
+import 'attachment_viewer.dart';
 import 'request_model.dart';
 import 'request_widgets.dart';
 import 'ticket_manage_sheets.dart';
@@ -574,15 +574,12 @@ class TicketHistory extends StatelessWidget {
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              for (final photo in event.photos)
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: SizedBox.square(
-                                    dimension: 56,
-                                    child: RequestAttachmentImage(
-                                      attachment: photo,
-                                      fit: BoxFit.cover,
-                                    ),
+                              for (var i = 0; i < event.photos.length; i++)
+                                SizedBox.square(
+                                  dimension: 56,
+                                  child: PhotoTile(
+                                    attachments: event.photos,
+                                    index: i,
                                   ),
                                 ),
                             ],
