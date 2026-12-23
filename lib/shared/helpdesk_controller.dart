@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:image_picker/image_picker.dart';
 
 import '../admin/admin_model.dart';
@@ -809,6 +810,7 @@ class HelpdeskController extends ChangeNotifier {
         if (id == null || item.id == id)
           (
             id: item.id,
+            kind: item.kind,
             title: item.title,
             ticketKey: item.ticketKey,
             description: item.description,
@@ -1018,10 +1020,19 @@ class HelpdeskController extends ChangeNotifier {
     _pendingChanges.clear();
     await refresh();
     if (_disposed) return;
+    // Beberapa event untuk tiket yang sama menjadi satu notifikasi.
+    final perTicket = <String, RealtimeChange>{};
     for (final change in batch) {
-      _notify(change);
-      _changes.add(change);
+      final key = changeKey(change);
+      if (key != null) {
+        final kept = perTicket[key];
+        if (kept == null || _weight(change) >= _weight(kept)) {
+          perTicket[key] = change;
+        }
+      }
     }
+    perTicket.values.forEach(_notify);
+    batch.forEach(_changes.add);
     // Statistik ikut berubah; dimuat sekali per kumpulan event.
     if (dashboard != null) loadDashboard();
   }
@@ -1033,9 +1044,66 @@ class HelpdeskController extends ChangeNotifier {
     _ => null,
   };
 
+  /// Memunculkan notifikasi di HP; dipasang oleh sesi aplikasi.
+  void Function(HelpdeskNotification item, {required bool silent})?
+  onNotification;
+
+  DateTime? _lastSound;
+
+  /// Chat yang terbuka: masing-masing mengembalikan kunci tiketnya selama
+  /// halamannya paling atas.
+  final openChats = <String? Function()>[];
+
+  bool _isReading(String key) {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return (state == null || state == AppLifecycleState.resumed) &&
+        openChats.any((visibleKey) => visibleKey() == key);
+  }
+
+  /// Kabar yang paling jelas bagi pengguna menang saat event digabung.
+  static int _weight(RealtimeChange change) => switch (change.type) {
+    'loan.changed' => 3,
+    'message.created' => 1,
+    final type when type.endsWith('.created') => 2,
+    _ => 0,
+  };
+
+  /// Hanya untuk tombol uji di mode debug: lewat jalur yang sama dengan
+  /// event server, memakai tiket yang sudah dimuat. False bila tidak ada.
+  bool debugNotify(NotificationKind kind) {
+    final id = switch (kind) {
+      NotificationKind.loan =>
+        loans.where((loan) => loan.ticketId != null).firstOrNull?.ticketId,
+      _ =>
+        assignedTickets
+            .followedBy(requests)
+            .where((ticket) => ticket.key.startsWith('ticket-'))
+            .firstOrNull
+            ?.id,
+    };
+    if (id == null) return false;
+    _notify((
+      type: switch (kind) {
+        NotificationKind.ticket => 'ticket.status',
+        NotificationKind.message => 'message.created',
+        NotificationKind.loan => 'loan.changed',
+      },
+      ticketId: id,
+      jobId: null,
+    ));
+    return true;
+  }
+
   void _notify(RealtimeChange change) {
     final key = changeKey(change);
     if (key == null || _isOwn(key)) return;
+    final kind = switch (change.type) {
+      'message.created' => NotificationKind.message,
+      'loan.changed' => NotificationKind.loan,
+      _ => NotificationKind.ticket,
+    };
+    // Pesannya sudah terlihat di layar.
+    if (kind == NotificationKind.message && _isReading(key)) return;
     final ticket = findTicket(key);
     final loan = loans.where((loan) => 'ticket-${loan.ticketId}' == key);
     final isFacility = key.startsWith('facility');
@@ -1062,17 +1130,23 @@ class HelpdeskController extends ChangeNotifier {
       null when loan.isNotEmpty => loan.first.title,
       null => isFacility ? 'Work order Building & Facility' : 'Tiket',
     };
-    notifications.value = [
-      (
-        id: _nextNotificationId++,
-        title: title,
-        description: description,
-        ticketKey: key,
-        at: DateTime.now(),
-        read: false,
-      ),
-      ...notifications.value.take(49),
-    ];
+    final now = DateTime.now();
+    final item = (
+      id: _nextNotificationId++,
+      kind: kind,
+      title: title,
+      description: description,
+      ticketKey: key,
+      at: now,
+      read: false,
+    );
+    notifications.value = [item, ...notifications.value.take(49)];
+    // Kabar beruntun cukup berbunyi sekali.
+    final last = _lastSound;
+    final silent =
+        last != null && now.difference(last) < const Duration(seconds: 2);
+    if (!silent) _lastSound = now;
+    onNotification?.call(item, silent: silent);
   }
 
   /// Request yang masih berjalan bisa selesai setelah logout (mis. 401 di

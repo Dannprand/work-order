@@ -6,10 +6,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api/api_client.dart';
 import 'auth/login_page.dart';
 import 'home/home_page.dart';
+import 'home/notification_opener.dart';
 import 'loan/loan_tab_page.dart';
 import 'profile/profile_page.dart';
 import 'shared/animated_splash_screen.dart';
 import 'shared/branding.dart';
+import 'shared/device_notifier.dart';
 import 'shared/helpdesk_controller.dart';
 import 'shared/page_transitions.dart';
 import 'shared/processing_loading.dart';
@@ -32,13 +34,16 @@ void main() {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.api, this.themeStore});
+  const MyApp({super.key, this.api, this.themeStore, this.notifier});
 
   /// Diisi di test dengan klien palsu; kosong berarti server sungguhan.
   final ApiClient? api;
 
   /// Kosong berarti penyimpanan HP, atau memori bila [api] palsu.
   final ThemeStore? themeStore;
+
+  /// Kosong berarti notifikasi HP, atau tidak ada bila [api] palsu.
+  final DeviceNotifier? notifier;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -92,7 +97,9 @@ class _MyAppState extends State<MyApp> {
     themeMode: mode,
     // Palet berganti seketika, jadi tema Material tidak dianimasikan.
     themeAnimationDuration: Duration.zero,
-    home: AnimatedSplashScreen(nextPage: HelpdeskSession(api: widget.api)),
+    home: AnimatedSplashScreen(
+      nextPage: HelpdeskSession(api: widget.api, notifier: widget.notifier),
+    ),
   );
 }
 
@@ -280,9 +287,10 @@ class _SlightlySmallerTextScaler extends TextScaler {
 }
 
 class HelpdeskSession extends StatefulWidget {
-  const HelpdeskSession({super.key, this.api});
+  const HelpdeskSession({super.key, this.api, this.notifier});
 
   final ApiClient? api;
+  final DeviceNotifier? notifier;
 
   @override
   State<HelpdeskSession> createState() => _HelpdeskSessionState();
@@ -291,6 +299,11 @@ class HelpdeskSession extends StatefulWidget {
 class _HelpdeskSessionState extends State<HelpdeskSession> {
   late final ApiClient _api = (widget.api ?? ApiClient())
     ..onUnauthorized = _onUnauthorized;
+  late final DeviceNotifier? _notifier =
+      widget.notifier ?? (widget.api == null ? SystemNotifier.create() : null);
+
+  /// Notifikasi yang diketuk sebelum sesi siap.
+  NotificationTarget? _pendingTarget;
   HelpdeskController? _controller;
   final _navigatorKey = GlobalKey<NavigatorState>();
 
@@ -308,8 +321,34 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   @override
   void initState() {
     super.initState();
+    _notifier?.start(_openTarget);
     _restoreSession();
   }
+
+  void _openTarget(NotificationTarget target) {
+    if (!mounted) return;
+    final controller = _controller;
+    final context = _navigatorKey.currentContext;
+    // Selama overlay proses tampil, tiket belum bisa diambil dari server.
+    if (controller == null || context == null || _isProcessing) {
+      _pendingTarget = target;
+      return;
+    }
+    openNotification(
+      context,
+      controller,
+      kind: target.kind,
+      ticketKey: target.ticketKey,
+    );
+  }
+
+  /// Dipanggil setelah overlay proses ditutup.
+  void _openPending() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final target = _pendingTarget;
+    if (target == null || _controller == null) return;
+    _pendingTarget = null;
+    _openTarget(target);
+  });
 
   Future<void> _restoreSession() async {
     try {
@@ -321,6 +360,7 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
           _restoring = false;
           _isProcessing = false;
         });
+        _openPending();
       }
     }
   }
@@ -335,7 +375,10 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
       // Biarkan halaman baru selesai dibangun sebelum overlay memudar.
       await WidgetsBinding.instance.endOfFrame;
     } finally {
-      if (mounted) setState(() => _isProcessing = false);
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        _openPending();
+      }
     }
   }
 
@@ -354,6 +397,10 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
       _currentTab = 0;
       _ticketFilter = null;
     });
+    if (_notifier case final notifier?) {
+      controller.onNotification = notifier.show;
+      notifier.requestPermission();
+    }
   }
 
   void _signOut() {
@@ -369,6 +416,9 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   }
 
   void _endSession() {
+    _controller?.onNotification = null;
+    _pendingTarget = null;
+    _notifier?.clear();
     // Controller dilepas oleh [_SessionLifetime] setelah Beranda selesai
     // memudar keluar, karena halaman itu masih memakainya selama transisi.
     setState(() {

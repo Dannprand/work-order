@@ -55,6 +55,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
     super.initState();
     _scrollController.addListener(_onScroll);
     _load();
+    widget.controller.openChats.add(_visibleKey);
     _changes = widget.controller.changes
         .where(
           (change) =>
@@ -63,6 +64,10 @@ class _RequestChatPageState extends State<RequestChatPage> {
         )
         .listen((_) => _loadNewer());
   }
+
+  /// Pesan untuk chat yang sedang dibaca tidak perlu jadi notifikasi.
+  String? _visibleKey() =>
+      ModalRoute.of(context)?.isCurrent ?? true ? widget.ticket.key : null;
 
   /// Daftar terbalik: ujung atas daftar adalah batas gulir terjauh.
   void _onScroll() {
@@ -73,6 +78,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
   @override
   void dispose() {
     _changes?.cancel();
+    widget.controller.openChats.remove(_visibleKey);
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();

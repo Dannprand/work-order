@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dipanggil lewat nama dari Dart, jadi build rilis mengira tidak dipakai. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/helpdesk_notification,@drawable/ic_stat_helpdesk" />

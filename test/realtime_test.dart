@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/api/realtime_client.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
+import 'package:helpdesk/shared/notification_model.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
 
 import 'fake_backend.dart';
@@ -144,6 +145,8 @@ void main() {
     expect(items.first.description, 'WO-0003 · Printer administrasi offline');
     expect(items.first.read, isFalse);
     expect(changes, ['ticket-3', 'ticket-3']);
+    // Dua event untuk tiket yang sama digabung menjadi satu notifikasi.
+    expect(items, hasLength(1));
 
     // Event konfigurasi hanya memuat ulang, tanpa notifikasi.
     socket.changed(_userChannel, {'type': 'config.changed'});
@@ -197,6 +200,38 @@ void main() {
     await _settleChange(tester);
 
     expect(find.text('Printer sudah saya cek.'), findsOneWidget);
-    expect(controller.notifications.value.first.title, 'Pesan baru');
+    // Pesannya sudah terlihat, jadi tidak perlu notifikasi.
+    expect(controller.notifications.value, isEmpty);
+
+    // Aplikasi di latar belakang: chat terbuka tetapi tidak dibaca.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    socket.changed(_userChannel, {'ticket_id': 3, 'type': 'message.created'});
+    await _settleChange(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(controller.notifications.value.single.title, 'Pesan baru');
+
+    // Setelah chat ditutup, pesan kembali memberi notifikasi.
+    await tester.pumpWidget(const SizedBox());
+    socket.changed(_userChannel, {'ticket_id': 3, 'type': 'message.created'});
+    await _settleChange(tester);
+    expect(controller.notifications.value, hasLength(2));
+  });
+
+  _realtimeTest('kabar beruntun hanya berbunyi sekali', (
+    tester,
+    backend,
+    controller,
+    socket,
+  ) async {
+    final shown = <(NotificationKind, bool)>[];
+    controller.onNotification = (item, {required silent}) =>
+        shown.add((item.kind, silent));
+    socket.changed(_userChannel, {'ticket_id': 3, 'type': 'ticket.status'});
+    socket.changed(_userChannel, {'ticket_id': 104, 'type': 'message.created'});
+    await _settleChange(tester);
+    expect(shown, [
+      (NotificationKind.ticket, false),
+      (NotificationKind.message, true),
+    ]);
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../admin/admin_pages.dart';
@@ -8,6 +9,7 @@ import '../more/more_pages.dart';
 import '../request/request_model.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
+import '../shared/notification_model.dart';
 import '../shared/processing_loading.dart';
 import '../shared/theme_setting.dart';
 import '../shared/ui.dart';
@@ -34,6 +36,35 @@ class ProfilePage extends StatelessWidget {
     );
     if (saved == true && context.mounted) {
       showMessage(context, 'Email berhasil diperbarui.');
+    }
+  }
+
+  /// Jeda memberi waktu mengunci layar atau berpindah aplikasi.
+  Future<void> _testNotification(BuildContext context) async {
+    final kind = await showSheet<NotificationKind>(
+      context,
+      SheetFrame(
+        title: 'Uji notifikasi',
+        subtitle: 'Hanya di mode debug. Muncul 4 detik setelah dipilih.',
+        children: [
+          Panel(
+            children: [
+              for (final kind in NotificationKind.values)
+                PanelRow(
+                  title: kind.label,
+                  subtitle: kind.description,
+                  onTap: () => Navigator.pop(context, kind),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (kind == null) return;
+    await Future<void>.delayed(const Duration(seconds: 4));
+    if (controller.onNotification == null) return;
+    if (!controller.debugNotify(kind) && context.mounted) {
+      showMessage(context, 'Belum ada data untuk diuji.');
     }
   }
 
@@ -140,6 +171,14 @@ class ProfilePage extends StatelessWidget {
                 title: 'Tentang aplikasi',
                 onTap: () => pushPage(context, const AboutHelpdeskPage()),
               ),
+              if (kDebugMode && controller.onNotification != null)
+                PanelRow(
+                  icon: Icons.notifications_active_outlined,
+                  iconColor: muted,
+                  title: 'Uji notifikasi',
+                  subtitle: 'Hanya di mode debug',
+                  onTap: () => _testNotification(context),
+                ),
             ],
           ),
           const SizedBox(height: 24),

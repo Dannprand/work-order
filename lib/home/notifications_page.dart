@@ -18,7 +18,7 @@ class NotificationsPage extends StatelessWidget {
 
   final ValueListenable<List<HelpdeskNotification>> notifications;
   final ValueChanged<int?> onRead;
-  final ValueChanged<String>? onOpen;
+  final ValueChanged<HelpdeskNotification>? onOpen;
 
   // Sama dengan kepala halaman lain: putih, judul gelap.
   Widget _appBar(BuildContext context) => SliverAppBar(
@@ -78,7 +78,7 @@ class NotificationsPage extends StatelessWidget {
           item: item,
           onTap: () {
             if (!item.read) onRead(item.id);
-            onOpen?.call(item.ticketKey);
+            onOpen?.call(item);
           },
         );
       },
@@ -155,9 +155,9 @@ class _EmptyNotifications extends StatelessWidget {
   );
 }
 
-// Model belum punya jenis notifikasi, jadi jenis ditentukan dari judulnya.
+// Status tiket ditentukan dari judul notifikasinya.
 // Ikon dan warnanya mengikuti status tiket agar maknanya sama di semua halaman.
-TicketStatus _kindOf(String title) {
+TicketStatus _statusOf(String title) {
   final lower = title.toLowerCase();
   if (lower.contains('selesai')) return TicketStatus.done;
   if (lower.contains('diproses')) return TicketStatus.active;
@@ -173,13 +173,20 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = !item.read;
-    final kind = _kindOf(item.title);
+    final (icon, color) = switch (item.kind) {
+      NotificationKind.message => (Icons.chat_bubble_outline_rounded, blue),
+      NotificationKind.loan => (Icons.inventory_2_outlined, blue),
+      NotificationKind.ticket => (
+        _statusOf(item.title).icon,
+        _statusOf(item.title).color,
+      ),
+    };
     return Semantics(
       label: unread ? 'Belum dibaca' : null,
       // Karcis seperti kartu tiket. Belum dibaca: isi biru muda dan tag.
       child: RecordCard(
         title: item.title,
-        leading: LeadingIcon(kind.icon, color: kind.color),
+        leading: LeadingIcon(icon, color: color),
         status: unread
             ? ExcludeSemantics(
                 child: Tag('Baru', color: Colors.white, tint: deepFill(blue)),
@@ -188,10 +195,7 @@ class _NotificationCard extends StatelessWidget {
         details: [Text(item.description, style: AppText.meta)],
         footer: formatTicketDate(item.at),
         color: unread ? mist : fieldFill,
-        stubColor: Color.alphaBlend(
-          kind.color.withValues(alpha: 0.14),
-          pageSurface,
-        ),
+        stubColor: Color.alphaBlend(color.withValues(alpha: 0.14), pageSurface),
         onTap: onTap,
       ),
     );
