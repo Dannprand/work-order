@@ -29,6 +29,8 @@ NotificationTarget? notificationTargetFromPayload(String? payload) {
   final parts = (payload ?? '').split(':');
   final kind = NotificationKind.values.asNameMap()[parts.first];
   if (kind == null || parts.length != 2) return null;
+  // Bisa datang dari server lewat FCM, jadi bentuknya diperiksa.
+  if (!RegExp(r'^(ticket|facility)-\d+$').hasMatch(parts.last)) return null;
   return (kind: kind, ticketKey: parts.last);
 }
 

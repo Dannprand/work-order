@@ -144,6 +144,11 @@ class FakeBackend {
   /// Unggahan ke-N (mulai 1) ditolak server, untuk menguji pembersihan.
   int? failUploadAt;
 
+  /// HP yang didaftarkan lewat `POST devices`.
+  final devices = <Map<String, dynamic>>[];
+  bool devicesOff = false;
+  String? logoutFid;
+
   /// Channel yang dimintakan tanda tangan lewat `/broadcasting/auth`.
   final authorizedChannels = <String>[];
   final activities = <int, List<Map<String, dynamic>>>{};
@@ -684,7 +689,12 @@ class FakeBackend {
         }
         user['email'] = body['email'];
         return _json(user);
+      case ('POST', 'devices', 1):
+        if (devicesOff) return _json({'message': 'Not Found'}, 404);
+        devices.add(body);
+        return http.Response('', 204);
       case ('POST', 'logout', 1):
+        logoutFid = body['fid'] as String?;
         return http.Response('', 204);
       case ('GET', 'users' || 'departments', _) when role != 'super_admin':
       case ('POST' || 'PATCH' || 'DELETE', 'users' || 'departments', _)

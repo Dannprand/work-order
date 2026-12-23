@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// FCM menyala begitu berkas dari Firebase dipasang; tanpa berkas itu plugin
+// ini menggagalkan build.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.example.helpdesk"
     // androidx.core dari flutter_local_notifications meminta 37.

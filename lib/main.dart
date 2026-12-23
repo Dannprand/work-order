@@ -15,6 +15,7 @@ import 'shared/device_notifier.dart';
 import 'shared/helpdesk_controller.dart';
 import 'shared/page_transitions.dart';
 import 'shared/processing_loading.dart';
+import 'shared/push_service.dart';
 import 'shared/theme_setting.dart';
 import 'shared/ui.dart' show buttonSheen, panelShape;
 import 'request/request_model.dart';
@@ -34,7 +35,7 @@ void main() {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.api, this.themeStore, this.notifier});
+  const MyApp({super.key, this.api, this.themeStore, this.notifier, this.push});
 
   /// Diisi di test dengan klien palsu; kosong berarti server sungguhan.
   final ApiClient? api;
@@ -44,6 +45,9 @@ class MyApp extends StatefulWidget {
 
   /// Kosong berarti notifikasi HP, atau tidak ada bila [api] palsu.
   final DeviceNotifier? notifier;
+
+  /// Kosong berarti FCM, atau tidak ada bila [api] palsu.
+  final PushService? push;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -98,7 +102,11 @@ class _MyAppState extends State<MyApp> {
     // Palet berganti seketika, jadi tema Material tidak dianimasikan.
     themeAnimationDuration: Duration.zero,
     home: AnimatedSplashScreen(
-      nextPage: HelpdeskSession(api: widget.api, notifier: widget.notifier),
+      nextPage: HelpdeskSession(
+        api: widget.api,
+        notifier: widget.notifier,
+        push: widget.push,
+      ),
     ),
   );
 }
@@ -287,10 +295,11 @@ class _SlightlySmallerTextScaler extends TextScaler {
 }
 
 class HelpdeskSession extends StatefulWidget {
-  const HelpdeskSession({super.key, this.api, this.notifier});
+  const HelpdeskSession({super.key, this.api, this.notifier, this.push});
 
   final ApiClient? api;
   final DeviceNotifier? notifier;
+  final PushService? push;
 
   @override
   State<HelpdeskSession> createState() => _HelpdeskSessionState();
@@ -301,6 +310,13 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
     ..onUnauthorized = _onUnauthorized;
   late final DeviceNotifier? _notifier =
       widget.notifier ?? (widget.api == null ? SystemNotifier.create() : null);
+
+  late final PushService? _push =
+      widget.push ?? (widget.api == null ? FcmPushService.create() : null);
+
+  /// Id FCM HP ini; tetap sama walau berganti akun.
+  String? _deviceId;
+  late final AppLifecycleListener _lifecycle;
 
   /// Notifikasi yang diketuk sebelum sesi siap.
   NotificationTarget? _pendingTarget;
@@ -322,7 +338,51 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   void initState() {
     super.initState();
     _notifier?.start(_openTarget);
+    _push?.start(
+      onDevice: _onDevice,
+      onMessage: (target, type) => _controller?.receivePush(
+        kind: target.kind,
+        ticketKey: target.ticketKey,
+        type: type,
+      ),
+      onOpen: _openPushed,
+    );
+    // Pendaftaran yang gagal, misalnya karena offline, dicoba lagi.
+    _lifecycle = AppLifecycleListener(onResume: _syncDevice);
     _restoreSession();
+  }
+
+  void _onDevice(String id) {
+    if (id != _deviceId) _controller?.pushActive = false;
+    _deviceId = id;
+    _syncDevice();
+  }
+
+  Future<void> _syncDevice() async {
+    final controller = _controller;
+    if (controller == null || controller.pushActive) return;
+    final id = _deviceId;
+    if (id == null) {
+      await _push?.register();
+      return;
+    }
+    try {
+      await _api.registerDevice(id);
+      controller.pushActive = true;
+    } on ApiException catch (e) {
+      debugPrint('Perangkat belum terdaftar di server: ${e.message}');
+    }
+  }
+
+  /// Push datang saat aplikasi di latar belakang, jadi data yang sudah dimuat
+  /// bisa tertinggal dari server.
+  void _openPushed(NotificationTarget target) {
+    if (!mounted) return;
+    _pendingTarget = target;
+    final controller = _controller;
+    if (controller != null && !_isProcessing) {
+      _runWithLoading(controller.refresh);
+    }
   }
 
   void _openTarget(NotificationTarget target) {
@@ -353,7 +413,13 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
   Future<void> _restoreSession() async {
     try {
       final user = await _api.restoreSession();
-      if (user != null && mounted) await _signIn(user);
+      if (user != null && mounted) {
+        await _signIn(user);
+      } else {
+        // Sesi berakhir saat aplikasi tertutup, atau pelepasan waktu keluar
+        // gagal karena offline.
+        _push?.unregister();
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -401,12 +467,14 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
       controller.onNotification = notifier.show;
       notifier.requestPermission();
     }
+    if (_deviceId != null) _syncDevice();
+    _push?.register();
   }
 
   void _signOut() {
     // Cabut token di server tanpa menahan layar; sesi lokal tetap berakhir
     // meski server tidak terjangkau.
-    _api.logout().ignore();
+    _api.logout(fid: _deviceId).ignore();
     _endSession();
   }
 
@@ -419,6 +487,7 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
     _controller?.onNotification = null;
     _pendingTarget = null;
     _notifier?.clear();
+    _push?.unregister();
     // Controller dilepas oleh [_SessionLifetime] setelah Beranda selesai
     // memudar keluar, karena halaman itu masih memakainya selama transisi.
     setState(() {
@@ -478,6 +547,7 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     if (widget.api == null) _api.close();
     super.dispose();
   }

@@ -234,4 +234,43 @@ void main() {
       (NotificationKind.message, true),
     ]);
   });
+
+  _realtimeTest('push FCM diabaikan selama Reverb tersambung', (
+    tester,
+    backend,
+    controller,
+    socket,
+  ) async {
+    controller.receivePush(
+      kind: NotificationKind.ticket,
+      ticketKey: 'ticket-3',
+    );
+    await _settleChange(tester);
+    expect(controller.notifications.value, isEmpty);
+  });
+
+  _realtimeTest('di latar belakang FCM yang memunculkan notifikasi', (
+    tester,
+    backend,
+    controller,
+    socket,
+  ) async {
+    var shown = 0;
+    controller.onNotification = (item, {required silent}) => shown++;
+    void lifecycle(AppLifecycleState state) =>
+        tester.binding.handleAppLifecycleStateChanged(state);
+    addTearDown(() => lifecycle(AppLifecycleState.resumed));
+    lifecycle(AppLifecycleState.paused);
+
+    // Server belum mengenal HP ini: aplikasi yang memunculkannya.
+    socket.changed(_userChannel, {'ticket_id': 3, 'type': 'ticket.status'});
+    await _settleChange(tester);
+    expect(shown, 1);
+
+    controller.pushActive = true;
+    socket.changed(_userChannel, {'ticket_id': 3, 'type': 'ticket.status'});
+    await _settleChange(tester);
+    expect(shown, 1);
+    expect(controller.notifications.value, hasLength(2));
+  });
 }

@@ -182,11 +182,19 @@ class ApiClient {
     },
   });
 
+  /// Mendaftarkan HP ini sebagai penerima push untuk user yang sedang masuk.
+  /// [fid] adalah Firebase Installation ID.
+  Future<Json> registerDevice(String fid) => post('devices', {
+    'fid': fid,
+    'platform': defaultTargetPlatform.name.toLowerCase(),
+  });
+
+  /// [fid] ikut dikirim agar server berhenti mengirim push ke HP ini.
   /// Sesi lokal tetap dihapus meski server tidak terjangkau.
-  Future<void> logout() async {
+  Future<void> logout({String? fid}) async {
     if (_token == null) return;
     try {
-      await post('logout');
+      await post('logout', {'fid': ?fid});
     } finally {
       await _endSession();
     }

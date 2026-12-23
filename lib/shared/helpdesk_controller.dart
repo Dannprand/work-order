@@ -1003,10 +1003,34 @@ class HelpdeskController extends ChangeNotifier {
     return client;
   }
 
+  /// Push FCM yang datang saat aplikasi terbuka. Selama Reverb tersambung,
+  /// kabar yang sama sudah datang dari sana.
+  void receivePush({
+    required NotificationKind kind,
+    required String ticketKey,
+    String? type,
+  }) {
+    if (_disposed || (_realtime?.isConnected ?? false)) return;
+    final [source, id] = ticketKey.split('-');
+    _queueChange((
+      type: switch (kind) {
+        NotificationKind.message => 'message.created',
+        NotificationKind.loan => 'loan.changed',
+        NotificationKind.ticket => type ?? 'ticket.status',
+      },
+      ticketId: source == 'ticket' ? int.parse(id) : null,
+      jobId: source == 'facility' ? int.parse(id) : null,
+    ));
+  }
+
   void _onRealtime(RealtimeMessage message) {
     // Laravel bisa mengirim nama event dengan titik di depan.
     if (!message.event.endsWith('helpdesk.changed')) return;
-    _pendingChanges.add(realtimeChangeFromJson(message.data));
+    _queueChange(realtimeChangeFromJson(message.data));
+  }
+
+  void _queueChange(RealtimeChange change) {
+    _pendingChanges.add(change);
     // Satu aksi bisa memicu beberapa event; muat ulang sekali saja.
     _realtimeDebounce?.cancel();
     _realtimeDebounce = Timer(
@@ -1047,6 +1071,19 @@ class HelpdeskController extends ChangeNotifier {
   /// Memunculkan notifikasi di HP; dipasang oleh sesi aplikasi.
   void Function(HelpdeskNotification item, {required bool silent})?
   onNotification;
+
+  /// Server sudah mengenal HP ini, jadi saat aplikasi di latar belakang FCM
+  /// yang memunculkan notifikasi. Tanpa ini kabar yang sama muncul dua kali
+  /// selama Reverb masih tersambung.
+  bool pushActive = false;
+
+  static bool get _inBackground =>
+      switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached => true,
+        _ => false,
+      };
 
   DateTime? _lastSound;
 
@@ -1141,6 +1178,7 @@ class HelpdeskController extends ChangeNotifier {
       read: false,
     );
     notifications.value = [item, ...notifications.value.take(49)];
+    if (pushActive && _inBackground) return;
     // Kabar beruntun cukup berbunyi sekali.
     final last = _lastSound;
     final silent =
