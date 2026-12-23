@@ -105,6 +105,11 @@ class FakeBackend {
   final tickets = <int, Map<String, dynamic>>{};
   final jobs = <int, Map<String, dynamic>>{};
 
+  int metadataRequests = 0;
+
+  /// Menahan balasan `my-requests` sampai selesai, seperti server lambat.
+  Future<void>? listGate;
+
   /// Isi `POST facility-jobs` terakhir.
   Map<String, dynamic>? lastFacilityReport;
   final messages = <int, List<Map<String, dynamic>>>{};
@@ -896,12 +901,14 @@ class FakeBackend {
           'facility_new': 3,
         });
       case ('GET', 'metadata', 1):
+        metadataRequests++;
         // Seperti server: akses Building & Facility ditentukan per user.
         return _json({
           ...metadata,
           'facility_access': role == 'super_admin' || departmentId == 8,
         });
       case ('GET', 'my-requests', 1):
+        await listGate;
         return _json(
           _page(
             [

@@ -436,7 +436,6 @@ class _HelpdeskSessionState extends State<HelpdeskSession> {
 
     setState(() => _isProcessing = true);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
       await operation();
       // Biarkan halaman baru selesai dibangun sebelum overlay memudar.
       await WidgetsBinding.instance.endOfFrame;

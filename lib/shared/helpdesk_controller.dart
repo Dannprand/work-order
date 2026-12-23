@@ -132,21 +132,46 @@ class HelpdeskController extends ChangeNotifier {
 
   /// Memuat ulang metadata, "Tiket saya", "Tugas saya" dan peminjaman. Data
   /// lama tetap tampil bila gagal; yang dikembalikan adalah pesan galatnya.
-  Future<String?> refresh() async {
+  Future<String?> refresh() => _reload(withMetadata: true);
+
+  int _reloadRequest = 0;
+
+  /// Aksi tiket tidak mengubah metadata, jadi [withMetadata] false sesudahnya.
+  /// Daftar server hanya ringkasan: rincian yang dimuat setelah [keepSince]
+  /// (default: sejak pemuatan ini dimulai) dipertahankan agar riwayat di
+  /// halaman detail tidak hilang.
+  Future<String?> _reload({required bool withMetadata, int? keepSince}) async {
+    // Hanya hasil permintaan terakhir yang dipakai.
+    final request = ++_reloadRequest;
+    final since = keepSince ?? _detailCount;
     try {
-      final metadata = await api.metadata();
-      _metadata = metadata;
+      if (withMetadata) {
+        final metadata = await api.metadata();
+        if (_disposed) return null;
+        _metadata = metadata;
+      }
       final (mine, assigned, loanRows) = await (
         _allPages((page) => api.myRequests(page: page)),
         _loadAssigned(),
         _allPages((page) => api.loans(page: page)),
       ).wait;
-      serviceUnits = unitsFromMetadata(metadata);
+      if (_disposed || request != _reloadRequest) return null;
+      ({int order, HelpdeskTicket mine, HelpdeskTicket assigned})? kept(
+        String key,
+      ) => switch (_details[key]) {
+        final detail? when detail.order > since => detail,
+        _ => null,
+      };
+      serviceUnits = unitsFromMetadata(_metadata);
       requests = [
         for (final row in mine)
-          ?myRequestFromJson(row, api, facilityName: _facilityName),
+          if (myRequestFromJson(row, api, facilityName: _facilityName)
+              case final ticket?)
+            kept(ticket.key)?.mine ?? ticket,
       ];
-      assignedTickets = assigned;
+      assignedTickets = [
+        for (final ticket in assigned) kept(ticket.key)?.assigned ?? ticket,
+      ];
       loans = [for (final row in loanRows) loanFromJson(row, api)];
       state = LoadState.ready;
       loadError = null;
@@ -234,6 +259,12 @@ class HelpdeskController extends ChangeNotifier {
   /// dari halaman "Semua work order".
   final _opened = <String, HelpdeskTicket>{};
 
+  /// Rincian terakhir tiap tiket untuk kedua sudut pandang, beserta urutan
+  /// pemuatannya.
+  final _details =
+      <String, ({int order, HelpdeskTicket mine, HelpdeskTicket assigned})>{};
+  int _detailCount = 0;
+
   HelpdeskTicket? findTicket(String key) {
     for (final ticket in [...requests, ...assignedTickets]) {
       if (ticket.key == key) return ticket;
@@ -288,17 +319,22 @@ class HelpdeskController extends ChangeNotifier {
         );
       }
 
-      requests = [
-        for (final t in requests)
-          t.key == ticket.key ? parse(assignedView: false) : t,
-      ];
+      if (_disposed) return null;
+      final mine = parse(assignedView: false);
+      final assigned = parse(assignedView: true);
+      _details[ticket.key] = (
+        order: ++_detailCount,
+        mine: mine,
+        assigned: assigned,
+      );
+      requests = [for (final t in requests) t.key == ticket.key ? mine : t];
       assignedTickets = [
-        for (final t in assignedTickets)
-          t.key == ticket.key ? parse(assignedView: true) : t,
+        for (final t in assignedTickets) t.key == ticket.key ? assigned : t,
       ];
-      if (!requests.any((t) => t.key == ticket.key) &&
-          !assignedTickets.any((t) => t.key == ticket.key)) {
-        _opened[ticket.key] = parse(assignedView: true);
+      // Juga bila masih di "Tugas saya": tiket bisa keluar dari daftar itu
+      // (selesai, dilepas) saat halaman detailnya masih terbuka.
+      if (!requests.any((t) => t.key == ticket.key)) {
+        _opened[ticket.key] = assigned;
       }
       notifyListeners();
       return null;
@@ -308,7 +344,8 @@ class HelpdeskController extends ChangeNotifier {
     }
   }
 
-  /// Menjalankan satu aksi tiket, lalu memuat ulang detail dan daftar.
+  /// Menjalankan satu aksi tiket, lalu memuat ulang detailnya. Daftar
+  /// menyusul di belakang agar layar tidak menunggunya.
   Future<String?> _act(HelpdeskTicket ticket, Future<void> action) async {
     _markOwn(ticket.key);
     try {
@@ -316,8 +353,16 @@ class HelpdeskController extends ChangeNotifier {
     } on ApiException catch (e) {
       return e.message;
     }
-    await refresh();
-    return loadTicket(ticket);
+    return _reloadAfterAction(ticket);
+  }
+
+  Future<String?> _reloadAfterAction(HelpdeskTicket ticket) async {
+    final since = _detailCount;
+    final error = await loadTicket(ticket);
+    if (!_disposed) {
+      unawaited(_reload(withMetadata: false, keepSince: since));
+    }
+    return error;
   }
 
   Future<String?> takeTicket(HelpdeskTicket ticket) =>
@@ -444,7 +489,7 @@ class HelpdeskController extends ChangeNotifier {
       (photoIds) => _submitRequest(unit, service, request, photoIds),
     );
     _markOwn(created.key);
-    await refresh();
+    await _reload(withMetadata: false);
     return findTicket(created.key) ?? created;
   }
 
@@ -700,8 +745,7 @@ class HelpdeskController extends ChangeNotifier {
   ) async {
     _markOwn(job.key);
     await api.updateFacilityJob(job.id, facilityJobToJson(info));
-    await refresh();
-    await loadTicket(job);
+    await _reloadAfterAction(job);
   }
 
   /// Staf menghapus; pelapor menarik laporannya selama masih terbuka.
@@ -713,7 +757,7 @@ class HelpdeskController extends ChangeNotifier {
       return e.message;
     }
     _opened.remove(job.key);
-    return refresh();
+    return _reload(withMetadata: false);
   }
 
   /// Formulir 002 dalam PDF. Melempar [ApiException].

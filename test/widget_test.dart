@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -407,7 +408,13 @@ void main() {
       find.byKey(const ValueKey('processing-loading-screen')),
       findsOneWidget,
     );
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('processing-loading-screen')),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNothing,
+    );
     await _pumpProcessing(tester);
 
     // Beranda: tombol plus membuka pilihan unit dari metadata, termasuk
@@ -2411,6 +2418,55 @@ void main() {
       expect(backend.deletedUploads, isEmpty);
     });
   });
+
+  test(
+    'Aksi tiket tidak menunggu daftar dan rinciannya tidak hilang',
+    () async {
+      final backend = FakeBackend();
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+      final gate = Completer<void>();
+      backend
+        ..metadataRequests = 0
+        ..listGate = gate.future;
+
+      // Selesai walau daftar belum dibalas server.
+      expect(
+        await controller.takeTicket(controller.findTicket('ticket-103')!),
+        isNull,
+      );
+      HelpdeskTicket ticket() => controller.findTicket('ticket-103')!;
+      expect(ticket().status, TicketStatus.active);
+      expect(ticket().events, isNotEmpty);
+
+      // Daftar yang menyusul hanya ringkasan; riwayatnya tetap ada.
+      var reloaded = false;
+      controller.addListener(() => reloaded = true);
+      gate.complete();
+      for (var i = 0; i < 50 && !reloaded; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(reloaded, isTrue);
+      expect(ticket().status, TicketStatus.active);
+      expect(ticket().events, isNotEmpty);
+      expect(controller.loadError, isNull);
+      expect(backend.metadataRequests, 0);
+    },
+  );
+
+  test(
+    'Keluar saat daftar masih dimuat di belakang tidak membuat galat',
+    () async {
+      final backend = FakeBackend();
+      final controller = await _signedIn(backend);
+      final gate = Completer<void>();
+      backend.listGate = gate.future;
+      await controller.takeTicket(controller.findTicket('ticket-103')!);
+      controller.dispose();
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    },
+  );
 
   for (final (label, role, departmentId, status) in [
     ('Super Admin', 'super_admin', 1, 'open'),
