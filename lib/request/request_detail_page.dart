@@ -171,8 +171,6 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                         tint: successTint,
                       ),
                       cardDivider,
-                      const _CardHeading('Riwayat tiket'),
-                      const SizedBox(height: 12),
                       TicketHistory(events: ticket.history),
                     ],
                   ),

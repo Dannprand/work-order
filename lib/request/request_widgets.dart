@@ -9,6 +9,12 @@ import 'request_model.dart';
 Color perspectiveColor(bool isAssignedTask) =>
     isAssignedTask ? navy : accentBlue;
 
+/// Warna avatar departemen pada "Tiket saya".
+/// Building & Facility memakai hijau, sedangkan ICT tetap memakai biru.
+Color departmentAvatarColor(String department) {
+  return departmentInitials(department) == 'BF' ? success : accentBlue;
+}
+
 /// Inisial departemen untuk avatar: unit ICT disingkat "IT" (hanya di ikon;
 /// teksnya tetap nama dari server), singkatan satu kata lain tampil utuh, nama
 /// berkata banyak diambil huruf depannya ("Building & Facility" → "BF").
@@ -178,6 +184,9 @@ class TicketCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parties = ticketParties(ticket, assignedView: assignedView);
+    final avatarInitials = assignedView
+        ? null
+        : departmentInitials(ticket.department);
     final stub = math.max(38.0, MediaQuery.textScalerOf(context).scale(38));
     return Material(
       // Tiket memakai kunci lama `request-card-{id}`; work order diberi
@@ -204,10 +213,10 @@ class TicketCard extends StatelessWidget {
                 children: [
                   PersonAvatar(
                     name: assignedView ? ticket.requestedBy : ticket.department,
-                    initials: assignedView
-                        ? null
-                        : departmentInitials(ticket.department),
-                    color: perspectiveColor(assignedView),
+                    initials: avatarInitials,
+                    color: assignedView
+                        ? perspectiveColor(true)
+                        : departmentAvatarColor(ticket.department),
                     radius: 20,
                   ),
                   const SizedBox(width: 12),

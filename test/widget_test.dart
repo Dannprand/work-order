@@ -1595,6 +1595,17 @@ void main() {
     expect(job['status'], 'done');
     expect(find.text('Status: Selesai'), findsOneWidget);
     expect(find.text('Buka kembali'), findsOneWidget);
+    // Riwayat hanya menampilkan aktivitas terbaru sampai judulnya diketuk.
+    final toggle = find.byKey(const ValueKey('history-toggle'));
+    expect(find.text('Tugas diambil'), findsNothing);
+    await _tapVisible(tester, toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Status: Selesai'), findsOneWidget);
+    expect(find.text('Tugas diambil'), findsOneWidget);
+    expect(find.text('Laporan dibuat'), findsOneWidget);
+    await _tapVisible(tester, toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Tugas diambil'), findsNothing);
     // Ketiga langkah memakai satu warna: warna status saat ini.
     expect(
       find.byWidgetPredicate(
@@ -2400,6 +2411,40 @@ void main() {
       expect(backend.deletedUploads, isEmpty);
     });
   });
+
+  for (final (label, role, departmentId, status) in [
+    ('Super Admin', 'super_admin', 1, 'open'),
+    ('Staf B&F', 'staff', 8, 'open'),
+    ('Pemohon', 'requester', 1, null),
+  ]) {
+    test('$label membuat laporan Building & Facility', () async {
+      final backend = FakeBackend(role: role, departmentId: departmentId);
+      final controller = await _signedIn(backend);
+      addTearDown(controller.dispose);
+      final unit = controller.serviceUnits.firstWhere((u) => u.isFacility);
+      final created = await controller.createRequest(
+        unit,
+        unit.services.single,
+        (
+          title: '',
+          description: 'AC bocor',
+          location: 'Ruang tunggu',
+          floor: '2',
+          fields: const {},
+          details: const {},
+          attachments: [
+            TicketAttachment.file(
+              XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'a.png'),
+            ),
+          ],
+        ),
+      );
+      expect(created.status, TicketStatus.open);
+      expect(created.isFacility, isTrue);
+      expect(backend.lastFacilityReport!['status'], status);
+      expect(backend.deletedUploads, isEmpty);
+    });
+  }
 
   testWidgets('Semua tiket: ikut menangani tiket rekan, lalu penuh', (
     tester,

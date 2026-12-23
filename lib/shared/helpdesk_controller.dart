@@ -460,6 +460,7 @@ class HelpdeskController extends ChangeNotifier {
         photoIds: photoIds,
         location: request.location.isEmpty ? null : request.location,
         floor: request.floor.isEmpty ? null : request.floor,
+        asStaff: isFacilityStaff,
       );
       return facilityJobFromJson(
         json,

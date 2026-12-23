@@ -629,7 +629,7 @@ class _SuccessPage extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
                         decoration: ShapeDecoration(
-                          color: successTint,
+                          color: pageSurface,
                           shape: cardShape,
                           shadows: cardSurface.shadows,
                         ),
@@ -639,7 +639,7 @@ class _SuccessPage extends StatelessWidget {
                             LeadingIcon(
                               Icons.check_rounded,
                               size: 64,
-                              color: success,
+                              color: blue,
                             ),
                             const SizedBox(height: 16),
                             Semantics(
@@ -661,11 +661,8 @@ class _SuccessPage extends StatelessWidget {
                               width: double.infinity,
                               padding: const EdgeInsets.all(14),
                               decoration: ShapeDecoration(
-                                color: fieldFill,
-                                shape: panelShape(
-                                  cut: AppCorner.small,
-                                  side: BorderSide(color: ticketLine),
-                                ),
+                                color: softBlue,
+                                shape: panelShape(cut: AppCorner.small),
                               ),
                               child: Column(
                                 children: [
@@ -675,7 +672,7 @@ class _SuccessPage extends StatelessWidget {
                                     ticket.number,
                                     // Nomor WO adalah fokus halaman sukses.
                                     style: AppText.code.copyWith(
-                                      color: ink,
+                                      color: navy,
                                       fontSize: 22,
                                       fontWeight: FontWeight.w600,
                                     ),

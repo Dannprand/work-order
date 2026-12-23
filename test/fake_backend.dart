@@ -104,6 +104,9 @@ class FakeBackend {
 
   final tickets = <int, Map<String, dynamic>>{};
   final jobs = <int, Map<String, dynamic>>{};
+
+  /// Isi `POST facility-jobs` terakhir.
+  Map<String, dynamic>? lastFacilityReport;
   final messages = <int, List<Map<String, dynamic>>>{};
 
   /// Nilai `before` setiap permintaan pesan, untuk memeriksa paging.
@@ -1127,6 +1130,33 @@ class FakeBackend {
             },
           },
         });
+      case ('POST', 'facility-jobs', 1):
+        lastFacilityReport = body;
+        // Server asli (23-12-2026): staf B&F dan Super Admin wajib
+        // mengirim status.
+        if ((_isFacility || role == 'super_admin') && body['status'] == null) {
+          return _json({
+            'message': 'The status field is required.',
+            'errors': {
+              'status': ['The status field is required.'],
+            },
+          }, 422);
+        }
+        final jobId = _nextId++;
+        jobs[jobId] = {
+          ...jobs[5]!,
+          ...body,
+          'id': jobId,
+          'number': 'BF-$jobId',
+          'status': body['status'] ?? 'open',
+          'requester': {'id': 1, 'name': 'Staf Helpdesk'},
+          'photos': [
+            for (final photoId in body['photo_ids'] as List)
+              _photo(photoId as int, 'foto-$photoId.png'),
+          ],
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        };
+        return _json(jobs[jobId]!, 201);
       case (_, 'facility-jobs', _)
           when segments.length > 1 &&
               segments[1] != 'export' &&
@@ -1239,9 +1269,7 @@ class FakeBackend {
         (facilityActivities[id] ??= []).add({
           // Bentuk asli server (23-12-2026): status ada di dalam `detail`.
           'action': to == null ? 'note' : 'status',
-          'detail': to == null
-              ? body['note']
-              : '$from → $to • ${body['note']}',
+          'detail': to == null ? body['note'] : '$from → $to • ${body['note']}',
           'user': {'id': 1, 'name': 'Staf Helpdesk'},
           'photos': [
             for (final photoId in body['photo_ids'] as List)

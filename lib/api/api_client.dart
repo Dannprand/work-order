@@ -408,16 +408,20 @@ class ApiClient {
   });
 
   /// [photoIds]: 1–6 gambar yang diunggah dengan `inline: true`.
+  /// [asStaff]: server memeriksa laporan staf B&F dan Super Admin seperti
+  /// data lengkap, sehingga `status` wajib (422 bila kosong).
   Future<Json> reportFacilityProblem({
     required String description,
     required List<int> photoIds,
     String? location,
     String? floor,
+    bool asStaff = false,
   }) => post('facility-jobs', {
     'description': description,
     'photo_ids': photoIds,
     'location': location,
     'floor': floor,
+    if (asStaff) 'status': 'open',
   });
 
   Future<Json> facilityJob(int jobId) => get('facility-jobs/$jobId');

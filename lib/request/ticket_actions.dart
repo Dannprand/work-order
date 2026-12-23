@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../facility/facility_forms_page.dart';
 import '../facility/facility_job_sheets.dart';
 import '../shared/helpdesk_controller.dart';
+import '../shared/page_transitions.dart';
 import '../shared/processing_loading.dart';
 import '../shared/share_file.dart';
 import '../shared/ui.dart';
@@ -486,15 +487,84 @@ class TicketActions extends StatelessWidget {
   }
 }
 
-/// Riwayat tiket sebagai linimasa: terbaru di atas.
-class TicketHistory extends StatelessWidget {
+/// Riwayat tiket sebagai linimasa: terbaru di atas. Awalnya hanya aktivitas
+/// terbaru yang tampil; judulnya diketuk untuk membuka sisanya.
+class TicketHistory extends StatefulWidget {
   const TicketHistory({super.key, required this.events});
 
   final List<TicketEvent> events;
 
   @override
+  State<TicketHistory> createState() => _TicketHistoryState();
+}
+
+class _TicketHistoryState extends State<TicketHistory> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
-    final newestFirst = events.reversed.toList();
+    final still = MediaQuery.disableAnimationsOf(context);
+    final newestFirst = widget.events.reversed
+        .take(_open ? widget.events.length : 1)
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _header(still ? Duration.zero : AppMotion.overlayIn),
+        const SizedBox(height: 4),
+        // AnimatedSize tidak menerima durasi nol.
+        if (still)
+          _timeline(newestFirst)
+        else
+          AnimatedSize(
+            duration: AppMotion.overlayIn,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _timeline(newestFirst),
+          ),
+      ],
+    );
+  }
+
+  Widget _header(Duration duration) {
+    final title = Semantics(
+      header: true,
+      child: Text('Riwayat tiket', style: AppText.section),
+    );
+    // Satu aktivitas saja: tidak ada yang bisa dibuka.
+    if (widget.events.length < 2) {
+      return Padding(padding: const EdgeInsets.only(bottom: 8), child: title);
+    }
+    return Semantics(
+      button: true,
+      expanded: _open,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const ValueKey('history-toggle'),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          onTap: () => setState(() => _open = !_open),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                Expanded(child: title),
+                CountBadge(widget.events.length, label: 'aktivitas'),
+                const SizedBox(width: 8),
+                AnimatedRotation(
+                  turns: _open ? 0.5 : 0,
+                  duration: duration,
+                  child: Icon(Icons.expand_more_rounded, color: muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _timeline(List<TicketEvent> newestFirst) {
     return Column(
       children: [
         for (final (index, event) in newestFirst.indexed)
@@ -546,8 +616,18 @@ class TicketHistory extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          '${event.actor}, ${formatTicketDate(event.at)}',
+                        Text.rich(
+                          TextSpan(
+                            text: '${event.actor}, ',
+                            children: [
+                              TextSpan(
+                                text: formatTicketDate(event.at),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                           style: AppText.meta,
                         ),
                         if (event.note != null) ...[
