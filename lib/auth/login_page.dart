@@ -43,7 +43,7 @@ class _LoginPageState extends State<LoginPage> {
         await widget.onSignIn(json['user'] as Json);
       } on ApiException catch (e) {
         // Server membalas 422 berbahasa Inggris untuk NIK/sandi salah atau
-        // akun nonaktif; galat lain (jaringan, 429) sudah berbahasa Indonesia.
+        // akun nonaktif; kesalahan lain (jaringan, 429) sudah berbahasa Indonesia.
         error = e.isValidation
             ? 'NIK atau kata sandi salah, atau akun tidak aktif.'
             : e.message;

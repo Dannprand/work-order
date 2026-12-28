@@ -483,7 +483,7 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
       Navigator.pop(context, true);
       return;
     }
-    // Galat validasi tampil di isiannya; snackbar hanya untuk galat lain.
+    // kesalahan validasi tampil di isiannya; snackbar hanya untuk kesalahan lain.
     setState(() {});
     if (_error case final error? when !error.isValidation) {
       showMessage(context, error.message);

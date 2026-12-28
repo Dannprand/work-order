@@ -381,7 +381,7 @@ void main() {
     expect(sheet.bottom, 640);
     expect(find.text('Version 1.0.0'), findsOneWidget);
 
-    // Validasi dan galat login.
+    // Validasi dan kesalahan login.
     final submit = find.text('Masuk');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
@@ -661,7 +661,7 @@ void main() {
       const Offset(-200, 0),
     );
     await tester.pumpAndSettle();
-    expect(find.text('pesan-galat.png'), findsOneWidget);
+    expect(find.text('pesan-kesalahan.png'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('attachment-image')));
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
@@ -2458,7 +2458,7 @@ void main() {
   );
 
   test(
-    'Keluar saat daftar masih dimuat di belakang tidak membuat galat',
+    'Keluar saat daftar masih dimuat di belakang tidak membuat kesalahan',
     () async {
       final backend = FakeBackend();
       final controller = await _signedIn(backend);

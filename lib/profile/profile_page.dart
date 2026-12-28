@@ -249,7 +249,7 @@ class _ThemePanel extends StatelessWidget {
 }
 
 /// Mengubah email lewat server. Server meminta kata sandi saat ini, jadi
-/// galatnya ditampilkan di lembar ini tanpa menutupnya.
+/// kesalahannya ditampilkan di lembar ini tanpa menutupnya.
 class _EmailEditSheet extends StatefulWidget {
   const _EmailEditSheet({required this.controller});
 

@@ -21,7 +21,7 @@ Widget _assetTag(AssetStatus status) =>
 /// Kode dan lokasi barang dalam satu baris, misalnya "IT-010 · Ruang ICT".
 String _assetLine(LoanAsset asset) => [asset.code, ?asset.location].join(' · ');
 
-/// Menjalankan aksi dengan layar proses, lalu menampilkan galat bila ada.
+/// Menjalankan aksi dengan layar proses, lalu menampilkan kesalahan bila ada.
 Future<bool> _run(
   BuildContext context,
   Future<String?> Function() action,
@@ -1064,7 +1064,7 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
   }
 }
 
-/// Tambah barang inventaris IT. Galat validasi server tampil per isian.
+/// Tambah barang inventaris IT. kesalahan validasi server tampil per isian.
 class _AssetFormSheet extends StatefulWidget {
   const _AssetFormSheet({required this.controller});
 

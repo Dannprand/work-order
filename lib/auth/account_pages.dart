@@ -17,12 +17,12 @@ String? _required(String? value, String message) =>
 String? _validPassword(String? value) =>
     (value?.length ?? 0) < 8 ? 'Minimal 8 karakter.' : null;
 
-/// Galat server: 422 tampil di isiannya sendiri, galat lain di bawah form.
+/// kesalahan server: 422 tampil di isiannya sendiri, kesalahan lain di bawah form.
 mixin _ServerErrors<T extends StatefulWidget> on State<T> {
   Map<String, List<String>> _fieldErrors = const {};
   String? _formError;
 
-  /// Isian di layar ini; galat untuk field lain tampil di bawah form.
+  /// Isian di layar ini; kesalahan untuk field lain tampil di bawah form.
   Set<String> get serverFields;
 
   String? errorFor(String field) => _fieldErrors[field]?.firstOrNull;

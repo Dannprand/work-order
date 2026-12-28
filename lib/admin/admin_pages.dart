@@ -11,7 +11,7 @@ import 'admin_model.dart';
 Widget _roleTag(UserRole role) =>
     Tag(role.label, color: role.color, tint: role.tint);
 
-/// Galat hapus 409 dari server berbahasa Inggris; diganti penjelasan.
+/// kesalahan hapus 409 dari server berbahasa Inggris; diganti penjelasan.
 String _deleteError(ApiException error, String whenInUse) =>
     error.statusCode == 409 ? whenInUse : error.message;
 

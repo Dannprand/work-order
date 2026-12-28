@@ -10,7 +10,7 @@ import 'token_store.dart';
 
 typedef Json = Map<String, dynamic>;
 
-/// Galat dari server atau jaringan, dengan pesan yang siap ditampilkan.
+/// kesalahan dari server atau jaringan, dengan pesan yang siap ditampilkan.
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message, {this.errors = const {}});
 
@@ -18,7 +18,7 @@ class ApiException implements Exception {
   final int? statusCode;
   final String message;
 
-  /// Galat validasi 422 per field, misalnya `errors['username']`.
+  /// kesalahan validasi 422 per field, misalnya `errors['username']`.
   final Map<String, List<String>> errors;
 
   bool get isUnauthorized => statusCode == 401;
@@ -600,7 +600,7 @@ class ApiClient {
       request = plain;
     }
     request.headers.addAll(authHeaders);
-    // Server tetap membalas galat sebagai JSON selama Accept-nya JSON.
+    // Server tetap membalas kesalahan sebagai JSON selama Accept-nya JSON.
     if (!acceptJson) request.headers['Accept'] = '*/*, application/json';
 
     final started = DateTime.now();
@@ -627,7 +627,7 @@ class ApiClient {
     }
     if (response.statusCode >= 400) {
       final error = _error(response);
-      _log('$label → galat ditampilkan: ${error.message}');
+      _log('$label → kesalahan ditampilkan: ${error.message}');
       throw error;
     }
     return response;
@@ -709,7 +709,7 @@ class ApiClient {
         }
       }
     } on FormatException {
-      // Balasan bukan JSON (mis. halaman galat proxy); pakai pesan umum.
+      // Balasan bukan JSON (mis. halaman kesalahan proxy); pakai pesan umum.
     }
 
     // Pesan server (berbahasa Inggris) hanya dipakai bila menjelaskan hal
@@ -733,7 +733,7 @@ class ApiClient {
     409 => 'Tindakan ini tidak bisa dilakukan pada status saat ini.',
     422 => 'Data yang dikirim tidak valid.',
     429 => 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
-    >= 500 => 'Terjadi galat di server. Coba lagi nanti.',
+    >= 500 => 'Terjadi kesalahan di server. Coba lagi nanti.',
     _ => 'Permintaan gagal ($status).',
   };
 }

@@ -152,7 +152,7 @@ class HelpdeskController extends ChangeNotifier {
   Map<TicketStatus, int> get assignedCounts => _countsFor(assignedTickets);
 
   /// Memuat ulang metadata, "Tiket saya", "Tugas saya" dan peminjaman. Data
-  /// lama tetap tampil bila gagal; yang dikembalikan adalah pesan galatnya.
+  /// lama tetap tampil bila gagal; yang dikembalikan adalah pesan kesalahannya.
   Future<String?> refresh() => _reload(withMetadata: true);
 
   int _reloadRequest = 0;
@@ -294,7 +294,7 @@ class HelpdeskController extends ChangeNotifier {
   }
 
   /// Memuat detail lengkap dan riwayat satu tiket, lalu memperbaruinya di
-  /// kedua daftar. Mengembalikan pesan galat bila gagal.
+  /// kedua daftar. Mengembalikan pesan kesalahan bila gagal.
   Future<String?> loadTicket(HelpdeskTicket ticket) async {
     try {
       final (detail, activities) = ticket.isFacility
@@ -491,7 +491,7 @@ class HelpdeskController extends ChangeNotifier {
     }
   }
 
-  /// Penghapusan tidak boleh menutupi galat aslinya; berkas yang sudah
+  /// Penghapusan tidak boleh menutupi kesalahan aslinya; berkas yang sudah
   /// terpasang memang ditolak server.
   Future<void> _discardUploads(List<int> ids) => Future.wait([
     for (final id in ids) api.deleteUpload(id).catchError((Object _) {}),
@@ -602,7 +602,7 @@ class HelpdeskController extends ChangeNotifier {
     return null;
   }
 
-  /// Memuat ulang daftar peminjaman saja. Mengembalikan pesan galat.
+  /// Memuat ulang daftar peminjaman saja. Mengembalikan pesan kesalahan.
   Future<String?> refreshLoans() async {
     try {
       final rows = await _allPages((page) => api.loans(page: page));
@@ -679,7 +679,7 @@ class HelpdeskController extends ChangeNotifier {
   );
 
   /// Menambah barang inventaris IT. Melempar [ApiException] bila gagal,
-  /// termasuk galat validasi 422 per field.
+  /// termasuk kesalahan validasi 422 per field.
   Future<void> createAsset({
     required String code,
     required String name,
@@ -759,7 +759,7 @@ class HelpdeskController extends ChangeNotifier {
   );
 
   /// Edit penuh oleh staf Building & Facility. Melempar [ApiException]
-  /// agar galat validasi bisa ditampilkan per isian.
+  /// agar kesalahan validasi bisa ditampilkan per isian.
   Future<void> updateFacilityJob(
     HelpdeskTicket job,
     FacilityJobInfo info,
@@ -810,7 +810,7 @@ class HelpdeskController extends ChangeNotifier {
   }
 
   /// Membuat atau memperbarui formulir. Melempar [ApiException], termasuk
-  /// galat validasi per field (`data.unit`, `data.items.0.name`, ...).
+  /// kesalahan validasi per field (`data.unit`, `data.items.0.name`, ...).
   Future<FacilityForm> saveFacilityForm(
     HelpdeskTicket job,
     FacilityForm form,

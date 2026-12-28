@@ -338,7 +338,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
       return;
     }
     setState(() {});
-    // Galat validasi tampil di isiannya; snackbar hanya untuk galat lain.
+    // kesalahan validasi tampil di isiannya; snackbar hanya untuk kesalahan lain.
     if (_error case final error? when !error.isValidation) {
       showMessage(context, error.message);
     }

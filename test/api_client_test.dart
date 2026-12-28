@@ -30,7 +30,7 @@ void main() {
 
   // Terjadi di perangkat: 401 di tengah pull-to-refresh menutup sesi dan
   // membuang controller sebelum refresh selesai.
-  test('Refresh yang selesai setelah logout tidak membuat galat', () async {
+  test('Refresh yang selesai setelah logout tidak membuat kesalahan', () async {
     final backend = FakeBackend();
     final controller = HelpdeskController(
       api: backend.client(),

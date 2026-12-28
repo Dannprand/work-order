@@ -399,7 +399,7 @@ class FakeBackend {
       ],
       'attachments': [
         _photo(41, 'layar-login.png'),
-        _photo(42, 'pesan-galat.png'),
+        _photo(42, 'pesan-kesalahan.png'),
         _photo(43, 'hak-akses.png'),
         {
           'id': 44,

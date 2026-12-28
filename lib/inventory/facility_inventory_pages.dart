@@ -635,9 +635,9 @@ class _FacilityAssetFormPageState extends State<FacilityAssetFormPage> {
       Navigator.pop(context, saved);
       return;
     }
-    // Validasi ulang agar galat server juga tampil di pilihan tarik-turun.
+    // Validasi ulang agar kesalahan server juga tampil di pilihan tarik-turun.
     setState(() => _form.currentState?.validate());
-    // Galat validasi sudah tampil di isiannya; snackbar hanya untuk galat
+    // kesalahan validasi sudah tampil di isiannya; snackbar hanya untuk kesalahan
     // lain agar tidak menutupi tombol simpan.
     if (_error case final error? when !error.isValidation) {
       showMessage(context, error.message);
