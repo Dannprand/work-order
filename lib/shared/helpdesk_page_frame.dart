@@ -120,8 +120,9 @@ class HelpdeskPageFrame extends StatelessWidget {
   );
 
   /// Nomor tab sesuai urutan di bilah. Pinjam bernomor 4 (ditambahkan
-  /// belakangan) agar Profil tetap 3.
-  static const _tabs = [0, 1, 2, 4, 3];
+  /// belakangan) agar Profil tetap 3. Pemohon tidak menerima tugas, jadi tab
+  /// tugasnya tidak ada.
+  List<int> get _tabs => [0, 1, if (controller.isStaff) 2, 4, 3];
 
   /// Kapsul kaca yang mengambang di atas latar.
   Widget _navigationBar(BuildContext context) => SafeArea(
@@ -189,27 +190,28 @@ class HelpdeskPageFrame extends StatelessWidget {
                         ),
                         label: 'Tiket',
                       ),
-                      // "Tugas Building" lebih lebar dari jatah satu tab di
-                      // layar 360; label tetangganya pendek, jadi boleh
-                      // melebar sedikit daripada terpotong dua baris.
-                      LayoutBuilder(
-                        builder: (context, slot) => OverflowBox(
-                          maxWidth: math.max(100, slot.maxWidth),
-                          child: NavigationDestination(
-                            icon: Icon(
-                              Icons.assignment_outlined,
-                              color: muted,
-                              size: 22,
+                      if (controller.isStaff)
+                        // "Tugas Building" lebih lebar dari jatah satu tab di
+                        // layar 360; label tetangganya pendek, jadi boleh
+                        // melebar sedikit daripada terpotong dua baris.
+                        LayoutBuilder(
+                          builder: (context, slot) => OverflowBox(
+                            maxWidth: math.max(100, slot.maxWidth),
+                            child: NavigationDestination(
+                              icon: Icon(
+                                Icons.assignment_outlined,
+                                color: muted,
+                                size: 22,
+                              ),
+                              selectedIcon: Icon(
+                                Icons.assignment_turned_in_rounded,
+                                color: blue,
+                                size: 22,
+                              ),
+                              label: controller.taskLabel,
                             ),
-                            selectedIcon: Icon(
-                              Icons.assignment_turned_in_rounded,
-                              color: blue,
-                              size: 22,
-                            ),
-                            label: controller.taskLabel,
                           ),
                         ),
-                      ),
                       NavigationDestination(
                         icon: Icon(
                           Icons.inventory_2_outlined,

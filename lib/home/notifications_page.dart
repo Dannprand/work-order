@@ -119,9 +119,20 @@ class NotificationsPage extends StatelessWidget {
                         slivers: [
                           _appBar(context),
                           if (items.isEmpty)
-                            const SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: _EmptyNotifications(),
+                            const SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                pageInset,
+                                12,
+                                pageInset,
+                                24,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: EmptyCard(
+                                  icon: Icons.notifications_none_rounded,
+                                  title: 'Belum ada notifikasi',
+                                  message: 'Pembaruan tiket Anda akan muncul di sini.',
+                                ),
+                              ),
                             )
                           else ...[
                             _summary(unread),
@@ -138,19 +149,6 @@ class NotificationsPage extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _EmptyNotifications extends StatelessWidget {
-  const _EmptyNotifications();
-
-  @override
-  Widget build(BuildContext context) => const Center(
-    child: EmptyState(
-      icon: Icons.notifications_none_rounded,
-      title: 'Belum ada notifikasi.',
-      message: 'Pembaruan tiket Anda akan muncul di sini.',
     ),
   );
 }

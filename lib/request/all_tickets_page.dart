@@ -112,8 +112,7 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
                   FilterChoiceChip(
                     label: switch ((status, _counts[status])) {
                       (null, _) => 'Semua',
-                      (final value?, final count?) =>
-                        '${value.label} ($count)',
+                      (final value?, final count?) => '${value.label} ($count)',
                       (final value?, null) => value.label,
                     },
                     selected: _status == status,
@@ -150,7 +149,7 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
     if (_loading) return const [ListSkeleton()];
     if (_error != null) {
       return [
-        EmptyState(
+        EmptyCard(
           icon: Icons.error_outline_rounded,
           title: 'Tiket gagal dimuat',
           message: _error!,
@@ -161,7 +160,7 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
     }
     if (_rows.isEmpty) {
       return const [
-        EmptyState(
+        EmptyCard(
           icon: Icons.confirmation_number_outlined,
           title: 'Tidak ada tiket',
           message: 'Coba kata kunci atau status lain.',

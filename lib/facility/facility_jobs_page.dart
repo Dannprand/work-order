@@ -137,7 +137,7 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
     if (_loading) return const [ListSkeleton()];
     if (_error != null) {
       return [
-        EmptyState(
+        EmptyCard(
           icon: Icons.error_outline_rounded,
           title: 'Work order gagal dimuat',
           message: _error!,
@@ -148,7 +148,7 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
     }
     if (_rows.isEmpty) {
       return const [
-        EmptyState(
+        EmptyCard(
           icon: Icons.handyman_outlined,
           title: 'Tidak ada work order',
           message: 'Coba kata kunci, status, atau filter lain.',

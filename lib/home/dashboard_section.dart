@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../loan/loan_model.dart';
 import '../request/request_model.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/ui.dart';
@@ -83,14 +84,258 @@ class _DashboardSectionState extends State<DashboardSection> {
             const SizedBox(height: 10),
           ],
           if (stats.isEmpty)
-            const InlineNotice(
-              'Belum ada statistik untuk hari ini.',
+            const EmptyCard(
               icon: Icons.insights_outlined,
+              title: 'Belum ada statistik hari ini',
+              message: 'Angka unit Anda akan muncul di sini.',
             )
           else
             _Stats(stats: stats, noun: noun),
         ],
       ],
+    );
+  }
+}
+
+/// Statistik Beranda pemohon, susunannya seperti [DashboardSection] tetapi di
+/// kartu terang. Server menutup `GET /dashboard` untuk pemohon, jadi angkanya
+/// dihitung dari tiket dan peminjaman miliknya sendiri.
+class MyStatistics extends StatelessWidget {
+  const MyStatistics({super.key, required this.controller});
+
+  final HelpdeskController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final requests = controller.requests;
+    final loans = controller.myLoans;
+    final months = ticketsPerMonth(requests, DateTime.now());
+    final units = <String, int>{};
+    for (final ticket in requests) {
+      units[ticket.department] = (units[ticket.department] ?? 0) + 1;
+    }
+    return Column(
+      key: const ValueKey('my-statistics'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(
+          title: 'Statistik saya',
+          subtitle: 'Semua tiket dan pinjaman Anda',
+        ),
+        if (requests.isEmpty && loans.isEmpty)
+          const EmptyCard(
+            icon: Icons.insights_outlined,
+            title: 'Belum ada statistik',
+            message: 'Muncul setelah Anda membuat tiket atau meminjam barang.',
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              if (loans.isNotEmpty) _LoanDonut(loans: loans),
+              if (months.any((month) => month.count > 0))
+                _MonthChart(months: months),
+              if (units.isNotEmpty)
+                _Breakdown(
+                  title: 'Departemen tujuan tiket',
+                  figures: [
+                    for (final MapEntry(key: unit, value: count)
+                        in units.entries.toList()
+                          ..sort((a, b) => b.value.compareTo(a.value)))
+                      (label: unit, value: count),
+                  ],
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Donat status peminjaman milik sendiri, di kartu terang.
+class _LoanDonut extends StatelessWidget {
+  const _LoanDonut({required this.loans});
+
+  final List<Loan> loans;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = [
+      for (final status in LoanStatus.values)
+        if (loans.where((loan) => loan.status == status).length case final count
+            when count > 0 || status.isOpen)
+          (status, count),
+    ];
+    return DecoratedBox(
+      decoration: cardSurface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Peminjaman barang', style: AppText.section),
+            const SizedBox(height: 14),
+            Row(
+              spacing: 18,
+              children: [
+                SizedBox.square(
+                  dimension: 112,
+                  child: _Reveal(
+                    builder: (context, progress) => CustomPaint(
+                      painter: _DonutPainter(
+                        slices: [
+                          for (final (status, count) in counts)
+                            (color: status.color, value: count),
+                        ],
+                        progress: progress,
+                        track: mist,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${loans.length}', style: AppText.figure),
+                            Text('Pinjaman', style: AppText.caption),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    spacing: 10,
+                    children: [
+                      for (final (status, count) in counts)
+                        MergeSemantics(
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: status.color,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const SizedBox.square(dimension: 10),
+                              ),
+                              Expanded(
+                                child: Text(status.label, style: AppText.meta),
+                              ),
+                              Text('$count', style: AppText.action),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// Jumlah tiket dibuat per bulan (waktu lokal), enam bulan sampai [now].
+@visibleForTesting
+List<({String label, int count})> ticketsPerMonth(
+  List<HelpdeskTicket> tickets,
+  DateTime now,
+) => [
+  for (var back = 5; back >= 0; back--)
+    if (DateTime(now.year, now.month - back) case final month)
+      (
+        label: _monthNames[month.month - 1],
+        count: tickets.where((ticket) {
+          final created = ticket.createdAt.toLocal();
+          return created.year == month.year && created.month == month.month;
+        }).length,
+      ),
+];
+
+/// Batang tiket per bulan; angkanya selalu tertulis, bulan ini paling pekat.
+class _MonthChart extends StatelessWidget {
+  const _MonthChart({required this.months});
+
+  final List<({String label, int count})> months;
+
+  static const _height = 64.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final largest = math.max(
+      1,
+      months.map((month) => month.count).reduce(math.max),
+    );
+    return DecoratedBox(
+      decoration: cardSurface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Tiket per bulan', style: AppText.section),
+            const SizedBox(height: 12),
+            _Reveal(
+              builder: (context, progress) => Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 10,
+                children: [
+                  for (final (index, month) in months.indexed)
+                    Expanded(
+                      child: Semantics(
+                        label: '${month.label}: ${month.count} tiket',
+                        excludeSemantics: true,
+                        child: Column(
+                          children: [
+                            Text('${month.count}', style: AppText.count),
+                            const SizedBox(height: 4),
+                            Container(
+                              // Bulan kosong tetap punya garis dasar.
+                              height: math.max(
+                                4,
+                                _height * month.count / largest * progress,
+                              ),
+                              decoration: BoxDecoration(
+                                color: month.count == 0
+                                    ? ruleStrong
+                                    : index == months.length - 1
+                                    ? blue
+                                    : blue.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(
+                                  AppCorner.corner,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(month.label, style: AppText.caption),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -195,7 +440,17 @@ class _Stats extends StatelessWidget {
       if (stats.statusCounts.isNotEmpty ||
           stats.untaken != null ||
           stats.myTasks != null)
-        _Hero(stats: stats, noun: noun),
+        _Hero(
+          counts: stats.statusCounts,
+          total: stats.total,
+          noun: noun,
+          figures: [
+            if (stats.untaken case final untaken?)
+              (label: 'Belum diambil', value: untaken),
+            if (stats.myTasks case final mine?)
+              (label: 'Tugas saya', value: mine),
+          ],
+        ),
       if (stats.hours.isNotEmpty) _HourChart(hours: stats.hours, noun: noun),
       if (stats.loans.isNotEmpty)
         _Breakdown(title: 'Peminjaman barang', figures: stats.loans),
@@ -218,12 +473,19 @@ class _Stats extends StatelessWidget {
 }
 
 /// Bidang biru: donat sebaran status dengan total di tengah, legenda
-/// berangka, lalu yang belum diambil dan tugas saya.
+/// berangka, lalu angka pendamping di bawah garis.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.stats, required this.noun});
+  const _Hero({
+    required this.counts,
+    required this.total,
+    required this.noun,
+    required this.figures,
+  });
 
-  final DashboardStats stats;
+  final Map<TicketStatus, int> counts;
+  final int total;
   final String noun;
+  final List<DashboardFigure> figures;
 
   Widget _figure(String label, int value) => Expanded(
     child: MergeSemantics(
@@ -245,7 +507,7 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final counts = [
       for (final status in TicketStatus.values)
-        if (stats.statusCounts[status] case final count?) (status, count),
+        if (this.counts[status] case final count?) (status, count),
     ];
     return Material(
       color: deepFill(blue),
@@ -270,13 +532,14 @@ class _Hero extends StatelessWidget {
                               (color: _onBlue(status), value: count),
                           ],
                           progress: progress,
+                          track: Colors.white.withValues(alpha: 0.16),
                         ),
                         child: Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                '${stats.total}',
+                                '$total',
                                 style: AppText.figure.copyWith(
                                   color: Colors.white,
                                 ),
@@ -303,13 +566,13 @@ class _Hero extends StatelessWidget {
                       children: [
                         for (final (status, count) in counts)
                           Row(
+                            spacing: 8,
                             children: [
                               Icon(
                                 status.icon,
                                 size: 16,
                                 color: _onBlue(status),
                               ),
-                              const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
                                   '${status.label} $count',
@@ -326,7 +589,7 @@ class _Hero extends StatelessWidget {
                   ),
                 ],
               ),
-            if (stats.untaken != null || stats.myTasks != null) ...[
+            if (figures.isNotEmpty) ...[
               if (counts.isNotEmpty)
                 Divider(
                   height: 28,
@@ -334,10 +597,8 @@ class _Hero extends StatelessWidget {
                 ),
               Row(
                 children: [
-                  if (stats.untaken case final untaken?)
-                    _figure('Belum diambil', untaken),
-                  if (stats.myTasks case final mine?)
-                    _figure('Tugas saya', mine),
+                  for (final figure in figures)
+                    _figure(figure.label, figure.value),
                 ],
               ),
             ],
@@ -349,19 +610,19 @@ class _Hero extends StatelessWidget {
 }
 
 class _DonutPainter extends CustomPainter {
-  const _DonutPainter({required this.slices, required this.progress});
+  const _DonutPainter({
+    required this.slices,
+    required this.progress,
+    required this.track,
+  });
 
   final List<({Color color, int value})> slices;
   final double progress;
+  final Color track;
 
   @override
-  void paint(Canvas canvas, Size size) => paintRing(
-    canvas,
-    size,
-    slices: slices,
-    progress: progress,
-    track: Colors.white.withValues(alpha: 0.16),
-  );
+  void paint(Canvas canvas, Size size) =>
+      paintRing(canvas, size, slices: slices, progress: progress, track: track);
 
   @override
   bool shouldRepaint(_DonutPainter old) =>

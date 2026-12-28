@@ -195,22 +195,11 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
                           ],
                         ),
                 ),
-                IconButton.filled(
+                AddButton(
                   key: const ValueKey('create-menu'),
                   tooltip: _open ? 'Tutup menu' : 'Buat tiket atau pinjam',
                   onPressed: _toggle,
-                  style: IconButton.styleFrom(
-                    backgroundColor: blue,
-                    foregroundColor: onColor(blue),
-                    side: rimSide,
-                    fixedSize: const Size.square(52),
-                    elevation: 3,
-                  ),
-                  icon: AnimatedRotation(
-                    turns: _open ? 0.125 : 0,
-                    duration: _menu.duration!,
-                    child: const Icon(Icons.add_rounded, size: 28),
-                  ),
+                  isOpen: _open,
                 ),
               ],
             ),

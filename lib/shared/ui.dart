@@ -1052,7 +1052,10 @@ class FilterSheetActions extends StatelessWidget {
     super.key,
     required this.onReset,
     required this.onApply,
+    this.applyLabel = 'Terapkan',
   });
+
+  final String applyLabel;
 
   final VoidCallback onReset;
   final VoidCallback onApply;
@@ -1070,9 +1073,10 @@ class FilterSheetActions extends StatelessWidget {
       ),
       Expanded(
         child: FilledButton(
+          key: const ValueKey('filter-apply'),
           onPressed: onApply,
           style: primaryButton(),
-          child: const Text('Terapkan'),
+          child: Text(applyLabel),
         ),
       ),
     ],
@@ -1150,6 +1154,42 @@ class AppDropdownField<T> extends StatelessWidget {
   );
 }
 
+/// Tombol plus bulat di kanan bawah: Beranda, tab Tiket, dan tab Pinjam.
+class AddButton extends StatelessWidget {
+  const AddButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    this.isOpen = false,
+  });
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  /// Menu tombol ini sedang terbuka: tanda plus berputar menjadi silang.
+  final bool isOpen;
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: blue,
+      foregroundColor: onColor(blue),
+      side: rimSide,
+      fixedSize: const Size.square(52),
+      elevation: 3,
+    ),
+    icon: AnimatedRotation(
+      turns: isOpen ? 0.125 : 0,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 320),
+      child: const Icon(Icons.add_rounded, size: 28),
+    ),
+  );
+}
+
 /// Pilihan filter berbentuk pil: aktif terisi biru, sisanya abu muda.
 class FilterChoiceChip extends StatelessWidget {
   const FilterChoiceChip({
@@ -1157,15 +1197,20 @@ class FilterChoiceChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
+    this.icon,
   });
 
   final String label;
+  final IconData? icon;
   final bool selected;
   final VoidCallback onSelected;
 
   @override
   Widget build(BuildContext context) => ChoiceChip(
     showCheckmark: false,
+    avatar: icon == null
+        ? null
+        : Icon(icon, size: 16, color: selected ? onColor(blue) : muted),
     label: Text(label),
     selected: selected,
     onSelected: (_) => onSelected(),
@@ -1285,8 +1330,12 @@ class SheetFrame extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.surfaceKey,
+    this.footer,
     required this.children,
   });
+
+  /// Aksi yang tetap terlihat di bawah saat isi lembar digulir.
+  final Widget? footer;
 
   final String title;
   final String? subtitle;
@@ -1313,64 +1362,85 @@ class SheetFrame extends StatelessWidget {
                 maxHeight: MediaQuery.sizeOf(context).height * 0.88,
                 maxWidth: pageMaxWidth,
               ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 10, 12, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(right: 8),
-                        decoration: BoxDecoration(
-                          color: ruleStrong,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Semantics(
-                                  header: true,
-                                  child: Text(title, style: AppText.intro),
-                                ),
-                                if (subtitle != null) ...[
-                                  const SizedBox(height: 4),
-                                  Text(subtitle!, style: AppText.meta),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Tutup',
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close_rounded),
-                          color: muted,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 12, 20),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: children,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              margin: const EdgeInsets.only(right: 8),
+                              decoration: BoxDecoration(
+                                color: ruleStrong,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Semantics(
+                                        header: true,
+                                        child: Text(
+                                          title,
+                                          style: AppText.intro,
+                                        ),
+                                      ),
+                                      if (subtitle != null) ...[
+                                        const SizedBox(height: 4),
+                                        Text(subtitle!, style: AppText.meta),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Tutup',
+                                onPressed: () => Navigator.pop(context),
+                                icon: const Icon(Icons.close_rounded),
+                                color: muted,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: children,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  if (footer case final footer?)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(top: BorderSide(color: ticketLine)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                        child: footer,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -1392,8 +1462,24 @@ Future<T?> showSheet<T>(BuildContext context, Widget sheet) =>
 // Keadaan kosong dan pesan
 // ---------------------------------------------------------------------------
 
+/// [EmptyCard] untuk satu halaman penuh: di atas, dengan jarak tepi halaman.
+/// Di dalam daftar atau seksi yang sudah berjarak, pakai [EmptyCard].
 class EmptyState extends StatelessWidget {
-  const EmptyState({
+  const EmptyState({super.key, required this.card});
+
+  final EmptyCard card;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: pagePadding.copyWith(top: 12),
+    child: card,
+  );
+}
+
+/// Satu-satunya tampilan "tidak ada informasi": data kosong, hasil pencarian
+/// kosong, dan gagal dimuat (dengan aksi).
+class EmptyCard extends StatelessWidget {
+  const EmptyCard({
     super.key,
     required this.icon,
     required this.title,
@@ -1409,53 +1495,9 @@ class EmptyState extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: pageInset, vertical: 28),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        LeadingIcon(icon, size: 56),
-        const SizedBox(height: 14),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 4),
-        Text(message, textAlign: TextAlign.center, style: AppText.meta),
-        if (actionLabel != null) ...[
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: onAction,
-            style: TextButton.styleFrom(
-              foregroundColor: accentBlue,
-              minimumSize: const Size(0, 44),
-              textStyle: AppText.action,
-            ),
-            child: Text(actionLabel!),
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-/// Keadaan kosong satu seksi di dalam halaman; [EmptyState] untuk satu halaman.
-class EmptyCard extends StatelessWidget {
-  const EmptyCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.message,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-
-  @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+    width: double.infinity,
+    padding: EdgeInsets.fromLTRB(16, 20, 16, actionLabel == null ? 20 : 8),
     decoration: cardSurface,
     child: Column(
       children: [
@@ -1486,6 +1528,18 @@ class EmptyCard extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(message, textAlign: TextAlign.center, style: AppText.meta),
+        if (actionLabel case final label?) ...[
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: accentBlue,
+              minimumSize: const Size(0, 44),
+              textStyle: AppText.action,
+            ),
+            child: Text(label),
+          ),
+        ],
       ],
     ),
   );

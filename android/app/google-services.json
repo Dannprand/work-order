@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "825009747228",
+    "project_id": "helpdesk-32fb8",
+    "storage_bucket": "helpdesk-32fb8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:825009747228:android:35f4040479a09525feb6d9",
+        "android_client_info": {
+          "package_name": "com.ciputrahospital.helpdesk"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcJVOfhNxHywoDQvf89gJLrFOWZZat4ko"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

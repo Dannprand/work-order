@@ -37,7 +37,7 @@ import 'package:helpdesk/shared/design_system.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
 import 'package:helpdesk/shared/ui.dart'
-    show CountBadge, FilterChoiceChip, PanelRow, SlipShape, pushPage;
+    show AddButton, CountBadge, FilterChoiceChip, PanelRow, SlipShape, pushPage;
 import 'package:helpdesk/home/home_page.dart';
 
 import 'fake_backend.dart';
@@ -322,8 +322,11 @@ void main() {
 
     await tester.tap(filter);
     await tester.pumpAndSettle();
-    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Terlama'));
-    await _tapVisible(tester, find.text('Terapkan'));
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('filter-order-oldest')),
+    );
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-apply')));
     await tester.pumpAndSettle();
     expect(
       top('Printer administrasi offline'),
@@ -336,7 +339,7 @@ void main() {
     await tester.tap(filter);
     await tester.pumpAndSettle();
     await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Hari ini'));
-    await _tapVisible(tester, find.text('Terapkan'));
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-apply')));
     await tester.pumpAndSettle();
     expect(find.text('Tidak ada yang cocok'), findsOneWidget);
     expect(_filterColor(tester), blue);
@@ -492,9 +495,16 @@ void main() {
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
     expect(find.text('Kategori komplain'), findsOneWidget);
-    // Tiap status di lembar filter disertai jumlahnya.
-    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Selesai (1)'));
-    await _tapVisible(tester, find.text('Terapkan'));
+    // Tiap status disertai jumlahnya, dan tombolnya menyebut hasilnya.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('filter-status-done')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-status-done')));
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-apply')));
     await tester.pumpAndSettle();
     expect(_filterColor(tester), blue);
     expect(find.text('Penggantian keyboard'), findsOneWidget);
@@ -502,21 +512,21 @@ void main() {
 
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
-    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Semua').first);
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-status-all')));
     await _tapVisible(
       tester,
       find.widgetWithText(ChoiceChip, 'Building & Facility'),
     );
-    await _tapVisible(tester, find.text('Terapkan'));
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-apply')));
     await tester.pumpAndSettle();
     expect(find.text('AC ruang tunggu tidak dingin'), findsOneWidget);
     expect(find.text('Printer administrasi offline'), findsNothing);
 
     await tester.tap(find.byTooltip('Filter status dan kategori'));
     await tester.pumpAndSettle();
-    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Semua').first);
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-status-all')));
     await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Semua').last);
-    await _tapVisible(tester, find.text('Terapkan'));
+    await _tapVisible(tester, find.byKey(const ValueKey('filter-apply')));
     await tester.pumpAndSettle();
 
     // Buat tiket: kategori dari metadata, dikirim ke POST /tickets.
@@ -865,6 +875,97 @@ void main() {
     expect(find.byKey(const ValueKey('assigned-task-overview')), findsNothing);
     expect(find.textContaining('untuk Anda'), findsNothing);
     expect(controller.assignedTickets, isEmpty);
+  });
+
+  testWidgets('Pemohon: ringkasan di Beranda, tanpa tab tugas, tombol plus', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 780);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final backend = FakeBackend(role: 'requester');
+    await tester.pumpWidget(MyApp(api: backend.client()));
+    await tester.pumpAndSettle();
+    await _login(tester);
+
+    List<String> tabs() => [
+      for (final label in ['Beranda', 'Tiket', 'Tugas', 'Pinjam', 'Profil'])
+        if (find
+            .descendant(
+              of: find.byType(NavigationBar),
+              matching: find.textContaining(label),
+            )
+            .evaluate()
+            .isNotEmpty)
+          label,
+    ];
+    expect(tabs(), ['Beranda', 'Tiket', 'Pinjam', 'Profil']);
+
+    // Tiga tiket contoh milik pemohon: satu per status.
+    expect(find.byKey(const ValueKey('my-ticket-overview')), findsOneWidget);
+    for (final status in ['open', 'active', 'done']) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('home-status-$status')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(backend.dashboardRequests, isEmpty);
+    final addStyle = tester.getRect(find.byType(AddButton));
+
+    // Statistik di bawah berisi milik sendiri, bukan statistik unit.
+    await tester.tap(find.byTooltip('Lihat statistik'));
+    await tester.pumpAndSettle();
+    expect(find.text('Statistik saya').hitTestable(), findsOneWidget);
+    expect(find.text('Departemen tujuan tiket'), findsOneWidget);
+    expect(find.byKey(const ValueKey('dashboard-section')), findsNothing);
+
+    await _tapVisible(tester, find.byKey(const ValueKey('home-status-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tiket saya'), findsOneWidget);
+    expect(find.text('Penggantian keyboard'), findsOneWidget);
+    expect(find.text('Printer administrasi offline'), findsNothing);
+
+    // Indeks bilah bergeser tanpa tab tugas; Pinjam tetap membuka Pinjam.
+    await _openTab(tester, 'Pinjam');
+    expect(find.byKey(const ValueKey('loan-borrow-card')), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
+    );
+    // Tombol yang sama, di tempat yang sama dengan Beranda.
+    expect(tester.getRect(find.byType(AddButton)), addStyle);
+    await tester.tap(find.byKey(const ValueKey('loan-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih barang yang akan dipinjam'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await _openTab(tester, 'Profil');
+    expect(find.text('Tiket berjalan'), findsOneWidget);
+    expect(find.text('Tugas aktif'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('Tiket per bulan mencakup pergantian tahun', () async {
+    final controller = await _signedIn(FakeBackend(role: 'requester'));
+    addTearDown(controller.dispose);
+    // Tiket contoh: 30 Nov, 1 Des, dan 2 Des 2026.
+    final months = ticketsPerMonth(controller.requests, DateTime(2027, 2, 15));
+    expect(months.map((m) => m.label), [
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+      'Jan',
+      'Feb',
+    ]);
+    expect(months.map((m) => m.count), [0, 0, 1, 2, 0, 0]);
   });
 
   testWidgets('Pengguna mengubah email lewat server dan keluar', (
@@ -2720,58 +2821,53 @@ void main() {
         isFalse,
       );
 
-      Future<void> choose(String option) async {
+      // Memilih di lembar filter: tombolnya menyebut jumlah hasil, dan daftar
+      // setelahnya berisi persis tugas itu.
+      final all = controller.assignedTickets;
+      Future<void> choose(
+        List<Finder> options,
+        bool Function(HelpdeskTicket) belongs,
+      ) async {
         await tester.tap(find.byKey(const ValueKey('request-filter-button')));
         await tester.pumpAndSettle();
-        await _tapVisible(tester, find.textContaining(option).last);
+        for (final option in options) {
+          await _tapVisible(tester, option);
+          await tester.pumpAndSettle();
+        }
+        final expected = all.where(belongs).map((t) => t.key).toList();
+        expect(find.text('Lihat ${expected.length} tugas'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('filter-apply')));
         await tester.pumpAndSettle();
-        await _tapVisible(tester, find.text('Terapkan'));
+        // Layar tinggi sementara, agar semua kartu ikut dibangun.
+        tester.view.physicalSize = const Size(360, 3000);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widgetList<TicketCard>(find.byType(TicketCard))
+              .map((card) => card.ticket.key),
+          unorderedEquals(expected),
+        );
+        tester.view.physicalSize = const Size(360, 780);
         await tester.pumpAndSettle();
       }
 
-      final all = controller.assignedTickets;
-      final taken = all.where((t) => t.assigneeIds.contains(1)).length;
-      expect(taken, inExclusiveRange(0, all.length));
-      Future<void> show(String scope, bool Function(HelpdeskTicket) belongs) =>
-          () async {
-            await tester.tap(find.byKey(ValueKey('task-scope-$scope')));
-            await tester.pumpAndSettle();
-            // Layar tinggi sementara, agar semua kartu ikut dibangun.
-            tester.view.physicalSize = const Size(360, 3000);
-            await tester.pumpAndSettle();
-            expect(
-              tester
-                  .widgetList<TicketCard>(find.byType(TicketCard))
-                  .map((card) => card.ticket.key),
-              unorderedEquals(all.where(belongs).map((t) => t.key)),
-            );
-            tester.view.physicalSize = const Size(360, 780);
-            await tester.pumpAndSettle();
-          }();
+      Finder option(String key) => find.byKey(ValueKey('filter-$key'));
       bool mine(HelpdeskTicket t) => t.assigneeIds.contains(1);
-      await show('semua', (_) => true);
-      await show('saya', mine);
-      await show('antrean', (t) => !mine(t));
-
-      // Jumlah di lembar filter mengikuti pilihan, dan "Hapus filter" tidak
-      // mengembalikannya ke Semua.
-      await choose('Terbuka (${all.length - taken})');
+      expect(all.where(mine).length, inExclusiveRange(0, all.length));
+      await choose([option('scope-mine')], mine);
+      expect(find.textContaining('Filter: Saya'), findsOneWidget);
+      await choose([option('scope-queue')], (t) => !mine(t));
+      await choose([option('scope-mine'), option('status-active')], mine);
       await tester.tap(find.text('Hapus filter'));
       await tester.pumpAndSettle();
-      await show('antrean', (t) => !mine(t));
-      await show('semua', (_) => true);
+      expect(find.textContaining('Filter:'), findsNothing);
+      await choose([], (_) => true);
 
       // Pilihan departemen hanya untuk yang menangani lebih dari satu.
       if (role == 'super_admin') {
-        final building = all.where((t) => t.isFacility).length;
-        await choose('Building & Facility (');
-        expect(
-          find.text(
-            '$building dari ${all.length} ditampilkan. '
-            'Filter: Building & Facility',
-          ),
-          findsOneWidget,
-        );
+        await choose([
+          find.widgetWithText(ChoiceChip, 'Building & Facility').first,
+        ], (t) => t.isFacility);
       } else if (departmentId == 1) {
         await tester.tap(find.byKey(const ValueKey('request-filter-button')));
         await tester.pumpAndSettle();

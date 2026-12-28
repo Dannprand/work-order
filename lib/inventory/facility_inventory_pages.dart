@@ -154,7 +154,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
     if (_loading) return const [ListSkeleton()];
     if (_error != null) {
       return [
-        EmptyState(
+        EmptyCard(
           icon: Icons.error_outline_rounded,
           title: 'Inventaris gagal dimuat',
           message: _error!,
@@ -165,7 +165,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
     }
     if (_rows.isEmpty) {
       return [
-        EmptyState(
+        EmptyCard(
           icon: Icons.inventory_2_outlined,
           title: _query == null && _filter.activeCount == 0
               ? 'Belum ada barang'

@@ -134,7 +134,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
   Widget? _stockPlaceholder() {
     if (_loading) return const ListSkeleton();
     if (_error != null) {
-      return EmptyState(
+      return EmptyCard(
         icon: Icons.error_outline_rounded,
         title: 'Stok barang gagal dimuat',
         message: _error!,
@@ -250,7 +250,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
     ];
     final placeholder = _stockPlaceholder();
     return [
-      _BorrowHero(loans: _controller.myLoans, onBorrow: _openCatalog),
+      _BorrowHero(loans: _controller.myLoans),
       const SectionTitle('Pinjaman saya'),
       if (mine.isEmpty)
         const EmptyCard(
@@ -267,9 +267,10 @@ class _LoanTabPageState extends State<LoanTabPage> {
       ?placeholder,
       if (placeholder == null)
         if (_assets.isEmpty)
-          Text(
-            'Semua barang sedang dipinjam atau dalam perawatan.',
-            style: AppText.meta,
+          const EmptyCard(
+            icon: Icons.devices_other_outlined,
+            title: 'Belum ada barang yang siap dipinjam',
+            message: 'Semua barang sedang dipinjam atau dalam perawatan.',
           )
         else
           _KindGrid(assets: _assets, onTap: _openCatalog),
@@ -284,11 +285,31 @@ class _LoanTabPageState extends State<LoanTabPage> {
       selectedTab: 4,
       controller: _controller,
       onNavigate: widget.onNavigate,
+      // Staf IT memakai deretan tombol aksinya sendiri di atas halaman.
+      overlay: _manages
+          ? null
+          : Align(
+              alignment: Alignment.bottomRight,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: pageInset,
+                  bottom: 12 + floatingNavSpace(context),
+                ),
+                child: AddButton(
+                  key: const ValueKey('loan-add'),
+                  tooltip: 'Pinjam barang',
+                  onPressed: _openCatalog,
+                ),
+              ),
+            ),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
           padding: pagePadding.copyWith(
-            bottom: pagePadding.bottom + floatingNavSpace(context),
+            // Tombol plus tidak boleh menutupi isi terakhir.
+            bottom:
+                (_manages ? pagePadding.bottom : 88) +
+                floatingNavSpace(context),
           ),
           children: _manages ? _managerView() : _borrowerView(),
         ),
@@ -828,11 +849,10 @@ class _DepartmentBars extends StatelessWidget {
 /// bertahap. Stok siap dipinjam sudah tampil di bawahnya, jadi tidak diulang.
 /// Tombol pinjam hanya ikon kecil di sudut kanan atas.
 class _BorrowHero extends StatelessWidget {
-  const _BorrowHero({required this.loans, required this.onBorrow});
+  const _BorrowHero({required this.loans});
 
   /// Pinjaman milik pengguna ini.
   final List<Loan> loans;
-  final VoidCallback onBorrow;
 
   static const _steps = [
     LoanStatus.waiting,
@@ -872,44 +892,28 @@ class _BorrowHero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: MergeSemantics(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: 10,
-                      children: [
-                        CountUp(
-                          open,
-                          style: AppText.figure.copyWith(
-                            color: Colors.white,
-                            fontSize: 44,
-                            height: 1,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            'pinjaman berjalan',
-                            style: AppText.meta.copyWith(color: Colors.white),
-                          ),
-                        ),
-                      ],
+            MergeSemantics(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 10,
+                children: [
+                  CountUp(
+                    open,
+                    style: AppText.figure.copyWith(
+                      color: Colors.white,
+                      fontSize: 44,
+                      height: 1,
                     ),
                   ),
-                ),
-                IconButton.filled(
-                  tooltip: 'Pinjam barang',
-                  onPressed: onBorrow,
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: deepFill(blue),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      'pinjaman berjalan',
+                      style: AppText.meta.copyWith(color: Colors.white),
+                    ),
                   ),
-                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 20),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             Padding(

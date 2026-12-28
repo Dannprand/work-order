@@ -99,14 +99,16 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
             textInputAction: TextInputAction.search,
             decoration: searchFieldStyle('Cari layanan'),
           ),
-          if (sections.isEmpty)
-            EmptyState(
+          if (sections.isEmpty) ...[
+            const SizedBox(height: 14),
+            EmptyCard(
               icon: Icons.search_off_rounded,
               title: 'Layanan tidak ditemukan',
               message: query.isEmpty
                   ? 'Unit ini belum punya layanan.'
                   : 'Coba kata lain.',
             ),
+          ],
           for (final (unit, services) in sections) ...[
             const SizedBox(height: 14),
             Panel(

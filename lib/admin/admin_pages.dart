@@ -168,7 +168,7 @@ class _UsersPageState extends State<UsersPage> {
     if (_loading) return const [ListSkeleton()];
     if (_error != null) {
       return [
-        EmptyState(
+        EmptyCard(
           icon: Icons.error_outline_rounded,
           title: 'Pengguna gagal dimuat',
           message: _error!,
@@ -179,7 +179,7 @@ class _UsersPageState extends State<UsersPage> {
     }
     if (_rows.isEmpty) {
       return const [
-        EmptyState(
+        EmptyCard(
           icon: Icons.person_search_outlined,
           title: 'Tidak ditemukan',
           message: 'Coba kata kunci atau filter lain.',
@@ -781,7 +781,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     if (_loading) return const [ListSkeleton()];
     if (_error != null) {
       return [
-        EmptyState(
+        EmptyCard(
           icon: Icons.error_outline_rounded,
           title: 'Departemen gagal dimuat',
           message: _error!,
@@ -792,7 +792,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     }
     if (_rows.isEmpty) {
       return const [
-        EmptyState(
+        EmptyCard(
           icon: Icons.apartment_outlined,
           title: 'Tidak ditemukan',
           message: 'Coba kata kunci lain.',

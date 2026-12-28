@@ -129,7 +129,7 @@ abstract class _AssetListState<T extends StatefulWidget> extends State<T> {
   Widget? placeholder({required String emptyTitle, required String empty}) {
     if (loading) return const ListSkeleton();
     if (error != null) {
-      return EmptyState(
+      return EmptyCard(
         icon: Icons.error_outline_rounded,
         title: 'Barang gagal dimuat',
         message: error!,
@@ -138,7 +138,7 @@ abstract class _AssetListState<T extends StatefulWidget> extends State<T> {
       );
     }
     if (visible.isEmpty) {
-      return EmptyState(
+      return EmptyCard(
         icon: Icons.inventory_2_outlined,
         title: query.isEmpty ? emptyTitle : 'Tidak ditemukan',
         message: query.isEmpty ? empty : 'Coba kata kunci lain.',
@@ -572,9 +572,11 @@ class LoanDetailPage extends StatelessWidget {
         return const RequestPageShell(
           title: 'Detail peminjaman',
           body: EmptyState(
-            icon: Icons.inventory_2_outlined,
-            title: 'Peminjaman tidak ditemukan',
-            message: 'Data mungkin sudah berubah. Muat ulang daftar.',
+            card: EmptyCard(
+              icon: Icons.inventory_2_outlined,
+              title: 'Peminjaman tidak ditemukan',
+              message: 'Data mungkin sudah berubah. Muat ulang daftar.',
+            ),
           ),
         );
       }

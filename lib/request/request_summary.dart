@@ -12,6 +12,7 @@ class RequestSummary extends StatelessWidget {
     required this.total,
     required this.counts,
     required this.onStatus,
+    this.personal = false,
   });
 
   /// Keterangan di kartu total.
@@ -19,6 +20,44 @@ class RequestSummary extends StatelessWidget {
   final int total;
   final Map<TicketStatus, int> counts;
   final ValueChanged<TicketStatus> onStatus;
+
+  /// Beranda pemohon: susunan sama dengan milik staf, tetapi kartu statusnya
+  /// terang dan kartu total memuat bilah sebaran, sebagai pembeda.
+  final bool personal;
+
+  /// Bagian tiap status dari total, dalam satu garis.
+  Widget _shareBar() => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppCorner.corner),
+        child: ColoredBox(
+          color: Colors.white.withValues(alpha: 0.16),
+          child: SizedBox(
+            height: 8,
+            child: Row(
+              spacing: 2,
+              children: [
+                for (final (status, color) in [
+                  (TicketStatus.open, apricot),
+                  (TicketStatus.active, slateSignal),
+                  (TicketStatus.done, slateSuccess),
+                ])
+                  if ((counts[status] ?? 0) > 0)
+                    Expanded(
+                      flex: counts[status]!,
+                      child: ColoredBox(
+                        color: color,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -44,6 +83,7 @@ class RequestSummary extends StatelessWidget {
                   fontSize: 40,
                 ),
               ),
+              if (personal) _shareBar(),
             ],
           ),
           for (final status in const [
@@ -58,13 +98,13 @@ class RequestSummary extends StatelessWidget {
               child: _FigureCard(
                 key: ValueKey('home-status-${status.name}'),
                 width: 118,
-                color: status.tint,
+                color: personal ? pageSurface : status.tint,
                 onTap: () => onStatus(status),
                 top: Align(
                   alignment: Alignment.centerLeft,
                   child: CircleAvatar(
                     radius: 17,
-                    backgroundColor: pageSurface,
+                    backgroundColor: personal ? status.tint : pageSurface,
                     child: Icon(status.icon, size: 18, color: status.color),
                   ),
                 ),
@@ -76,7 +116,12 @@ class RequestSummary extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text('${counts[status]}', style: AppText.figure),
+                  Text(
+                    '${counts[status]}',
+                    style: personal
+                        ? AppText.figure.copyWith(color: status.color)
+                        : AppText.figure,
+                  ),
                 ],
               ),
             ),

@@ -376,18 +376,22 @@ class _RequestChatPageState extends State<RequestChatPage> {
     }
     if (_loadError case final error?) {
       return EmptyState(
-        icon: Icons.error_outline_rounded,
-        title: 'Chat gagal dimuat',
-        message: error,
-        actionLabel: 'Coba lagi',
-        onAction: _load,
+        card: EmptyCard(
+          icon: Icons.error_outline_rounded,
+          title: 'Chat gagal dimuat',
+          message: error,
+          actionLabel: 'Coba lagi',
+          onAction: _load,
+        ),
       );
     }
     if (_messages.isEmpty) {
       return const EmptyState(
-        icon: Icons.chat_bubble_outline_rounded,
-        title: 'Belum ada pesan',
-        message: 'Tulis pesan pertama untuk tiket ini.',
+        card: EmptyCard(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: 'Belum ada pesan',
+          message: 'Tulis pesan pertama untuk tiket ini.',
+        ),
       );
     }
     final rows = _rows;

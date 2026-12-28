@@ -94,7 +94,9 @@ class ProfilePage extends StatelessWidget {
           _Stats(
             onOpen: onNavigate,
             tickets: controller.requests.where((t) => t.isRunning).length,
-            tasks: controller.assignedTickets.where((t) => t.isRunning).length,
+            tasks: controller.isStaff
+                ? controller.assignedTickets.where((t) => t.isRunning).length
+                : null,
             loans: controller.myLoans
                 .where((loan) => loan.status.isOpen)
                 .length,
@@ -429,7 +431,7 @@ class _Identity extends StatelessWidget {
   );
 }
 
-/// Tiga angka aktivitas yang sedang berjalan, dari data controller. Tiap
+/// Angka aktivitas yang sedang berjalan, dari data controller. Tiap
 /// angka membuka tabnya.
 class _Stats extends StatelessWidget {
   const _Stats({
@@ -440,7 +442,9 @@ class _Stats extends StatelessWidget {
   });
 
   final int tickets;
-  final int tasks;
+
+  /// Null untuk pemohon, yang tidak punya tab tugas.
+  final int? tasks;
   final int loans;
   final void Function(int) onOpen;
 
@@ -452,14 +456,15 @@ class _Stats extends StatelessWidget {
       children: [
         for (final (label, value, icon, color, tint, tab) in [
           ('Tiket berjalan', tickets, Icons.outbox_rounded, blue, softBlue, 1),
-          (
-            'Tugas aktif',
-            tasks,
-            Icons.assignment_rounded,
-            apricotInk,
-            apricotTint,
-            2,
-          ),
+          if (tasks case final tasks?)
+            (
+              'Tugas aktif',
+              tasks,
+              Icons.assignment_rounded,
+              apricotInk,
+              apricotTint,
+              2,
+            ),
           (
             'Dipinjam',
             loans,

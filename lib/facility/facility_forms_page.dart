@@ -108,7 +108,7 @@ class _FacilityFormsPageState extends State<FacilityFormsPage> {
     if (_loading) return const [ListSkeleton()];
     if (_error != null) {
       return [
-        EmptyState(
+        EmptyCard(
           icon: Icons.error_outline_rounded,
           title: 'Formulir gagal dimuat',
           message: _error!,
@@ -119,7 +119,7 @@ class _FacilityFormsPageState extends State<FacilityFormsPage> {
     }
     if (_forms.isEmpty) {
       return const [
-        EmptyState(
+        EmptyCard(
           icon: Icons.description_outlined,
           title: 'Belum ada formulir',
           message:

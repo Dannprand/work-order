@@ -7,6 +7,7 @@ import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
 import 'request_count_button.dart';
 import 'request_detail_page.dart';
+import 'request_filter.dart';
 import 'request_model.dart';
 import 'request_widgets.dart';
 
@@ -53,46 +54,27 @@ class _RequestListPage extends StatefulWidget {
 }
 
 class _RequestListPageState extends State<_RequestListPage> {
-  late TicketStatus? _filter = widget.initialFilter;
+  late RequestFilter _filter = RequestFilter(status: widget.initialFilter);
   final _searchController = TextEditingController();
   String _searchQuery = '';
-  String? _categoryFilter;
-
-  /// Pilihan di atas daftar tugas: true = yang saya ambil, false = antrean
-  /// yang belum diambil. Bukan filter, jadi "Hapus filter" tidak mengubahnya.
-  bool? _taken;
-
-  /// Hanya daftar tugas: nama unit tujuan, bila menangani lebih dari satu.
-  String? _unitFilter;
-
-  /// Urutan tanggal dibuat; bawaan terbaru di atas.
-  bool _oldestFirst = false;
-
-  /// Rentang tanggal dibuat (hari lokal, inklusif); null = semua waktu.
-  DateTimeRange? _dateRange;
 
   bool get _isAssigned => widget.mode == RequestPageMode.assigned;
   Color get _pageAccent => perspectiveColor(_isAssigned);
-
-  /// Keterangan tiap filter yang aktif.
-  List<String> get _filterLabels => [
-    ?_unitFilter,
-    ?_filter?.label,
-    ?_categoryFilter,
-    if (_dateRange case final range?) formatDayRange(range),
-  ];
 
   List<HelpdeskTicket> get _tickets => _isAssigned
       ? widget.controller.assignedTickets
       : widget.controller.requests;
 
-  /// Isi pilihan yang sedang dibuka; pencarian dan filter bekerja di sini.
-  List<HelpdeskTicket> get _scoped => _taken == null
-      ? _tickets
-      : [
-          for (final ticket in _tickets)
-            if (widget.controller.isMyTask(ticket) == _taken) ticket,
-        ];
+  /// Daftar menurut kata pencarian, sebelum disaring.
+  List<HelpdeskTicket> get _found {
+    final query = _searchQuery.trim().toLowerCase();
+    return _tickets.where((ticket) {
+      final person = _isAssigned ? ticket.requestedBy : ticket.assignee;
+      return '$person ${ticket.title} ${ticket.number}'.toLowerCase().contains(
+        query,
+      );
+    }).toList();
+  }
 
   @override
   void dispose() {
@@ -103,204 +85,22 @@ class _RequestListPageState extends State<_RequestListPage> {
   void _resetFilters() {
     _searchController.clear();
     setState(() {
-      _filter = null;
-      _categoryFilter = null;
-      _unitFilter = null;
-      _dateRange = null;
-      _oldestFirst = false;
+      _filter = RequestFilter();
       _searchQuery = '';
     });
   }
 
   Future<void> _openFilters() async {
-    final tickets = _scoped;
-    final categories = tickets.map(ticketCategory).toSet().toList()..sort();
-    final statuses = TicketStatus.values
-        .where((status) => tickets.any((ticket) => ticket.status == status))
-        .toList();
-    final units = _isAssigned
-        ? (tickets.map(widget.controller.taskUnitName).toSet().toList()..sort())
-        : const <String>[];
-    var selectedUnit = _unitFilter;
-    var selectedStatus = _filter;
-    var selectedCategory = _categoryFilter;
-    var oldestFirst = _oldestFirst;
-    var range = _dateRange;
-    final today = DateUtils.dateOnly(DateTime.now());
-    final presets = {
-      'Hari ini': DateTimeRange(start: today, end: today),
-      '7 hari terakhir': DateTimeRange(
-        start: today.subtract(const Duration(days: 6)),
-        end: today,
+    final filter = await showSheet<RequestFilter>(
+      context,
+      RequestFilterSheet(
+        controller: widget.controller,
+        tickets: _found,
+        initial: _filter,
+        isAssigned: _isAssigned,
       ),
-      '30 hari terakhir': DateTimeRange(
-        start: today.subtract(const Duration(days: 29)),
-        end: today,
-      ),
-    };
-
-    Widget chip(String label, bool selected, VoidCallback onSelected) =>
-        _FilterChoiceChip(
-          label: label,
-          selected: selected,
-          accentColor: _pageAccent,
-          onSelected: onSelected,
-        );
-
-    Widget section(String title, List<Widget> chips) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: AppText.section),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: chips),
-        const SizedBox(height: 18),
-      ],
     );
-
-    Widget group<T>(
-      String title,
-      List<T> options,
-      T? selected,
-      String Function(T) label,
-      void Function(T?) onSelect,
-    ) => section(title, [
-      chip('Semua', selected == null, () => onSelect(null)),
-      for (final option in options)
-        chip(label(option), selected == option, () => onSelect(option)),
-    ]);
-
-    final selection =
-        await showSheet<
-          ({
-            TicketStatus? status,
-            String? category,
-            String? unit,
-            bool oldestFirst,
-            DateTimeRange? range,
-          })
-        >(
-          context,
-          StatefulBuilder(
-            builder: (sheetContext, setSheetState) {
-              final isPreset = presets.containsValue(range);
-              Future<void> pickRange() async {
-                final picked = await showDateRangePicker(
-                  context: sheetContext,
-                  firstDate: DateTime(today.year - 3),
-                  lastDate: today,
-                  initialDateRange: range,
-                  helpText: 'Pilih rentang tanggal dibuat',
-                  saveText: 'Pilih',
-                );
-                if (picked != null) setSheetState(() => range = picked);
-              }
-
-              return SheetFrame(
-                title: _isAssigned ? 'Filter tugas' : 'Filter tiket',
-                children: [
-                  // Tetap tampil bila sedang dipilih, agar bisa dilepas.
-                  if (units.length > 1 || selectedUnit != null)
-                    group<String>(
-                      'Departemen tujuan',
-                      units,
-                      selectedUnit,
-                      (unit) =>
-                          '$unit (${tickets.where((ticket) => widget.controller.taskUnitName(ticket) == unit).length})',
-                      (value) => setSheetState(() => selectedUnit = value),
-                    ),
-                  section('Urutkan', [
-                    chip(
-                      'Terbaru',
-                      !oldestFirst,
-                      () => setSheetState(() => oldestFirst = false),
-                    ),
-                    chip(
-                      'Terlama',
-                      oldestFirst,
-                      () => setSheetState(() => oldestFirst = true),
-                    ),
-                  ]),
-                  section('Tanggal dibuat', [
-                    chip(
-                      'Semua waktu',
-                      range == null,
-                      () => setSheetState(() => range = null),
-                    ),
-                    for (final MapEntry(key: label, value: preset)
-                        in presets.entries)
-                      chip(
-                        label,
-                        range == preset,
-                        () => setSheetState(() => range = preset),
-                      ),
-                    chip(
-                      range != null && !isPreset
-                          ? formatDayRange(range!)
-                          : 'Pilih tanggal',
-                      range != null && !isPreset,
-                      pickRange,
-                    ),
-                  ]),
-                  group<TicketStatus>(
-                    'Status',
-                    statuses,
-                    selectedStatus,
-                    (status) =>
-                        '${status.label} (${tickets.where((ticket) => ticket.status == status).length})',
-                    (value) => setSheetState(() => selectedStatus = value),
-                  ),
-                  group<String>(
-                    'Kategori komplain',
-                    categories,
-                    selectedCategory,
-                    (category) => category,
-                    (value) => setSheetState(() => selectedCategory = value),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => setSheetState(() {
-                            selectedStatus = null;
-                            selectedCategory = null;
-                            selectedUnit = null;
-                            oldestFirst = false;
-                            range = null;
-                          }),
-                          style: secondaryButton(_pageAccent),
-                          child: const Text('Atur ulang'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => Navigator.pop(sheetContext, (
-                            status: selectedStatus,
-                            category: selectedCategory,
-                            unit: selectedUnit,
-                            oldestFirst: oldestFirst,
-                            range: range,
-                          )),
-                          style: primaryButton(_pageAccent),
-                          child: const Text('Terapkan'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-    if (!mounted || selection == null) return;
-    setState(() {
-      _filter = selection.status;
-      _categoryFilter = selection.category;
-      _unitFilter = selection.unit;
-      _oldestFirst = selection.oldestFirst;
-      _dateRange = selection.range;
-    });
+    if (mounted && filter != null) setState(() => _filter = filter);
   }
 
   Future<void> _refresh() async {
@@ -332,7 +132,7 @@ class _RequestListPageState extends State<_RequestListPage> {
               ? 'Filter tugas'
               : 'Filter status dan kategori',
           accent: _pageAccent,
-          activeFilters: _filterLabels.length,
+          activeFilters: _filter.labels.length,
           onChanged: (value) => setState(() => _searchQuery = value),
           onCleared: () => setState(() => _searchQuery = ''),
           onFilter: _openFilters,
@@ -354,9 +154,9 @@ class _RequestListPageState extends State<_RequestListPage> {
         Expanded(
           child: Text(
             [
-              '$shown dari ${_scoped.length} ditampilkan.',
-              if (_filterLabels.isNotEmpty)
-                'Filter: ${_filterLabels.join(', ')}',
+              '$shown dari ${_tickets.length} ditampilkan.',
+              if (_filter.labels.isNotEmpty)
+                'Filter: ${_filter.labels.join(', ')}',
             ].join(' '),
             style: AppText.meta,
           ),
@@ -378,39 +178,19 @@ class _RequestListPageState extends State<_RequestListPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.controller,
     builder: (context, child) {
-      final query = _searchQuery.trim().toLowerCase();
-      final scoped = _scoped;
-      final visibleTickets = scoped.where((ticket) {
-        final matchesStatus = _filter == null || ticket.status == _filter;
-        final matchesCategory =
-            _categoryFilter == null ||
-            ticketCategory(ticket) == _categoryFilter;
-        final matchesUnit =
-            _unitFilter == null ||
-            widget.controller.taskUnitName(ticket) == _unitFilter;
-        final person = _isAssigned ? ticket.requestedBy : ticket.assignee;
-        final matchesName = '$person ${ticket.title} ${ticket.number}'
-            .toLowerCase()
-            .contains(query);
-        final range = _dateRange;
-        final day = DateUtils.dateOnly(ticket.createdAt.toLocal());
-        final matchesDate =
-            range == null ||
-            (!day.isBefore(range.start) && !day.isAfter(range.end));
-        return matchesUnit &&
-            matchesStatus &&
-            matchesCategory &&
-            matchesName &&
-            matchesDate;
-      }).toList();
+      final visibleTickets = [
+        for (final ticket in _found)
+          if (_filter.matches(ticket, widget.controller)) ticket,
+      ];
       // Bawaan terbaru di atas; daftar dari server tidak dijamin berurutan
       // karena "Tugas saya" menggabungkan beberapa sumber.
       visibleTickets.sort(
-        (a, b) => _oldestFirst
+        (a, b) => _filter.oldestFirst
             ? a.createdAt.compareTo(b.createdAt)
             : b.createdAt.compareTo(a.createdAt),
       );
-      final narrowed = _filterLabels.isNotEmpty || query.isNotEmpty;
+      final narrowed =
+          _filter.labels.isNotEmpty || _searchQuery.trim().isNotEmpty;
       return HelpdeskPageFrame(
         title: _isAssigned ? widget.controller.taskLabel : 'Tiket saya',
         selectedTab: _isAssigned ? 2 : 1,
@@ -443,19 +223,10 @@ class _RequestListPageState extends State<_RequestListPage> {
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    if (_isAssigned && _tickets.isNotEmpty) ...[
-                      _TakenSwitch(
-                        total: _tickets.length,
-                        mine: _tickets.where(widget.controller.isMyTask).length,
-                        selected: _taken,
-                        onSelected: (value) => setState(() => _taken = value),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
                     if (narrowed && visibleTickets.isNotEmpty)
                       _activeFilters(visibleTickets.length),
                     if (widget.controller.state == LoadState.failed)
-                      EmptyState(
+                      EmptyCard(
                         icon: Icons.error_outline_rounded,
                         title: 'Data gagal dimuat',
                         message:
@@ -464,8 +235,8 @@ class _RequestListPageState extends State<_RequestListPage> {
                         actionLabel: 'Coba lagi',
                         onAction: _refresh,
                       )
-                    else if (visibleTickets.isEmpty && scoped.isNotEmpty)
-                      EmptyState(
+                    else if (visibleTickets.isEmpty && _tickets.isNotEmpty)
+                      EmptyCard(
                         icon: Icons.search_off_rounded,
                         title: 'Tidak ada yang cocok',
                         message: 'Ubah kata pencarian atau filter.',
@@ -473,24 +244,12 @@ class _RequestListPageState extends State<_RequestListPage> {
                         onAction: _resetFilters,
                       )
                     else if (visibleTickets.isEmpty && _isAssigned)
-                      switch (_taken) {
-                        true when _tickets.isNotEmpty => const EmptyCard(
-                          icon: Icons.task_alt_rounded,
-                          title: 'Belum ada tugas yang Anda ambil',
-                          message: 'Buka Antrean untuk mengambil tugas.',
-                        ),
-                        false when _tickets.isNotEmpty => const EmptyCard(
-                          icon: Icons.task_alt_rounded,
-                          title: 'Antrean kosong',
-                          message: 'Semua tugas sudah diambil.',
-                        ),
-                        _ => const EmptyCard(
-                          icon: Icons.task_alt_rounded,
-                          title: 'Belum ada tugas untuk Anda',
-                          message:
-                              'Tugas baru untuk unit Anda akan muncul di sini.',
-                        ),
-                      }
+                      const EmptyCard(
+                        icon: Icons.task_alt_rounded,
+                        title: 'Belum ada tugas untuk Anda',
+                        message:
+                            'Tugas baru untuk unit Anda akan muncul di sini.',
+                      )
                     else if (visibleTickets.isEmpty)
                       const EmptyCard(
                         icon: Icons.confirmation_number_outlined,
@@ -514,114 +273,6 @@ class _RequestListPageState extends State<_RequestListPage> {
         ),
       );
     },
-  );
-}
-
-/// Semua / Saya / Antrean dengan jumlahnya, dalam satu kapsul.
-class _TakenSwitch extends StatelessWidget {
-  const _TakenSwitch({
-    required this.total,
-    required this.mine,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final int total;
-  final int mine;
-  final bool? selected;
-  final ValueChanged<bool?> onSelected;
-
-  Widget _option(bool? value, String label, String spoken, int count) {
-    final active = selected == value;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: active,
-        inMutuallyExclusiveGroup: true,
-        label: '$spoken, $count tugas',
-        excludeSemantics: true,
-        onTap: () => onSelected(value),
-        child: Material(
-          // Tetap biru tua di tema gelap, agar teks dan lencana putih terbaca.
-          color: active ? deepFill(blue) : Colors.transparent,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('task-scope-${label.toLowerCase()}'),
-            onTap: () => onSelected(value),
-            child: SizedBox(
-              height: 44,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    spacing: 6,
-                    children: [
-                      Text(
-                        label,
-                        style: AppText.action.copyWith(
-                          color: active ? Colors.white : muted,
-                        ),
-                      ),
-                      CountBadge(count, label: 'tugas', onColor: active),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(
-      color: fieldFill,
-      shape: StadiumBorder(side: rimSide),
-      shadows: softShadows,
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(4),
-      child: Row(
-        children: [
-          _option(null, 'Semua', 'Semua', total),
-          _option(true, 'Saya', 'Diambil saya', mine),
-          _option(false, 'Antrean', 'Belum diambil', total - mine),
-        ],
-      ),
-    ),
-  );
-}
-
-class _FilterChoiceChip extends StatelessWidget {
-  const _FilterChoiceChip({
-    required this.label,
-    required this.selected,
-    required this.accentColor,
-    required this.onSelected,
-  });
-
-  final String label;
-  final bool selected;
-  final Color accentColor;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) => ChoiceChip(
-    showCheckmark: false,
-    label: Text(label),
-    selected: selected,
-    onSelected: (_) => onSelected(),
-    // Gaya baki: pilihan aktif kartu terang bertepi aksen, sisanya abu-abu.
-    backgroundColor: paperRaised,
-    selectedColor: fieldFill,
-    side: selected ? BorderSide(color: accentColor) : BorderSide.none,
-    shape: panelShape(cut: AppCorner.small),
-    labelStyle: AppText.action.copyWith(color: selected ? accentColor : muted),
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
   );
 }
 

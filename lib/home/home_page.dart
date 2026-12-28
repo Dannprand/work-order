@@ -115,17 +115,15 @@ class _HomePageState extends State<HomePage> {
         selectedTab: 0,
         controller: controller,
         onNavigate: onNavigate,
-        titleAction: controller.isStaff
-            ? IconButton.filled(
-                tooltip: 'Lihat statistik',
-                onPressed: _showStatistics,
-                style: IconButton.styleFrom(
-                  backgroundColor: mist,
-                  foregroundColor: blue,
-                ),
-                icon: const Icon(Icons.bar_chart_rounded, size: 20),
-              )
-            : null,
+        titleAction: IconButton.filled(
+          tooltip: 'Lihat statistik',
+          onPressed: _showStatistics,
+          style: IconButton.styleFrom(
+            backgroundColor: mist,
+            foregroundColor: blue,
+          ),
+          icon: const Icon(Icons.bar_chart_rounded, size: 20),
+        ),
         overlay: controller.state == LoadState.failed
             ? null
             : CreateTicketMenu(
@@ -134,11 +132,13 @@ class _HomePageState extends State<HomePage> {
               ),
         body: controller.state == LoadState.failed
             ? EmptyState(
-                icon: Icons.error_outline_rounded,
-                title: 'Data gagal dimuat',
-                message: controller.loadError ?? 'Coba lagi sebentar lagi.',
-                actionLabel: 'Coba lagi',
-                onAction: () => _refresh(context),
+                card: EmptyCard(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Data gagal dimuat',
+                  message: controller.loadError ?? 'Coba lagi sebentar lagi.',
+                  actionLabel: 'Coba lagi',
+                  onAction: () => _refresh(context),
+                ),
               )
             : RefreshIndicator(
                 onRefresh: () => _refresh(context),
@@ -150,24 +150,25 @@ class _HomePageState extends State<HomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (!controller.isStaff) ...[
+                        const SizedBox(height: 16),
+                        RequestSummary(
+                          key: const ValueKey('my-ticket-overview'),
+                          personal: true,
+                          heading: _dateHeading('Tiket saya'),
+                          total: controller.requests.length,
+                          counts: controller.requestCounts,
+                          onStatus: (status) => onNavigate(1, filter: status),
+                        ),
+                      ],
                       // Pemohon tidak menerima tugas.
                       if (controller.isStaff) ...[
                         const SizedBox(height: 16),
                         RequestSummary(
                           key: const ValueKey('assigned-task-overview'),
-                          heading: Text.rich(
+                          heading: _dateHeading(
+                            'Total tugas',
                             key: const ValueKey('assigned-task-date-heading'),
-                            TextSpan(
-                              children: [
-                                const TextSpan(text: 'Total tugas, '),
-                                TextSpan(
-                                  text: _todayDateLabel(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
                           ),
                           total: controller.assignedTickets.length,
                           counts: counts,
@@ -284,22 +285,36 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
 
-                      // Statistik unit dari server (staf dan Super Admin).
-                      if (controller.isStaff) ...[
-                        const SizedBox(height: 24),
-                        _inset(
-                          DashboardSection(
-                            key: _statistics,
-                            controller: controller,
-                          ),
+                      // Staf dan Super Admin: statistik unit dari server.
+                      // Pemohon: dari tiket dan pinjamannya sendiri.
+                      const SizedBox(height: 24),
+                      _inset(
+                        KeyedSubtree(
+                          key: _statistics,
+                          child: controller.isStaff
+                              ? DashboardSection(controller: controller)
+                              : MyStatistics(controller: controller),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
               ),
       );
     },
+  );
+
+  Widget _dateHeading(String label, {Key? key}) => Text.rich(
+    key: key,
+    TextSpan(
+      children: [
+        TextSpan(text: '$label, '),
+        TextSpan(
+          text: _todayDateLabel(),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
   );
 
   Widget _inset(Widget child) => Padding(
