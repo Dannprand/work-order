@@ -189,18 +189,26 @@ class HelpdeskPageFrame extends StatelessWidget {
                         ),
                         label: 'Tiket',
                       ),
-                      NavigationDestination(
-                        icon: Icon(
-                          Icons.assignment_outlined,
-                          color: muted,
-                          size: 22,
+                      // "Tugas Building" lebih lebar dari jatah satu tab di
+                      // layar 360; label tetangganya pendek, jadi boleh
+                      // melebar sedikit daripada terpotong dua baris.
+                      LayoutBuilder(
+                        builder: (context, slot) => OverflowBox(
+                          maxWidth: math.max(100, slot.maxWidth),
+                          child: NavigationDestination(
+                            icon: Icon(
+                              Icons.assignment_outlined,
+                              color: muted,
+                              size: 22,
+                            ),
+                            selectedIcon: Icon(
+                              Icons.assignment_turned_in_rounded,
+                              color: blue,
+                              size: 22,
+                            ),
+                            label: controller.taskLabel,
+                          ),
                         ),
-                        selectedIcon: Icon(
-                          Icons.assignment_turned_in_rounded,
-                          color: blue,
-                          size: 22,
-                        ),
-                        label: 'Tugas',
                       ),
                       NavigationDestination(
                         icon: Icon(

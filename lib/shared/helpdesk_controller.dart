@@ -95,6 +95,27 @@ class HelpdeskController extends ChangeNotifier {
             _ => true,
           });
 
+  /// Nama daftar tugas (tab, judul halaman, Beranda) menurut unit staf.
+  /// Super Admin dan staf yang memegang keduanya memakai nama umum.
+  String get taskLabel => switch ((isItStaff, isFacilityStaff)) {
+    (true, false) => 'Tugas ICT',
+    (false, true) => 'Tugas Building',
+    _ => 'Tugas',
+  };
+
+  /// Tugas yang sudah saya ambil; sisanya antrean unit yang belum diambil.
+  bool isMyTask(HelpdeskTicket ticket) => ticket.assigneeIds.contains(userId);
+
+  /// Unit tujuan tugas. Di daftar tugas, [HelpdeskTicket.department] berisi
+  /// departemen asal pengirim.
+  String taskUnitName(HelpdeskTicket ticket) => ticket.isFacility
+      ? _facilityName
+      : serviceUnits
+                .where((unit) => unit.id == ticket.unitId)
+                .firstOrNull
+                ?.name ??
+            'Unit lain';
+
   bool isMyRequest(HelpdeskTicket ticket) =>
       requests.any((request) => request.key == ticket.key);
 

@@ -216,7 +216,7 @@ void main() {
     expect(navColor(), AppPalette.dark.blue);
     expect(find.text('Tiket saya'), findsWidgets);
 
-    for (final tab in ['Beranda', 'Tugas', 'Pinjam', 'Profil']) {
+    for (final tab in ['Beranda', 'Tugas ICT', 'Pinjam', 'Profil']) {
       await _openTab(tester, tab);
       expect(tester.takeException(), isNull, reason: tab);
     }
@@ -447,7 +447,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-status-open')));
     await tester.pumpAndSettle();
-    expect(find.text('Tugas saya'), findsOneWidget);
+    // Judul halaman dan label tab memakai nama unit.
+    expect(find.text('Tugas ICT'), findsNWidgets(2));
     expect(find.text('WO-0103'), findsOneWidget);
     expect(find.text('WO-0105'), findsNothing);
     expect(_filterColor(tester), navy);
@@ -623,7 +624,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tugas saya: detail dari server, lampiran gambar dan riwayat.
-    await _openTab(tester, 'Tugas');
+    await _openTab(tester, 'Tugas ICT');
     expect(find.text('Total tugas'), findsNothing);
     expect(find.text(_shown('2026-12-02T01:05:00Z')), findsOneWidget);
     expect(find.text('Pengirim: Kartika Putri'), findsOneWidget);
@@ -794,7 +795,9 @@ void main() {
         tester
             .getTopLeft(find.byKey(const ValueKey('latest-assignment-list')))
             .dy,
-        greaterThan(tester.getBottomLeft(find.text('2 tugas untuk Anda')).dy),
+        greaterThan(
+          tester.getBottomLeft(find.text('2 tugas, 1 diambil Anda')).dy,
+        ),
       );
       expect(find.text('Pengirim: Andi Wijaya'), findsOneWidget);
       expect(find.text('Departemen asal: Administrasi'), findsOneWidget);
@@ -943,7 +946,7 @@ void main() {
     await tester.pumpWidget(MyApp(api: backend.client()));
     await tester.pumpAndSettle();
     await _login(tester);
-    await _openTab(tester, 'Tugas');
+    await _openTab(tester, 'Tugas ICT');
     await tester.tap(find.text('Periksa koneksi komputer ruang rapat'));
     await tester.pumpAndSettle();
 
@@ -2677,6 +2680,106 @@ void main() {
       isFalse,
     );
   });
+
+  for (final (role, departmentId, label) in [
+    ('staff', 1, 'Tugas ICT'),
+    ('staff', 8, 'Tugas Building'),
+    ('super_admin', 1, 'Tugas'),
+  ]) {
+    testWidgets('Daftar tugas bernama $label dan bisa disaring ($role)', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      addTearDown(tester.view.reset);
+      final controller = await _signedIn(
+        FakeBackend(role: role, departmentId: departmentId),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RequestPage(
+            controller: controller,
+            onNavigate: (_, {filter}) {},
+            mode: RequestPageMode.assigned,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tab = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(label),
+      );
+      // Satu baris, sama tinggi dengan label tetangganya.
+      expect(
+        tester.getSize(tab).height,
+        tester.getSize(find.text('Pinjam')).height,
+      );
+      expect(
+        tester.getRect(tab).overlaps(tester.getRect(find.text('Pinjam'))),
+        isFalse,
+      );
+
+      Future<void> choose(String option) async {
+        await tester.tap(find.byKey(const ValueKey('request-filter-button')));
+        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.textContaining(option).last);
+        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Terapkan'));
+        await tester.pumpAndSettle();
+      }
+
+      final all = controller.assignedTickets;
+      final taken = all.where((t) => t.assigneeIds.contains(1)).length;
+      expect(taken, inExclusiveRange(0, all.length));
+      Future<void> show(String scope, bool Function(HelpdeskTicket) belongs) =>
+          () async {
+            await tester.tap(find.byKey(ValueKey('task-scope-$scope')));
+            await tester.pumpAndSettle();
+            // Layar tinggi sementara, agar semua kartu ikut dibangun.
+            tester.view.physicalSize = const Size(360, 3000);
+            await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widgetList<TicketCard>(find.byType(TicketCard))
+                  .map((card) => card.ticket.key),
+              unorderedEquals(all.where(belongs).map((t) => t.key)),
+            );
+            tester.view.physicalSize = const Size(360, 780);
+            await tester.pumpAndSettle();
+          }();
+      bool mine(HelpdeskTicket t) => t.assigneeIds.contains(1);
+      await show('semua', (_) => true);
+      await show('saya', mine);
+      await show('antrean', (t) => !mine(t));
+
+      // Jumlah di lembar filter mengikuti pilihan, dan "Hapus filter" tidak
+      // mengembalikannya ke Semua.
+      await choose('Terbuka (${all.length - taken})');
+      await tester.tap(find.text('Hapus filter'));
+      await tester.pumpAndSettle();
+      await show('antrean', (t) => !mine(t));
+      await show('semua', (_) => true);
+
+      // Pilihan departemen hanya untuk yang menangani lebih dari satu.
+      if (role == 'super_admin') {
+        final building = all.where((t) => t.isFacility).length;
+        await choose('Building & Facility (');
+        expect(
+          find.text(
+            '$building dari ${all.length} ditampilkan. '
+            'Filter: Building & Facility',
+          ),
+          findsOneWidget,
+        );
+      } else if (departmentId == 1) {
+        await tester.tap(find.byKey(const ValueKey('request-filter-button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Departemen tujuan'), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Tombol ringkasan di tab Tiket dan Tugas menampilkan jumlah', (
     tester,

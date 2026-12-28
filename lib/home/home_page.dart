@@ -176,7 +176,7 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 28),
                         _inset(
                           SectionHeader(
-                            title: 'Tugas saya',
+                            title: controller.taskLabel,
                             // Subjudul jumlah, sama seperti Tiket saya dan
                             // Peminjaman barang.
                             // Saat kosong, kartu di bawah yang menjelaskan.
@@ -185,8 +185,9 @@ class _HomePageState extends State<HomePage> {
                                 : hasMoreAssignments
                                 ? '$_latestAssignmentLimit terbaru dari '
                                       '${controller.assignedTickets.length} tugas'
-                                : '${controller.assignedTickets.length} tugas '
-                                      'untuk Anda',
+                                : '${controller.assignedTickets.length} tugas, '
+                                      '${controller.assignedTickets.where(controller.isMyTask).length} '
+                                      'diambil Anda',
                             actionLabel: hasMoreAssignments
                                 ? 'Semua tugas'
                                 : null,
