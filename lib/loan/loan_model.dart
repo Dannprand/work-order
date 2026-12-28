@@ -71,7 +71,8 @@ IconData assetIcon(String name) {
 }
 
 enum LoanStatus {
-  waiting('Menunggu persetujuan'),
+  // Menunggu persetujuan; dipendekkan agar muat di kartu dan chip.
+  waiting('Menunggu'),
   approved('Siap diambil'),
   borrowed('Dipinjam'),
   returned('Dikembalikan'),

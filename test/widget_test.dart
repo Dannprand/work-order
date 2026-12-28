@@ -861,6 +861,41 @@ void main() {
     },
   );
 
+  testWidgets('Beranda staf: statistik unit lalu statistik miliknya sendiri', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 5000);
+    addTearDown(tester.view.reset);
+    final controller = await _signedIn(FakeBackend());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          controller: controller,
+          onNavigate: (destination, {filter}) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final unit = find.byKey(const ValueKey('dashboard-section'));
+    final mine = find.byKey(const ValueKey('my-statistics'));
+    expect(unit, findsOneWidget);
+    expect(mine, findsOneWidget);
+    expect(
+      tester.getTopLeft(mine).dy,
+      greaterThan(tester.getBottomLeft(unit).dy),
+    );
+    for (final text in ['Peminjaman saya', 'Departemen tujuan tiket']) {
+      expect(
+        find.descendant(of: mine, matching: find.text(text)),
+        findsOneWidget,
+      );
+    }
+    expect(find.text('Tiket per bulan'), findsNothing);
+  });
+
   testWidgets('Pemohon tidak melihat ringkasan dan daftar tugas', (
     tester,
   ) async {
@@ -923,6 +958,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Statistik saya').hitTestable(), findsOneWidget);
     expect(find.text('Departemen tujuan tiket'), findsOneWidget);
+    expect(find.byKey(const ValueKey('my-loan-ring')), findsOneWidget);
+    expect(find.text('Tiket per bulan'), findsNothing);
     expect(find.byKey(const ValueKey('dashboard-section')), findsNothing);
 
     await _tapVisible(tester, find.byKey(const ValueKey('home-status-done')));
@@ -950,22 +987,6 @@ void main() {
     expect(find.text('Tiket berjalan'), findsOneWidget);
     expect(find.text('Tugas aktif'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  test('Tiket per bulan mencakup pergantian tahun', () async {
-    final controller = await _signedIn(FakeBackend(role: 'requester'));
-    addTearDown(controller.dispose);
-    // Tiket contoh: 30 Nov, 1 Des, dan 2 Des 2026.
-    final months = ticketsPerMonth(controller.requests, DateTime(2027, 2, 15));
-    expect(months.map((m) => m.label), [
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-      'Jan',
-      'Feb',
-    ]);
-    expect(months.map((m) => m.count), [0, 0, 1, 2, 0, 0]);
   });
 
   testWidgets('Pengguna mengubah email lewat server dan keluar', (
@@ -1326,7 +1347,7 @@ void main() {
     expect(created['status'], 'pending');
     expect(find.text('Peminjaman saya'), findsOneWidget);
     expect(find.text('Proyektor Epson, Laptop Dell Latitude'), findsOneWidget);
-    expect(find.text('Menunggu persetujuan'), findsOneWidget);
+    expect(find.text('Menunggu'), findsOneWidget);
 
     // Tunggu snackbar hilang agar tidak menutupi bilah aksi.
     await tester.pump(const Duration(seconds: 5));
@@ -1415,15 +1436,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Filter status peminjaman'));
     await tester.pumpAndSettle();
-    await _tapVisible(tester, find.text('Menunggu persetujuan (1)'));
+    await _tapVisible(tester, find.text('Menunggu (1)'));
     // Ringkasan stok dari /assets ikut tampil di tab.
     expect(find.byKey(const ValueKey('loan-stock-card')), findsOneWidget);
     await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('1 dari 2 peminjaman. Filter: Menunggu persetujuan'),
-      findsOneWidget,
-    );
+    expect(find.text('1 dari 2 peminjaman. Filter: Menunggu'), findsOneWidget);
   });
 
   testWidgets(
@@ -2229,12 +2247,22 @@ void main() {
       });
       expect(inSection('Statistik unit'), findsOneWidget);
       expect(inSection('19'), findsOneWidget); // `total` dari server
-      expect(inSection('Total tiket'), findsOneWidget);
+      expect(inSection('Status tiket'), findsOneWidget);
       expect(inSection('Belum diambil'), findsOneWidget);
-      expect(inSection('Terbuka 4'), findsOneWidget);
-      expect(inSection('Diproses 3'), findsOneWidget);
-      expect(inSection('Selesai 12'), findsOneWidget);
-      expect(inSection('Menunggu persetujuan'), findsOneWidget);
+      for (final (status, count) in [
+        ('Terbuka', '4'),
+        ('Diproses', '3'),
+        ('Selesai', '12'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('ring-$status')),
+            matching: find.text(count),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(inSection('Menunggu'), findsOneWidget);
       expect(inSection('Hari ini'), findsOneWidget);
       expect(inSection('Barang ICT'), findsOneWidget);
       expect(inSection('Tersedia'), findsOneWidget);
@@ -2258,7 +2286,7 @@ void main() {
       await pumpSection(tester, controller);
 
       expect(inSection('Statistik work order'), findsOneWidget);
-      expect(inSection('Total work order'), findsOneWidget);
+      expect(inSection('Status work order'), findsOneWidget);
       expect(inSection('Kondisi inventaris'), findsOneWidget);
       expect(inSection('Baik'), findsOneWidget);
       expect(inSection('Rusak'), findsOneWidget);
@@ -2295,7 +2323,7 @@ void main() {
       expect(stats.hours, isEmpty);
       // Kunci yang belum diterjemahkan tetap ditampilkan.
       expect(stats.loans, [
-        (label: 'Menunggu persetujuan', value: 1),
+        (label: 'Menunggu', value: 1),
         (label: 'due soon', value: 2),
       ]);
       expect(dashboardFromJson(const {}).isEmpty, isTrue);

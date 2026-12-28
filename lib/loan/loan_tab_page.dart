@@ -185,7 +185,22 @@ class _LoanTabPageState extends State<LoanTabPage> {
       const SizedBox(height: 16),
       ?placeholder,
       if (placeholder == null && _assets.isNotEmpty) ...[
-        _StockHero(assets: _assets),
+        RingCard(
+          key: const ValueKey('loan-stock-card'),
+          title: 'Stok barang ICT',
+          value: _assets
+              .where((asset) => asset.status == AssetStatus.available)
+              .length,
+          caption: 'dari ${_assets.length}',
+          slices: [
+            for (final status in AssetStatus.values)
+              (
+                label: status.label,
+                color: _onBlue(status),
+                value: _assets.where((asset) => asset.status == status).length,
+              ),
+          ],
+        ),
         const SectionTitle('Per barang'),
         _KindGrid(assets: _assets),
       ],
@@ -391,135 +406,6 @@ class _Grow extends StatelessWidget {
 
 /// Bidang biru squircle, seperti kartu statistik Beranda.
 ShapeBorder get _heroShape => raisedShape(AppRadius.overview);
-
-/// Cincin sebaran: tiap irisan satu warna, celah tipis di antaranya.
-class _RingPainter extends CustomPainter {
-  const _RingPainter({
-    required this.slices,
-    required this.progress,
-    required this.track,
-  });
-
-  final List<({Color color, int value})> slices;
-  final double progress;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) =>
-      paintRing(canvas, size, slices: slices, progress: progress, track: track);
-
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.progress != progress || old.slices != slices;
-}
-
-/// Stok seluruh barang: cincin sebaran status dan keterangannya.
-class _StockHero extends StatelessWidget {
-  const _StockHero({required this.assets});
-
-  final List<LoanAsset> assets;
-
-  int _count(AssetStatus status) =>
-      assets.where((asset) => asset.status == status).length;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    key: const ValueKey('loan-stock-card'),
-    color: deepFill(blue),
-    elevation: cardElevation,
-    shadowColor: cardShadow,
-    shape: _heroShape,
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Semantics(
-            label:
-                '${_count(AssetStatus.available)} dari ${assets.length} '
-                'barang tersedia',
-            excludeSemantics: true,
-            child: SizedBox.square(
-              dimension: 112,
-              child: _Grow(
-                builder: (progress) => CustomPaint(
-                  painter: _RingPainter(
-                    slices: [
-                      for (final status in AssetStatus.values)
-                        (color: _onBlue(status), value: _count(status)),
-                    ],
-                    progress: progress,
-                    track: Colors.white.withValues(alpha: 0.16),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CountUp(
-                          _count(AssetStatus.available),
-                          style: AppText.figure.copyWith(
-                            color: Colors.white,
-                            fontSize: 30,
-                            height: 1.1,
-                          ),
-                        ),
-                        Text(
-                          'dari ${assets.length}',
-                          style: AppText.meta.copyWith(color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Stok barang ICT',
-                  style: AppText.section.copyWith(color: Colors.white),
-                ),
-                const SizedBox(height: 6),
-                for (final status in AssetStatus.values)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: MergeSemantics(
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: _onBlue(status),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const SizedBox.square(dimension: 10),
-                          ),
-                          Expanded(
-                            child: Text(
-                              status.label,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.meta.copyWith(color: Colors.white),
-                            ),
-                          ),
-                          Text(
-                            '${_count(status)}',
-                            style: AppText.action.copyWith(color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
 
 /// Satu kartu per barang, dua kolom: jumlah siap dipinjam besar, jumlah
 /// unit yang dimiliki kecil di bawahnya.

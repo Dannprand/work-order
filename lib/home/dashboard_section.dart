@@ -97,9 +97,9 @@ class _DashboardSectionState extends State<DashboardSection> {
   }
 }
 
-/// Statistik Beranda pemohon, susunannya seperti [DashboardSection] tetapi di
-/// kartu terang. Server menutup `GET /dashboard` untuk pemohon, jadi angkanya
-/// dihitung dari tiket dan peminjaman miliknya sendiri.
+/// Statistik milik sendiri di Beranda semua pengguna. Server menutup
+/// `GET /dashboard` untuk pemohon, jadi angkanya dihitung dari tiket dan
+/// peminjaman pengguna itu.
 class MyStatistics extends StatelessWidget {
   const MyStatistics({super.key, required this.controller});
 
@@ -109,7 +109,6 @@ class MyStatistics extends StatelessWidget {
   Widget build(BuildContext context) {
     final requests = controller.requests;
     final loans = controller.myLoans;
-    final months = ticketsPerMonth(requests, DateTime.now());
     final units = <String, int>{};
     for (final ticket in requests) {
       units[ticket.department] = (units[ticket.department] ?? 0) + 1;
@@ -133,9 +132,7 @@ class MyStatistics extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              if (loans.isNotEmpty) _LoanDonut(loans: loans),
-              if (months.any((month) => month.count > 0))
-                _MonthChart(months: months),
+              if (loans.isNotEmpty) _LoanRing(loans: loans),
               if (units.isNotEmpty)
                 _Breakdown(
                   title: 'Departemen tujuan tiket',
@@ -153,191 +150,35 @@ class MyStatistics extends StatelessWidget {
   }
 }
 
-/// Donat status peminjaman milik sendiri, di kartu terang.
-class _LoanDonut extends StatelessWidget {
-  const _LoanDonut({required this.loans});
+/// Donat status peminjaman milik sendiri.
+class _LoanRing extends StatelessWidget {
+  const _LoanRing({required this.loans});
 
   final List<Loan> loans;
 
+  /// Tahap berjalan sewarna dengan kartu pinjaman di tab Pinjam.
+  static Color _onBlue(LoanStatus status) => switch (status) {
+    LoanStatus.waiting => Colors.white,
+    LoanStatus.approved => slateSuccess,
+    LoanStatus.borrowed => apricot,
+    LoanStatus.returned => slateSignal,
+    LoanStatus.rejected => slateAlert,
+    LoanStatus.cancelled => Colors.white54,
+  };
+
   @override
-  Widget build(BuildContext context) {
-    final counts = [
+  Widget build(BuildContext context) => RingCard(
+    key: const ValueKey('my-loan-ring'),
+    title: 'Peminjaman saya',
+    value: loans.length,
+    caption: 'pinjaman',
+    slices: [
       for (final status in LoanStatus.values)
         if (loans.where((loan) => loan.status == status).length case final count
             when count > 0 || status.isOpen)
-          (status, count),
-    ];
-    return DecoratedBox(
-      decoration: cardSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Peminjaman barang', style: AppText.section),
-            const SizedBox(height: 14),
-            Row(
-              spacing: 18,
-              children: [
-                SizedBox.square(
-                  dimension: 112,
-                  child: _Reveal(
-                    builder: (context, progress) => CustomPaint(
-                      painter: _DonutPainter(
-                        slices: [
-                          for (final (status, count) in counts)
-                            (color: status.color, value: count),
-                        ],
-                        progress: progress,
-                        track: mist,
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('${loans.length}', style: AppText.figure),
-                            Text('Pinjaman', style: AppText.caption),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    spacing: 10,
-                    children: [
-                      for (final (status, count) in counts)
-                        MergeSemantics(
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: status.color,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const SizedBox.square(dimension: 10),
-                              ),
-                              Expanded(
-                                child: Text(status.label, style: AppText.meta),
-                              ),
-                              Text('$count', style: AppText.action),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-const _monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-];
-
-/// Jumlah tiket dibuat per bulan (waktu lokal), enam bulan sampai [now].
-@visibleForTesting
-List<({String label, int count})> ticketsPerMonth(
-  List<HelpdeskTicket> tickets,
-  DateTime now,
-) => [
-  for (var back = 5; back >= 0; back--)
-    if (DateTime(now.year, now.month - back) case final month)
-      (
-        label: _monthNames[month.month - 1],
-        count: tickets.where((ticket) {
-          final created = ticket.createdAt.toLocal();
-          return created.year == month.year && created.month == month.month;
-        }).length,
-      ),
-];
-
-/// Batang tiket per bulan; angkanya selalu tertulis, bulan ini paling pekat.
-class _MonthChart extends StatelessWidget {
-  const _MonthChart({required this.months});
-
-  final List<({String label, int count})> months;
-
-  static const _height = 64.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final largest = math.max(
-      1,
-      months.map((month) => month.count).reduce(math.max),
-    );
-    return DecoratedBox(
-      decoration: cardSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Tiket per bulan', style: AppText.section),
-            const SizedBox(height: 12),
-            _Reveal(
-              builder: (context, progress) => Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 10,
-                children: [
-                  for (final (index, month) in months.indexed)
-                    Expanded(
-                      child: Semantics(
-                        label: '${month.label}: ${month.count} tiket',
-                        excludeSemantics: true,
-                        child: Column(
-                          children: [
-                            Text('${month.count}', style: AppText.count),
-                            const SizedBox(height: 4),
-                            Container(
-                              // Bulan kosong tetap punya garis dasar.
-                              height: math.max(
-                                4,
-                                _height * month.count / largest * progress,
-                              ),
-                              decoration: BoxDecoration(
-                                color: month.count == 0
-                                    ? ruleStrong
-                                    : index == months.length - 1
-                                    ? blue
-                                    : blue.withValues(alpha: 0.45),
-                                borderRadius: BorderRadius.circular(
-                                  AppCorner.corner,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(month.label, style: AppText.caption),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+          (label: status.label, color: _onBlue(status), value: count),
+    ],
+  );
 }
 
 class _Loading extends StatelessWidget {
@@ -375,59 +216,6 @@ class _Retry extends StatelessWidget {
   );
 }
 
-/// Menjalankan animasi 0 → 1 saat widget pertama kali masuk layar, bukan saat
-/// halaman dibuka, agar grafik di bawah lipatan tetap terlihat tumbuh.
-class _Reveal extends StatefulWidget {
-  const _Reveal({required this.builder});
-
-  final Widget Function(BuildContext context, double progress) builder;
-
-  @override
-  State<_Reveal> createState() => _RevealState();
-}
-
-class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
-  late final _animation = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
-  ScrollPosition? _position;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _position?.removeListener(_check);
-    _position = Scrollable.maybeOf(context)?.position;
-    _position?.addListener(_check);
-    if (MediaQuery.disableAnimationsOf(context)) _animation.value = 1;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
-  }
-
-  void _check() {
-    if (!mounted || !_animation.isDismissed) return;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final top = box.localToGlobal(Offset.zero).dy;
-    if (top < MediaQuery.sizeOf(context).height - 90) _animation.forward();
-  }
-
-  @override
-  void dispose() {
-    _position?.removeListener(_check);
-    _animation.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _animation,
-    builder: (context, _) => widget.builder(
-      context,
-      Curves.easeOutCubic.transform(_animation.value),
-    ),
-  );
-}
-
 class _Stats extends StatelessWidget {
   const _Stats({required this.stats, required this.noun});
 
@@ -440,17 +228,7 @@ class _Stats extends StatelessWidget {
       if (stats.statusCounts.isNotEmpty ||
           stats.untaken != null ||
           stats.myTasks != null)
-        _Hero(
-          counts: stats.statusCounts,
-          total: stats.total,
-          noun: noun,
-          figures: [
-            if (stats.untaken case final untaken?)
-              (label: 'Belum diambil', value: untaken),
-            if (stats.myTasks case final mine?)
-              (label: 'Tugas saya', value: mine),
-          ],
-        ),
+        _Hero(stats: stats, noun: noun),
       if (stats.hours.isNotEmpty) _HourChart(hours: stats.hours, noun: noun),
       if (stats.loans.isNotEmpty)
         _Breakdown(title: 'Peminjaman barang', figures: stats.loans),
@@ -472,161 +250,29 @@ class _Stats extends StatelessWidget {
   }
 }
 
-/// Bidang biru: donat sebaran status dengan total di tengah, legenda
-/// berangka, lalu angka pendamping di bawah garis.
+/// Donat sebaran status unit, lalu yang belum diambil dan tugas saya.
 class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.counts,
-    required this.total,
-    required this.noun,
-    required this.figures,
-  });
+  const _Hero({required this.stats, required this.noun});
 
-  final Map<TicketStatus, int> counts;
-  final int total;
+  final DashboardStats stats;
   final String noun;
-  final List<DashboardFigure> figures;
-
-  Widget _figure(String label, int value) => Expanded(
-    child: MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$value',
-            style: AppText.figure.copyWith(color: Colors.white, fontSize: 26),
-          ),
-          const SizedBox(height: 4),
-          Text(label, style: AppText.meta.copyWith(color: Colors.white)),
-        ],
-      ),
-    ),
-  );
 
   @override
-  Widget build(BuildContext context) {
-    final counts = [
+  Widget build(BuildContext context) => RingCard(
+    title: 'Status $noun',
+    value: stats.total,
+    caption: noun,
+    slices: [
       for (final status in TicketStatus.values)
-        if (this.counts[status] case final count?) (status, count),
-    ];
-    return Material(
-      color: deepFill(blue),
-      elevation: cardElevation,
-      shadowColor: cardShadow,
-      shape: raisedShape(AppRadius.overview),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (counts.isNotEmpty)
-              Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 128,
-                    child: _Reveal(
-                      builder: (context, progress) => CustomPaint(
-                        painter: _DonutPainter(
-                          slices: [
-                            for (final (status, count) in counts)
-                              (color: _onBlue(status), value: count),
-                          ],
-                          progress: progress,
-                          track: Colors.white.withValues(alpha: 0.16),
-                        ),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '$total',
-                                style: AppText.figure.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Total $noun',
-                                textAlign: TextAlign.center,
-                                style: AppText.caption.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 10,
-                      children: [
-                        for (final (status, count) in counts)
-                          Row(
-                            spacing: 8,
-                            children: [
-                              Icon(
-                                status.icon,
-                                size: 16,
-                                color: _onBlue(status),
-                              ),
-                              Flexible(
-                                child: Text(
-                                  '${status.label} $count',
-                                  style: AppText.bodySmall.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            if (figures.isNotEmpty) ...[
-              if (counts.isNotEmpty)
-                Divider(
-                  height: 28,
-                  color: Colors.white.withValues(alpha: 0.24),
-                ),
-              Row(
-                children: [
-                  for (final figure in figures)
-                    _figure(figure.label, figure.value),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DonutPainter extends CustomPainter {
-  const _DonutPainter({
-    required this.slices,
-    required this.progress,
-    required this.track,
-  });
-
-  final List<({Color color, int value})> slices;
-  final double progress;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) =>
-      paintRing(canvas, size, slices: slices, progress: progress, track: track);
-
-  @override
-  bool shouldRepaint(_DonutPainter old) =>
-      old.progress != progress || old.slices != slices;
+        if (stats.statusCounts[status] case final count?)
+          (label: status.label, color: _onBlue(status), value: count),
+    ],
+    figures: [
+      if (stats.untaken case final untaken?)
+        (label: 'Belum diambil', value: untaken),
+      if (stats.myTasks case final mine?) (label: 'Tugas saya', value: mine),
+    ],
+  );
 }
 
 String _hourLabel(int hour) => '${hour.toString().padLeft(2, '0')}.00';
@@ -700,7 +346,7 @@ class _HourChartState extends State<_HourChart> {
                         _select(details.localPosition.dx, constraints.maxWidth),
                     onHorizontalDragUpdate: (details) =>
                         _select(details.localPosition.dx, constraints.maxWidth),
-                    child: _Reveal(
+                    child: Reveal(
                       builder: (context, progress) => CustomPaint(
                         size: Size(constraints.maxWidth, 132),
                         painter: _HoursPainter(
@@ -849,7 +495,7 @@ class _Breakdown extends StatelessWidget {
       decoration: cardSurface,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: _Reveal(
+        child: Reveal(
           builder: (context, progress) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

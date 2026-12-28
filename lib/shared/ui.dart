@@ -1154,6 +1154,229 @@ class AppDropdownField<T> extends StatelessWidget {
   );
 }
 
+/// Menjalankan animasi 0 → 1 saat widget pertama kali masuk layar, bukan saat
+/// halaman dibuka, agar grafik di bawah lipatan tetap terlihat tumbuh.
+class Reveal extends StatefulWidget {
+  const Reveal({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, double progress) builder;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  ScrollPosition? _position;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _position?.removeListener(_check);
+    _position = Scrollable.maybeOf(context)?.position;
+    _position?.addListener(_check);
+    if (MediaQuery.disableAnimationsOf(context)) _animation.value = 1;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (!mounted || !_animation.isDismissed) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    if (top < MediaQuery.sizeOf(context).height - 90) _animation.forward();
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_check);
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _animation,
+    builder: (context, _) => widget.builder(
+      context,
+      Curves.easeOutCubic.transform(_animation.value),
+    ),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.slices, required this.progress});
+
+  final List<({Color color, int value})> slices;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintRing(
+    canvas,
+    size,
+    slices: slices,
+    progress: progress,
+    track: Colors.white.withValues(alpha: 0.16),
+  );
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress || old.slices != slices;
+}
+
+/// Kartu donat: satu-satunya bentuk grafik lingkaran di Beranda dan tab
+/// Pinjam. Bidang biru, cincin di kiri, legenda berangka di kanan.
+class RingCard extends StatelessWidget {
+  const RingCard({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.caption,
+    required this.slices,
+    this.figures = const [],
+  });
+
+  final String title;
+
+  /// Angka di tengah cincin, dengan [caption] di bawahnya.
+  final int value;
+  final String caption;
+  final List<({String label, Color color, int value})> slices;
+
+  /// Angka pendamping di bawah garis.
+  final List<({String label, int value})> figures;
+
+  Widget _ring() => Semantics(
+    label: '$title: $value $caption',
+    excludeSemantics: true,
+    child: SizedBox.square(
+      dimension: 112,
+      child: Reveal(
+        builder: (context, progress) => CustomPaint(
+          painter: _RingPainter(
+            slices: [
+              for (final slice in slices)
+                (color: slice.color, value: slice.value),
+            ],
+            progress: progress,
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CountUp(
+                  value,
+                  style: AppText.figure.copyWith(
+                    color: Colors.white,
+                    fontSize: 30,
+                    height: 1.1,
+                  ),
+                ),
+                Text(
+                  caption,
+                  style: AppText.meta.copyWith(color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _legend() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: AppText.section.copyWith(color: Colors.white)),
+      const SizedBox(height: 6),
+      for (final slice in slices)
+        Padding(
+          key: ValueKey('ring-${slice.label}'),
+          padding: const EdgeInsets.only(top: 4),
+          child: MergeSemantics(
+            child: Row(
+              spacing: 8,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: slice.color,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const SizedBox.square(dimension: 10),
+                ),
+                Expanded(
+                  child: Text(
+                    slice.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.meta.copyWith(color: Colors.white),
+                  ),
+                ),
+                Text(
+                  '${slice.value}',
+                  style: AppText.action.copyWith(color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _figure(String label, int value) => Expanded(
+    child: MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$value',
+            style: AppText.figure.copyWith(color: Colors.white, fontSize: 26),
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: AppText.meta.copyWith(color: Colors.white)),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: deepFill(blue),
+    elevation: cardElevation,
+    shadowColor: cardShadow,
+    shape: raisedShape(AppRadius.overview),
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Server bisa tidak mengirim hitungan per status.
+          if (slices.isNotEmpty)
+            Row(
+              spacing: 16,
+              children: [
+                _ring(),
+                Expanded(child: _legend()),
+              ],
+            ),
+          if (figures.isNotEmpty) ...[
+            if (slices.isNotEmpty)
+              Divider(height: 28, color: Colors.white.withValues(alpha: 0.24)),
+            Row(
+              children: [
+                for (final figure in figures)
+                  _figure(figure.label, figure.value),
+              ],
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
 /// Tombol plus bulat di kanan bawah: Beranda, tab Tiket, dan tab Pinjam.
 class AddButton extends StatelessWidget {
   const AddButton({

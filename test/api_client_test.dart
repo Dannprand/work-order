@@ -244,7 +244,7 @@ void main() {
       expect(stats.total, 8);
       expect(stats.untaken, 1);
       expect(stats.hours[8], 3);
-      expect(stats.loans, [(label: 'Menunggu persetujuan', value: 1)]);
+      expect(stats.loans, [(label: 'Menunggu', value: 1)]);
       expect(stats.itAssets, [(label: 'Total', value: 9)]);
       expect(stats.facilityJobs, [(label: 'Masih terbuka', value: 4)]);
     });

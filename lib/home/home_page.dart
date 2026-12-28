@@ -154,8 +154,7 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 16),
                         RequestSummary(
                           key: const ValueKey('my-ticket-overview'),
-                          personal: true,
-                          heading: _dateHeading('Tiket saya'),
+                          heading: _dateHeading('Total tiket'),
                           total: controller.requests.length,
                           counts: controller.requestCounts,
                           onStatus: (status) => onNavigate(1, filter: status),
@@ -285,16 +284,16 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
 
-                      // Staf dan Super Admin: statistik unit dari server.
-                      // Pemohon: dari tiket dan pinjamannya sendiri.
                       const SizedBox(height: 24),
-                      _inset(
-                        KeyedSubtree(
-                          key: _statistics,
-                          child: controller.isStaff
-                              ? DashboardSection(controller: controller)
-                              : MyStatistics(controller: controller),
-                        ),
+                      Column(
+                        key: _statistics,
+                        spacing: 24,
+                        children: [
+                          // Statistik unit dari server (staf dan Super Admin).
+                          if (controller.isStaff)
+                            _inset(DashboardSection(controller: controller)),
+                          _inset(MyStatistics(controller: controller)),
+                        ],
                       ),
                     ],
                   ),
