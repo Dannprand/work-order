@@ -117,6 +117,7 @@ class HelpdeskController extends ChangeNotifier {
             'Unit lain';
 
   bool isMyRequest(HelpdeskTicket ticket) =>
+      ticket.requesterId == userId ||
       requests.any((request) => request.key == ticket.key);
 
   /// Pilihan jenis pekerjaan, lingkup, lantai, dan inventaris dari daftar
@@ -252,7 +253,9 @@ class HelpdeskController extends ChangeNotifier {
               unitName: _facilityName,
             )
             case final job
-            when job.status == TicketStatus.open ||
+            // Laporan saya sendiri dikerjakan rekan, seperti tiket.
+            when (job.status == TicketStatus.open &&
+                    job.requesterId != userId) ||
                 job.assigneeIds.contains(userId))
           job,
     ];
@@ -327,6 +330,7 @@ class HelpdeskController extends ChangeNotifier {
           assigneeIds: parsed.assigneeIds,
           assignedStaff: parsed.assignedStaff,
           unitId: parsed.unitId,
+          requesterId: parsed.requesterId,
           requestedBy: parsed.requestedBy,
           createdAt: parsed.createdAt,
           attachments: parsed.attachments,
@@ -415,10 +419,12 @@ class HelpdeskController extends ChangeNotifier {
       };
 
   /// Rekan yang bisa ditambahkan atau menerima pengalihan: staf unit tiket yang belum ikut
-  /// menangani. Staf tanpa unit yang diketahui tetap ditawarkan.
+  /// menangani. Staf tanpa unit yang diketahui tetap ditawarkan. Pengirim
+  /// tidak ditawarkan: ia tidak boleh menangani tiketnya sendiri.
   List<StaffMember> colleaguesFor(HelpdeskTicket ticket) => [
     for (final member in staffFromMetadata(_metadata))
       if (member.id != userId &&
+          member.id != ticket.requesterId &&
           !ticket.assigneeIds.contains(member.id) &&
           (member.unitIds.isEmpty ||
               ticket.unitId == null ||
@@ -426,6 +432,21 @@ class HelpdeskController extends ChangeNotifier {
         member,
   ];
 
+  /// Petugas lain di tiket yang bisa dikeluarkan tanpa pengganti. Hanya
+  /// untuk Super Admin; tempat sendiri dilepas lewat [releaseTicket].
+  List<StaffMember> removableStaff(HelpdeskTicket ticket) =>
+      isSuperAdmin && managesTicket(ticket)
+      ? [
+          for (final person in ticket.assignedStaff)
+            if (person.id != userId) person,
+        ]
+      : const [];
+
+  Future<String?> removeStaff(HelpdeskTicket ticket, StaffMember person) =>
+      _act(ticket, api.releaseTicket(ticket.id, userId: person.id));
+
+  /// Rekan menjadi petugas tiket. Pada tiket Terbuka, ia petugas pertama dan
+  /// status menjadi Diproses.
   Future<String?> addColleague(HelpdeskTicket ticket, StaffMember colleague) =>
       _act(ticket, api.assignTicket(ticket.id, colleague.id));
 

@@ -117,33 +117,22 @@ class _RequestListPageState extends State<_RequestListPage> {
     ),
   );
 
-  Widget _searchFilterBar() => Row(
-    spacing: 8,
-    children: [
-      Expanded(
-        child: SearchFilterBar(
-          controller: _searchController,
-          hint: _isAssigned
-              ? 'Cari judul atau pengirim'
-              : 'Cari judul atau petugas',
-          fieldKey: const ValueKey('request-search-field'),
-          filterKey: const ValueKey('request-filter-button'),
-          filterTooltip: _isAssigned
-              ? 'Filter tugas'
-              : 'Filter status dan kategori',
-          accent: _pageAccent,
-          activeFilters: _filter.labels.length,
-          onChanged: (value) => setState(() => _searchQuery = value),
-          onCleared: () => setState(() => _searchQuery = ''),
-          onFilter: _openFilters,
-        ),
-      ),
-      RequestCountButton(
-        tickets: _tickets,
-        noun: _isAssigned ? 'tugas' : 'tiket',
-        accent: _pageAccent,
-      ),
-    ],
+  Widget _searchFilterBar() => SearchFilterBar(
+    controller: _searchController,
+    hint: _isAssigned ? 'Cari judul atau pengirim' : 'Cari judul atau petugas',
+    fieldKey: const ValueKey('request-search-field'),
+    filterKey: const ValueKey('request-filter-button'),
+    filterTooltip: _isAssigned ? 'Filter tugas' : 'Filter status dan kategori',
+    accent: _pageAccent,
+    activeFilters: _filter.labels.length,
+    onChanged: (value) => setState(() => _searchQuery = value),
+    onCleared: () => setState(() => _searchQuery = ''),
+    onFilter: _openFilters,
+    action: RequestCountButton(
+      tickets: _tickets,
+      noun: _isAssigned ? 'tugas' : 'tiket',
+      accent: _pageAccent,
+    ),
   );
 
   /// Keterangan filter aktif, agar daftar yang tersaring tidak membingungkan.

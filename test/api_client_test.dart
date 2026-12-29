@@ -205,6 +205,16 @@ void main() {
         note('released', 'Budi • back to the open queue'),
         'Kembali ke antrean terbuka',
       );
+      String title(String detail) => eventsFromJson([
+        {
+          'action': 'released',
+          'detail': detail,
+          'user': {'id': 5, 'name': 'Budi'},
+        },
+      ], api).single.title;
+      expect(title('Budi'), 'Petugas melepas tugas');
+      expect(title('back to the open queue'), 'Petugas melepas tugas');
+      expect(title('Sari • back to the open queue'), 'Petugas dikeluarkan');
       expect(note('assigned', 'Assigned to: Sari'), 'Ditugaskan ke Sari');
       expect(note('assigned', 'Assigned to: Budi'), null);
       expect(note('note', 'Budi'), 'Budi');

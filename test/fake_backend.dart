@@ -13,6 +13,7 @@ class FakeBackend {
     this.role = 'staff',
     this.departmentId = 1,
     int extraAssigned = 0,
+    this.extraStaff = const [],
   }) {
     _seed(extraAssigned);
   }
@@ -22,6 +23,20 @@ class FakeBackend {
   static const token = 'test-token';
 
   final String role;
+
+  /// Nama staf ICT tambahan (id 50 dan seterusnya), untuk daftar panjang.
+  final List<String> extraStaff;
+
+  List<Map<String, dynamic>> get _staff => [
+    ...metadata['staff']! as List<Map<String, dynamic>>,
+    for (final (index, name) in extraStaff.indexed)
+      {
+        'id': 50 + index,
+        'name': name,
+        'role': 'staff',
+        'unit_ids': [1],
+      },
+  ];
 
   /// 1 = ICT, 8 = Building & Facility (lihat `metadata`).
   final int departmentId;
@@ -905,6 +920,7 @@ class FakeBackend {
         // Seperti server: akses Building & Facility ditentukan per user.
         return _json({
           ...metadata,
+          'staff': _staff,
           'facility_access': role == 'super_admin' || departmentId == 8,
         });
       case ('GET', 'my-requests', 1):
@@ -1019,9 +1035,7 @@ class FakeBackend {
             },
           }, 422);
         }
-        final to = (metadata['staff'] as List).firstWhere(
-          (s) => s['id'] == body['to_user_id'],
-        );
+        final to = _staff.firstWhere((s) => s['id'] == body['to_user_id']);
         ticket['assignees'] = [
           for (final a in assignees)
             if (a['id'] == from) {'id': to['id'], 'name': to['name']} else a,
@@ -1066,23 +1080,43 @@ class FakeBackend {
           ...ticket['assignees'] as List,
           {
             'id': body['assignee_id'],
-            'name': adminUsers[body['assignee_id']]!['name'],
+            'name': _staff.firstWhere(
+              (s) => s['id'] == body['assignee_id'],
+            )['name'],
           },
         ];
         ticket['status'] = 'in_progress';
+        final self = body['assignee_id'] == 1;
         (activities[id] ??= []).insert(0, {
-          'action': 'taken',
+          'action': self ? 'taken' : 'assigned',
+          if (!self)
+            'detail':
+                'Assigned to: ${_staff.firstWhere((s) => s['id'] == body['assignee_id'])['name']}',
           'user': {'id': 1, 'name': 'Staf Helpdesk'},
           'created_at': DateTime.now().toUtc().toIso8601String(),
         });
         return _json(ticket);
       case ('POST', 'tickets', 3) when segments[2] == 'release':
         final ticket = tickets[id]!;
+        final leaving = body['user_id'] ?? 1;
+        if (leaving != 1 && role != 'super_admin') {
+          return _json({'message': 'This action is unauthorized.'}, 403);
+        }
         ticket['assignees'] = [
           for (final a in ticket['assignees'] as List)
-            if (a['id'] != 1) a,
+            if (a['id'] != leaving) a,
         ];
-        if ((ticket['assignees'] as List).isEmpty) ticket['status'] = 'open';
+        final empty = (ticket['assignees'] as List).isEmpty;
+        if (empty) ticket['status'] = 'open';
+        (activities[id] ??= []).insert(0, {
+          'action': 'released',
+          'detail': [
+            _staff.firstWhere((s) => s['id'] == leaving)['name'],
+            if (empty) 'back to the open queue',
+          ].join(' • '),
+          'user': {'id': 1, 'name': 'Staf Helpdesk'},
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
         return _json(ticket);
       case ('PATCH', 'tickets', 3) when segments[2] == 'status':
         tickets[id]!['status'] = body['status'];
@@ -1099,7 +1133,10 @@ class FakeBackend {
         final q = (query['q'] ?? '').toLowerCase();
         final visible = [
           for (final job in jobs.values)
-            if (_isFacility || job['requester']['id'] == 1) job,
+            if (_isFacility ||
+                role == 'super_admin' ||
+                (job['requester']?['id'] ?? job['requester_id']) == 1)
+              job,
         ];
         final rows = [
           for (final job in visible)

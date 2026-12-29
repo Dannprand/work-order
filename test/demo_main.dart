@@ -21,6 +21,14 @@ void main() {
     },
     departmentId: demo == 'building' ? 8 : 1,
     extraAssigned: 6,
+    extraStaff: [
+      'Agus Salim',
+      'Dewi Anggraini',
+      'Fajar Nugroho',
+      'Hendra Gunawan',
+      'Lina Marlina',
+      'Yusuf Hakim',
+    ],
   );
   runApp(MyApp(api: backend.client()));
 }

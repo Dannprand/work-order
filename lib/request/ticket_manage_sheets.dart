@@ -4,6 +4,7 @@ import '../shared/helpdesk_controller.dart';
 import '../shared/processing_loading.dart';
 import '../shared/ui.dart';
 import 'request_model.dart';
+import 'staff_picker.dart';
 
 /// Prioritas yang bisa dipilih untuk tiket. "Pengembangan" khusus work order.
 const ticketPriorities = [
@@ -12,6 +13,29 @@ const ticketPriorities = [
   Urgency.high,
   Urgency.urgent,
 ];
+
+/// Aksi yang menempel di bawah lembar, dengan pesan kesalahan di atasnya
+/// supaya tetap terlihat saat daftar petugas panjang.
+Widget _sheetAction(
+  String label,
+  VoidCallback? onPressed, {
+  String? error,
+  Color? color,
+}) => Column(
+  mainAxisSize: MainAxisSize.min,
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    if (error != null) ...[
+      Text(error, style: AppText.meta.copyWith(color: danger)),
+      const SizedBox(height: 10),
+    ],
+    FilledButton(
+      onPressed: onPressed,
+      style: primaryButton(color),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
+  ],
+);
 
 /// Mengalihkan tempat di tiket kepada rekan. Super Admin bisa memilih
 /// tempat siapa yang dialihkan. Mengembalikan nama penerima bila berhasil.
@@ -87,28 +111,6 @@ class _TicketTransferSheetState extends State<TicketTransferSheet> {
     child: Text(label, style: AppText.label),
   );
 
-  Widget _choices(
-    List<StaffMember> people,
-    StaffMember? selected,
-    ValueChanged<StaffMember> onSelected, {
-    String Function(StaffMember)? labelOf,
-  }) => Wrap(
-    spacing: 8,
-    runSpacing: 0,
-    children: [
-      for (final person in people)
-        FilterChoiceChip(
-          key: ValueKey('transfer-person-${person.id}'),
-          label: labelOf?.call(person) ?? person.name,
-          selected: selected?.id == person.id,
-          onSelected: () => setState(() {
-            onSelected(person);
-            _error = null;
-          }),
-        ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     final userId = widget.controller.userId;
@@ -119,18 +121,29 @@ class _TicketTransferSheetState extends State<TicketTransferSheet> {
           : 'Tempat petugas di ${widget.ticket.number} diserahkan kepada '
                 'rekan lain.',
       surfaceKey: const ValueKey('ticket-transfer-sheet'),
+      // Nama disebut di tombol, karena pilihan bisa tersembunyi oleh
+      // pencarian.
+      footer: _sheetAction(
+        _to == null ? 'Alihkan tiket' : 'Alihkan ke ${_to!.name}',
+        _colleagues.isEmpty ? null : _save,
+        error: _error,
+      ),
       children: [
         if (_choosesFrom) ...[
           _section('Tempat yang dialihkan'),
-          _choices(
-            widget.ticket.assignedStaff,
-            _from ??
+          StaffPicker(
+            keyPrefix: 'transfer-from',
+            people: widget.ticket.assignedStaff,
+            selected:
+                _from ??
                 widget.ticket.assignedStaff
                     .where((person) => person.id == userId)
                     .firstOrNull,
-            (person) => _from = person,
-            labelOf: (person) =>
-                person.id == userId ? '${person.name} (saya)' : person.name,
+            ownId: userId,
+            onSelected: (person) => setState(() {
+              _from = person;
+              _error = null;
+            }),
           ),
           const SizedBox(height: 16),
         ],
@@ -141,7 +154,16 @@ class _TicketTransferSheetState extends State<TicketTransferSheet> {
             style: AppText.meta,
           )
         else
-          _choices(_colleagues, _to, (person) => _to = person),
+          StaffPicker(
+            keyPrefix: 'transfer-person',
+            searchable: true,
+            people: _colleagues,
+            selected: _to,
+            onSelected: (person) => setState(() {
+              _to = person;
+              _error = null;
+            }),
+          ),
         const SizedBox(height: 16),
         TextField(
           controller: _note,
@@ -151,23 +173,13 @@ class _TicketTransferSheetState extends State<TicketTransferSheet> {
           textCapitalization: TextCapitalization.sentences,
           decoration: fieldStyle('Catatan untuk rekan (opsional)'),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 10),
-          Text(_error!, style: AppText.meta.copyWith(color: danger)),
-        ],
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _colleagues.isEmpty ? null : _save,
-          style: primaryButton(),
-          child: const Text('Alihkan tiket'),
-        ),
       ],
     );
   }
 }
 
-/// Menambah rekan sebagai petugas kedua dan seterusnya. Mengembalikan nama
-/// rekan bila berhasil.
+/// Menunjuk rekan pada tiket Terbuka, atau menambahnya sebagai petugas
+/// berikutnya. Mengembalikan nama rekan bila berhasil.
 class TicketAddColleagueSheet extends StatefulWidget {
   const TicketAddColleagueSheet({
     super.key,
@@ -187,6 +199,7 @@ class _TicketAddColleagueSheetState extends State<TicketAddColleagueSheet> {
   late final List<StaffMember> _colleagues = widget.controller.colleaguesFor(
     widget.ticket,
   );
+  late final bool _isOpen = widget.ticket.status == TicketStatus.open;
   StaffMember? _selected;
   String? _error;
 
@@ -214,36 +227,98 @@ class _TicketAddColleagueSheetState extends State<TicketAddColleagueSheet> {
 
   @override
   Widget build(BuildContext context) => SheetFrame(
-    title: 'Tambah rekan',
-    subtitle: 'Rekan ikut menangani ${widget.ticket.number}.',
+    title: _isOpen ? 'Tunjuk rekan' : 'Tambah rekan',
+    subtitle: _isOpen
+        ? 'Rekan langsung menangani ${widget.ticket.number}.'
+        : 'Rekan ikut menangani ${widget.ticket.number}.',
+    footer: _sheetAction(
+      switch ((_isOpen, _selected?.name)) {
+        (true, null) => 'Tunjuk',
+        (true, final name) => 'Tunjuk $name',
+        (false, null) => 'Tambahkan',
+        (false, final name) => 'Tambahkan $name',
+      },
+      _colleagues.isEmpty ? null : _save,
+      error: _error,
+    ),
     children: [
       if (_colleagues.isEmpty)
         Text('Belum ada rekan lain di unit ini.', style: AppText.meta)
       else
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final person in _colleagues)
-              FilterChoiceChip(
-                key: ValueKey('add-person-${person.id}'),
-                label: person.name,
-                selected: _selected?.id == person.id,
-                onSelected: () => setState(() {
-                  _selected = person;
-                  _error = null;
-                }),
-              ),
-          ],
+        StaffPicker(
+          keyPrefix: 'add-person',
+          searchable: true,
+          people: _colleagues,
+          selected: _selected,
+          onSelected: (person) => setState(() {
+            _selected = person;
+            _error = null;
+          }),
         ),
-      if (_error != null) ...[
-        const SizedBox(height: 10),
-        Text(_error!, style: AppText.meta.copyWith(color: danger)),
-      ],
-      const SizedBox(height: 16),
-      FilledButton(
-        onPressed: _colleagues.isEmpty ? null : _save,
-        style: primaryButton(),
-        child: const Text('Tambahkan'),
+    ],
+  );
+}
+
+/// Mengeluarkan satu petugas tanpa pengganti (Super Admin). Mengembalikan
+/// nama petugas bila berhasil.
+class TicketRemoveStaffSheet extends StatefulWidget {
+  const TicketRemoveStaffSheet({
+    super.key,
+    required this.controller,
+    required this.ticket,
+  });
+
+  final HelpdeskController controller;
+  final HelpdeskTicket ticket;
+
+  @override
+  State<TicketRemoveStaffSheet> createState() => _TicketRemoveStaffSheetState();
+}
+
+class _TicketRemoveStaffSheetState extends State<TicketRemoveStaffSheet> {
+  late final List<StaffMember> _people = widget.controller.removableStaff(
+    widget.ticket,
+  );
+  late StaffMember? _selected = _people.length == 1 ? _people.first : null;
+  String? _error;
+
+  Future<void> _save() async {
+    final person = _selected;
+    if (person == null) {
+      setState(() => _error = 'Pilih satu petugas.');
+      return;
+    }
+    String? error;
+    await ProcessingActions.run(
+      context,
+      () async =>
+          error = await widget.controller.removeStaff(widget.ticket, person),
+    );
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.pop(context, person.name);
+    } else {
+      setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetFrame(
+    title: 'Keluarkan petugas',
+    subtitle: widget.ticket.assigneeIds.length == 1
+        ? 'Tidak ada petugas lain, jadi ${widget.ticket.number} kembali '
+              'Terbuka.'
+        : 'Petugas lain tetap menangani ${widget.ticket.number}.',
+    footer: _sheetAction('Keluarkan', _save, error: _error, color: danger),
+    children: [
+      StaffPicker(
+        keyPrefix: 'remove-person',
+        people: _people,
+        selected: _selected,
+        onSelected: (person) => setState(() {
+          _selected = person;
+          _error = null;
+        }),
       ),
     ],
   );

@@ -105,6 +105,13 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
     }
   }
 
+  Future<void> _export() => downloadAndShare(
+    context,
+    () => _controller.exportFacilityJobs(_query, _filter),
+    fallbackName: 'work-order-building-facility.csv',
+    mimeType: 'text/csv',
+  );
+
   Future<void> _openFilter() async {
     final filter = await showSheet<FacilityJobFilter>(
       context,
@@ -156,17 +163,7 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
       ];
     }
     return [
-      ResultCountRow(
-        'Menampilkan ${_rows.length} dari $_total work order',
-        action: exportCsvButton(
-          () => downloadAndShare(
-            context,
-            () => _controller.exportFacilityJobs(_query, _filter),
-            fallbackName: 'work-order-building-facility.csv',
-            mimeType: 'text/csv',
-          ),
-        ),
-      ),
+      ResultCountRow('Menampilkan ${_rows.length} dari $_total work order'),
       for (final (index, job) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         TicketCard(ticket: job, assignedView: true, onTap: () => _open(job)),
@@ -194,12 +191,13 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
           children: [
             SearchFilterBar(
               controller: _search,
-              hint: 'Cari nomor, deskripsi, lokasi',
+              hint: 'Cari work order',
               onSubmitted: (_) => _load(),
               onCleared: _load,
               onFilter: _openFilter,
               filterTooltip: 'Filter work order',
               activeFilters: active,
+              action: exportCsvButton(_rows.isEmpty ? null : _export),
             ),
             const SizedBox(height: 14),
             ..._results(),

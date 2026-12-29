@@ -846,7 +846,7 @@ InputDecoration searchFieldStyle(
   hintText: hint,
   hintStyle: AppText.bodySmall.copyWith(color: muted),
   prefixIcon: Icon(Icons.search_rounded, size: 20, color: muted),
-  prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 46),
+  prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 48),
   suffixIcon: suffixIcon,
   filled: true,
   fillColor: fieldFill,
@@ -863,6 +863,54 @@ OutlineInputBorder _searchBorder(BorderSide side) => OutlineInputBorder(
   borderRadius: BorderRadius.circular(24),
   borderSide: side,
 );
+
+/// Tombol ikon bulat di samping kolom cari (filter, ringkasan, ekspor).
+/// Terisi warna aksen bila [active].
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton({
+    super.key,
+    this.surfaceKey,
+    this.buttonKey,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.active = false,
+    this.accent,
+  });
+
+  /// Kunci bidang bulatnya, tempat warna aktif berada.
+  final Key? surfaceKey;
+  final Key? buttonKey;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool active;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = this.accent ?? accentBlue;
+    return Container(
+      key: surfaceKey,
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: active ? accent : mist,
+        shape: BoxShape.circle,
+        border: Border.all(color: glassRim),
+        boxShadow: softShadows,
+      ),
+      child: IconButton(
+        key: buttonKey,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 21),
+        color: active ? onColor(accent) : accent,
+        disabledColor: muted.withValues(alpha: 0.5),
+      ),
+    );
+  }
+}
 
 /// Tombol filter bulat; terisi warna aksen selama ada filter aktif.
 class FilterButton extends StatelessWidget {
@@ -884,26 +932,16 @@ class FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = this.accent ?? accentBlue;
     final active = activeFilters > 0;
-    return Container(
-      key: surfaceKey,
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: active ? accent : mist,
-        shape: BoxShape.circle,
-        border: Border.all(color: glassRim),
-        boxShadow: softShadows,
-      ),
-      child: Semantics(
-        value: active ? '$activeFilters filter aktif' : null,
-        child: IconButton(
-          tooltip: tooltip,
-          onPressed: onPressed,
-          icon: const Icon(Icons.tune_rounded, size: 21),
-          color: active ? onColor(accent) : accent,
-        ),
+    return Semantics(
+      value: active ? '$activeFilters filter aktif' : null,
+      child: RoundIconButton(
+        surfaceKey: surfaceKey,
+        icon: Icons.tune_rounded,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        active: active,
+        accent: accent,
       ),
     );
   }
@@ -926,7 +964,11 @@ class SearchFilterBar extends StatelessWidget {
     this.fieldKey,
     this.filterKey,
     this.filterTooltip = 'Filter',
+    this.action,
   });
+
+  /// Tombol bulat tambahan di kanan filter, misalnya [exportCsvButton].
+  final Widget? action;
 
   final TextEditingController controller;
   final String hint;
@@ -986,6 +1028,7 @@ class SearchFilterBar extends StatelessWidget {
           activeFilters: activeFilters,
           accent: accent,
         ),
+        if (action case final action?) ...[const SizedBox(width: 8), action],
       ],
     );
   }
@@ -1083,35 +1126,24 @@ class FilterSheetActions extends StatelessWidget {
   );
 }
 
-/// Baris jumlah hasil, dengan aksi kecil opsional di kanan (misalnya ekspor).
+/// Baris jumlah hasil di atas daftar.
 class ResultCountRow extends StatelessWidget {
-  const ResultCountRow(this.text, {super.key, this.action});
+  const ResultCountRow(this.text, {super.key});
 
   final String text;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: Row(
-      children: [
-        Expanded(child: Text(text, style: AppText.meta)),
-        ?action,
-      ],
-    ),
+    child: Text(text, style: AppText.meta),
   );
 }
 
-/// Aksi teks kecil di [ResultCountRow].
-Widget exportCsvButton(VoidCallback? onPressed) => TextButton.icon(
+/// Ekspor CSV di [SearchFilterBar]; mati selama tidak ada yang bisa diekspor.
+Widget exportCsvButton(VoidCallback? onPressed) => RoundIconButton(
+  icon: Icons.file_download_outlined,
+  tooltip: 'Ekspor CSV',
   onPressed: onPressed,
-  style: TextButton.styleFrom(
-    foregroundColor: accentBlue,
-    minimumSize: const Size(0, 40),
-    textStyle: AppText.action,
-  ),
-  icon: const Icon(Icons.ios_share_rounded, size: 18),
-  label: const Text('Ekspor CSV'),
 );
 
 /// Pilihan tarik-turun yang serupa dengan isian teks.

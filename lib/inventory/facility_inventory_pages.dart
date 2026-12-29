@@ -177,10 +177,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
       ];
     }
     return [
-      ResultCountRow(
-        'Menampilkan ${_rows.length} dari $_total barang',
-        action: exportCsvButton(_export),
-      ),
+      ResultCountRow('Menampilkan ${_rows.length} dari $_total barang'),
       for (final (index, asset) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         RecordCard(
@@ -225,13 +222,14 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
               children: [
                 SearchFilterBar(
                   controller: _search,
-                  hint: 'Cari no. inventaris atau nama',
+                  hint: 'Cari nama atau nomor',
                   onSubmitted: (_) => _load(),
                   onCleared: _load,
                   onFilter: _openFilter,
                   filterKey: const ValueKey('facility-filter-button'),
                   filterTooltip: 'Filter inventaris',
                   activeFilters: _filter.activeCount,
+                  action: exportCsvButton(_rows.isEmpty ? null : _export),
                 ),
                 const SizedBox(height: 14),
                 ..._results(),

@@ -165,7 +165,7 @@ Map<String, String> _customFields(Object? value) {
 int? ticketRequesterId(Json json) =>
     switch (json['requester'] ?? json['user']) {
       final Map<String, dynamic> person => _int(person['id']),
-      _ => null,
+      _ => _int(json['requester_id']),
     };
 
 /// Tiket (`kind = support` atau `loan`).
@@ -203,6 +203,7 @@ HelpdeskTicket ticketFromJson(
       final Map<String, dynamic> unit => _int(unit['id']),
       _ => _int(json['unit_id']),
     },
+    requesterId: ticketRequesterId(json),
     requestedBy: _name(requester) ?? '-',
     createdAt: _date(json['created_at']),
     attachments: _images(json['attachments'], api),
@@ -397,6 +398,7 @@ HelpdeskTicket facilityJobFromJson(
         : unitName,
     assignee: assignee ?? unassigned,
     assigneeIds: [?_int((json['assignee'] as Map?)?['id'])],
+    requesterId: ticketRequesterId(json),
     requestedBy: _name(requester) ?? '-',
     createdAt: _date(json['created_at']),
     attachments: _images(json['photos'], api),
@@ -458,6 +460,15 @@ String? _staffDetail(String? detail, String? actor) {
   return parts.isEmpty ? null : parts.join(' • ');
 }
 
+/// Petugas dikeluarkan orang lain: `detail` diawali nama selain pelakunya.
+bool _removedByOther(String? detail, String? actor) {
+  final person = detail?.split(' • ').first;
+  return person != null &&
+      actor != null &&
+      person != actor &&
+      person != 'back to the open queue';
+}
+
 /// Aktivitas tiket atau work order, urut dari yang terlama. Kejadian
 /// pembuatan dilewati karena [HelpdeskTicket.history] sudah mengawalinya.
 List<TicketEvent> eventsFromJson(Object? activities, ApiClient api) {
@@ -501,6 +512,8 @@ List<TicketEvent> eventsFromJson(Object? activities, ApiClient api) {
         'joined' => 'Petugas bergabung',
         'assigned' => 'Petugas ditambahkan',
         'transferred' => 'Tugas dialihkan',
+        'released' when _removedByOther(rawDetail, actor) =>
+          'Petugas dikeluarkan',
         'released' => 'Petugas melepas tugas',
         'priority' => 'Prioritas diubah: ${urgencyFromApi(to).label}',
         'status' when unknownStatus => 'Status diperbarui',

@@ -110,6 +110,7 @@ class HelpdeskTicket {
     this.assigneeIds = const [],
     this.assignedStaff = const [],
     this.unitId,
+    this.requesterId,
     this.category,
     this.location = '',
     this.urgency = Urgency.normal,
@@ -137,6 +138,9 @@ class HelpdeskTicket {
 
   /// Unit tujuan tiket, untuk menyaring rekan penerima pengalihan.
   final int? unitId;
+
+  /// Akun pengirim; ia tidak boleh menjadi petugas tiketnya sendiri.
+  final int? requesterId;
   final String requestedBy;
   final DateTime createdAt;
   final List<TicketAttachment> attachments;

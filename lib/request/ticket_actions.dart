@@ -38,6 +38,8 @@ class TicketActions extends StatelessWidget {
 
   Color get _accent => perspectiveColor(isAssignedTask);
 
+  bool get _isMyRequest => controller.isMyRequest(ticket);
+
   /// Work order Building & Facility tidak punya chat.
   bool get _hasChat => !ticket.isFacility;
 
@@ -77,6 +79,14 @@ class TicketActions extends StatelessWidget {
                 subtitle: 'Saat ini: ${ticket.urgency.label}',
                 onTap: () => Navigator.pop(context, 'priority'),
               ),
+              if (controller.removableStaff(ticket).isNotEmpty)
+                PanelRow(
+                  icon: Icons.person_remove_outlined,
+                  iconColor: danger,
+                  title: 'Keluarkan petugas',
+                  subtitle: 'Tanpa pengganti',
+                  onTap: () => Navigator.pop(context, 'remove'),
+                ),
             ],
           ),
         ],
@@ -116,7 +126,27 @@ class TicketActions extends StatelessWidget {
         if (urgency != null && context.mounted) {
           showMessage(context, 'Prioritas diubah: ${urgency.label}.');
         }
+      case 'remove':
+        final removed = await showSheet<String>(
+          context,
+          TicketRemoveStaffSheet(controller: controller, ticket: ticket),
+        );
+        if (removed != null && context.mounted) {
+          showMessage(context, '$removed dikeluarkan dari ${ticket.number}.');
+        }
     }
+  }
+
+  /// Menyerahkan tiket Terbuka langsung kepada rekan. Tiketnya keluar dari
+  /// antrean saya, jadi halaman detail ditutup.
+  Future<void> _appoint(BuildContext context) async {
+    final name = await showSheet<String>(
+      context,
+      TicketAddColleagueSheet(controller: controller, ticket: ticket),
+    );
+    if (name == null || !context.mounted) return;
+    showMessage(context, '$name ditunjuk menangani ${ticket.number}.');
+    Navigator.pop(context);
   }
 
   Future<void> _run(
@@ -301,6 +331,8 @@ class TicketActions extends StatelessWidget {
     }
     final handles = controller.handlesFacilityJob(ticket);
     return switch (ticket.status) {
+      // Pengirim tidak mengerjakan laporannya sendiri.
+      TicketStatus.open when _isMyRequest => const [],
       TicketStatus.open => [
         primary(
           'Ambil work order',
@@ -360,7 +392,11 @@ class TicketActions extends StatelessWidget {
     if (isAssignedTask) {
       final isMine = ticket.assigneeIds.contains(controller.userId);
       return switch (ticket.status) {
+        // Pengirim tidak menangani tiketnya sendiri.
+        TicketStatus.open when _isMyRequest => const [],
         TicketStatus.open => [
+          if (controller.colleaguesFor(ticket).isNotEmpty)
+            secondary('Tunjuk rekan', () => _appoint(context)),
           primary(
             'Ambil tugas',
             () => _run(context, () => controller.takeTicket(ticket)),
@@ -374,7 +410,8 @@ class TicketActions extends StatelessWidget {
           primary('Selesaikan', () => _complete(context)),
         ],
         // Tiket penuh: server menolak petugas tambahan.
-        TicketStatus.active when !controller.hasRoom(ticket) => const [],
+        TicketStatus.active when _isMyRequest || !controller.hasRoom(ticket) =>
+          const [],
         TicketStatus.active => [
           primary(
             'Ikut menangani',
