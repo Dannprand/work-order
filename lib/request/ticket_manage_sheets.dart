@@ -370,21 +370,16 @@ class _TicketPrioritySheetState extends State<TicketPrioritySheet> {
     subtitle: 'Saat ini: ${widget.ticket.urgency.label}',
     surfaceKey: const ValueKey('ticket-priority-sheet'),
     children: [
-      Wrap(
-        spacing: 8,
-        runSpacing: 0,
-        children: [
-          for (final urgency in ticketPriorities)
-            FilterChoiceChip(
-              key: ValueKey('priority-${urgency.name}'),
-              label: urgency.label,
-              selected: _value == urgency,
-              onSelected: () => setState(() {
-                _value = urgency;
-                _error = null;
-              }),
-            ),
-        ],
+      AppDropdownField<Urgency>(
+        key: const ValueKey('priority-field'),
+        label: 'Prioritas',
+        items: ticketPriorities,
+        initialValue: _value,
+        itemLabel: (urgency) => urgency.label,
+        onChanged: (urgency) => setState(() {
+          _value = urgency ?? _value;
+          _error = null;
+        }),
       ),
       if (_error != null) ...[
         const SizedBox(height: 10),

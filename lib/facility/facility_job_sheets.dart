@@ -35,12 +35,14 @@ class FacilityClassificationFields extends StatefulWidget {
     required this.options,
     required this.initial,
     required this.onChanged,
+    this.scaleRequired = false,
     this.error,
   });
 
   final FacilityJobOptions options;
   final FacilityClassification initial;
   final ValueChanged<FacilityClassification> onChanged;
+  final bool scaleRequired;
   final ApiException? error;
 
   @override
@@ -82,45 +84,63 @@ class _FacilityClassificationFieldsState
     inventoryNo: _optional(_inventory),
   ));
 
-  Widget _chips<T>(
-    String title,
+  Widget _dropdown<T>(
     String key,
-    List<T> values,
-    T? selected,
-    String Function(T) label,
-    ValueChanged<T> onSelect,
-  ) {
-    final error = widget.error?.firstError(key);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: AppText.section),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 0,
-            children: [
-              for (final value in values)
-                FilterChoiceChip(
-                  label: label(value),
-                  selected: selected == value,
-                  onSelected: () {
-                    setState(() => onSelect(value));
-                    _changed();
-                  },
-                ),
-            ],
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 6),
-            Text(error, style: AppText.meta.copyWith(color: danger)),
-          ],
-        ],
-      ),
-    );
-  }
+    String label,
+    List<T> items,
+    T? value,
+    String Function(T) itemLabel,
+    ValueChanged<T> onSelect, {
+    FormFieldValidator<T>? validator,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: AppDropdownField<T>(
+      label: label,
+      items: items,
+      initialValue: value,
+      itemLabel: itemLabel,
+      errorText: widget.error?.firstError(key),
+      onChanged: (value) {
+        if (value == null) return;
+        setState(() => onSelect(value));
+        _changed();
+      },
+      validator: validator,
+    ),
+  );
+
+  /// Panah yang membuka semua saran, untuk daftar saran yang pendek.
+  Widget _allOptions(
+    TextEditingController controller,
+    String label,
+    List<String> options,
+    double width,
+  ) => PopupMenuButton<String>(
+    tooltip: 'Pilihan ${label.toLowerCase()}',
+    icon: Icon(Icons.keyboard_arrow_down_rounded, color: muted),
+    color: pageSurface,
+    position: PopupMenuPosition.under,
+    constraints: BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: 360,
+    ),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.field),
+    ),
+    onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
+    onSelected: (value) {
+      controller.text = value;
+      _changed();
+    },
+    itemBuilder: (_) => [
+      for (final option in options)
+        PopupMenuItem(
+          value: option,
+          child: Text(option, style: AppText.field),
+        ),
+    ],
+  );
 
   /// Isian teks dengan saran dari server, tetap boleh diisi bebas.
   Widget _suggested(
@@ -130,6 +150,7 @@ class _FacilityClassificationFieldsState
     String key,
     List<String> suggestions, {
     Map<String, String> captions = const {},
+    bool showAll = false,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: RawAutocomplete<String>(
@@ -146,13 +167,19 @@ class _FacilityClassificationFieldsState
       },
       onSelected: (_) => _changed(),
       fieldViewBuilder: (context, controller, focusNode, onSubmitted) =>
-          TextFormField(
-            controller: controller,
-            focusNode: focusNode,
-            style: AppText.field,
-            onChanged: (_) => _changed(),
-            decoration: fieldStyle('$label (opsional)')
-                .copyWith(errorText: widget.error?.firstError(key)),
+          LayoutBuilder(
+            builder: (context, box) => TextFormField(
+              controller: controller,
+              focusNode: focusNode,
+              style: AppText.field,
+              onChanged: (_) => _changed(),
+              decoration: fieldStyle(
+                '$label (opsional)',
+                suffixIcon: showAll && suggestions.isNotEmpty
+                    ? _allOptions(controller, label, suggestions, box.maxWidth)
+                    : null,
+              ).copyWith(errorText: widget.error?.firstError(key)),
+            ),
           ),
       optionsViewBuilder: (context, onSelected, options) => Align(
         alignment: Alignment.topLeft,
@@ -189,37 +216,48 @@ class _FacilityClassificationFieldsState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _chips(
-          'Jenis pekerjaan',
+        _dropdown(
           'job_type',
+          'Jenis pekerjaan',
           {...options.jobTypes, _jobType}.toList(),
           _jobType,
           (value) => value,
           (value) => _jobType = value,
         ),
-        _chips(
-          'Prioritas',
+        _dropdown(
           'priority',
+          'Prioritas',
           facilityPriorities.keys.toList(),
           _priority,
           (value) => facilityPriorities[value]!.label,
           (value) => _priority = value,
         ),
-        _chips(
-          'Skala',
+        _dropdown(
           'scale',
+          widget.scaleRequired ? 'Skala' : 'Skala (opsional)',
           FacilityScale.values,
           _scale,
           (value) => value.label,
           (value) => _scale = value,
+          validator: (value) => widget.scaleRequired && value == null
+              ? 'Pilih skala pekerjaan.'
+              : null,
         ),
-        _suggested(_scope, _focus[0], 'Lingkup', 'scope', options.scopes),
+        _suggested(
+          _scope,
+          _focus[0],
+          'Lingkup',
+          'scope',
+          options.scopes,
+          showAll: true,
+        ),
         _suggested(
           _engineering,
           _focus[1],
           'Pelaksana',
           'scope_engineering',
           const ['In-house', 'Vendor'],
+          showAll: true,
         ),
         _suggested(
           _inventory,
@@ -265,11 +303,7 @@ class _FacilityTakeSheetState extends State<FacilityTakeSheet> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    if (_value.scale == null) {
-      setState(() => _error = 'Pilih skala pekerjaan.');
-      return;
-    }
+    if (!validateForm(_form)) return;
     String? error;
     await ProcessingActions.run(
       context,
@@ -292,21 +326,27 @@ class _FacilityTakeSheetState extends State<FacilityTakeSheet> {
     title: 'Ambil work order',
     surfaceKey: const ValueKey('facility-take-sheet'),
     children: [
-      FacilityClassificationFields(
-        options: widget.controller.facilityOptions,
-        initial: _value,
-        onChanged: (value) => _value = value,
-      ),
       Form(
         key: _form,
-        child: TextFormField(
-          controller: _note,
-          minLines: 2,
-          maxLines: 4,
-          style: AppText.field,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: fieldStyle('Catatan awal'),
-          validator: _required,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FacilityClassificationFields(
+              options: widget.controller.facilityOptions,
+              initial: _value,
+              scaleRequired: true,
+              onChanged: (value) => _value = value,
+            ),
+            TextFormField(
+              controller: _note,
+              minLines: 2,
+              maxLines: 4,
+              style: AppText.field,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: fieldStyle('Catatan awal'),
+              validator: _required,
+            ),
+          ],
         ),
       ),
       if (_error != null) ...[
@@ -452,7 +492,7 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
 
   Future<void> _save() async {
     setState(() => _error = null);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     final info = FacilityJobInfo(
       description: _description.text.trim(),
       status: _info.status,
@@ -518,52 +558,56 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
         Expanded(
           child: Form(
             key: _form,
-            child: ListView(
+            // Column agar semua isian tetap divalidasi walau di luar layar.
+            child: SingleChildScrollView(
               padding: pagePadding,
-              children: [
-                FormSection(
-                  step: 1,
-                  title: 'Laporan',
-                  children: [
-                    _text(
-                      _description,
-                      'Deskripsi',
-                      'description',
-                      required: true,
-                      maxLines: 5,
-                    ),
-                    _text(_location, 'Ruangan', 'location', required: true),
-                    _text(_floor, 'Lantai', 'floor', required: true),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                FormSection(
-                  step: 2,
-                  title: 'Klasifikasi',
-                  children: [
-                    FacilityClassificationFields(
-                      options: widget.controller.facilityOptions,
-                      initial: _value,
-                      error: _error,
-                      onChanged: (value) => _value = value,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                FormSection(
-                  step: 3,
-                  title: 'Hasil pemeriksaan',
-                  children: [
-                    _text(_analysis, 'Analisis', 'analysis', maxLines: 4),
-                    _text(
-                      _progress,
-                      'Catatan progres',
-                      'progress_note',
-                      maxLines: 3,
-                    ),
-                  ],
-                ),
-              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FormSection(
+                    step: 1,
+                    title: 'Laporan',
+                    children: [
+                      _text(
+                        _description,
+                        'Deskripsi',
+                        'description',
+                        required: true,
+                        maxLines: 5,
+                      ),
+                      _text(_location, 'Ruangan', 'location', required: true),
+                      _text(_floor, 'Lantai', 'floor', required: true),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FormSection(
+                    step: 2,
+                    title: 'Klasifikasi',
+                    children: [
+                      FacilityClassificationFields(
+                        options: widget.controller.facilityOptions,
+                        initial: _value,
+                        error: _error,
+                        onChanged: (value) => _value = value,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FormSection(
+                    step: 3,
+                    title: 'Hasil pemeriksaan',
+                    children: [
+                      _text(_analysis, 'Analisis', 'analysis', maxLines: 4),
+                      _text(
+                        _progress,
+                        'Catatan progres',
+                        'progress_note',
+                        maxLines: 3,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

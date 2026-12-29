@@ -514,18 +514,15 @@ class _UserFormPageState extends State<UserFormPage> {
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 0,
-        children: [
-          for (final role in UserRole.values)
-            FilterChoiceChip(
-              key: ValueKey('user-form-role-${role.name}'),
-              label: role.label,
-              selected: _role == role,
-              onSelected: () => _setRole(role),
-            ),
-        ],
+      child: AppDropdownField<UserRole>(
+        key: const ValueKey('user-form-role'),
+        label: 'Peran',
+        items: UserRole.values,
+        initialValue: _role,
+        itemLabel: (role) => role.label,
+        onChanged: (role) {
+          if (role != null) _setRole(role);
+        },
       ),
     );
   }

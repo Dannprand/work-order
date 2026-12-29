@@ -250,7 +250,6 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
   }.map((key, value) => MapEntry(key, TextEditingController(text: value)));
   late final _items = [for (final item in _data.items) _ItemFields(item)];
   ApiException? _error;
-  bool _missing = false;
 
   bool get _isDamage => _form.type == FacilityFormType.damage;
 
@@ -285,12 +284,8 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
   }
 
   Future<void> _save() async {
-    setState(() {
-      _error = null;
-      _missing = _date == null || _unit == null;
-    });
-    final valid = _formKey.currentState!.validate();
-    if (!valid || _missing) return;
+    setState(() => _error = null);
+    if (!validateForm(_formKey)) return;
     _data = FacilityFormData(
       date: _date,
       unit: _unit,
@@ -405,61 +400,49 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
     bool required = false,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: InkWell(
-      onTap: () => _pickDate(estimate: estimate),
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      child: InputDecorator(
-        isEmpty: value == null,
-        decoration:
-            fieldStyle(
-              required ? label : '$label (opsional)',
-              suffixIcon: Icon(Icons.event_outlined, color: accentBlue),
-            ).copyWith(
-              errorText:
-                  _serverError(key) ??
-                  (required && _missing && value == null
-                      ? 'Pilih tanggal.'
-                      : null),
-            ),
-        child: Text(
-          value == null ? '' : formatDay(value),
-          style: AppText.field,
+    child: FormField<DateTime>(
+      validator: (_) => required && value == null ? 'Pilih tanggal.' : null,
+      builder: (field) => InkWell(
+        onTap: () => _pickDate(estimate: estimate),
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        child: InputDecorator(
+          isEmpty: value == null,
+          decoration:
+              fieldStyle(
+                required ? label : '$label (opsional)',
+                suffixIcon: Icon(Icons.event_outlined, color: accentBlue),
+              ).copyWith(
+                errorText:
+                    _serverError(key) ??
+                    (value == null ? field.errorText : null),
+              ),
+          child: Text(
+            value == null ? '' : formatDay(value),
+            style: AppText.field,
+          ),
         ),
       ),
     ),
   );
 
-  Widget _chips<T>(
-    String title,
-    List<T> values,
-    T? selected,
-    String Function(T) label,
-    ValueChanged<T> onSelect, {
-    String? error,
+  Widget _dropdown<T>(
+    String key,
+    String label,
+    List<T> items,
+    T? value,
+    String Function(T) itemLabel,
+    ValueChanged<T?> onChanged, {
+    FormFieldValidator<T>? validator,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: AppText.section),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 0,
-          children: [
-            for (final value in values)
-              FilterChoiceChip(
-                label: label(value),
-                selected: selected == value,
-                onSelected: () => setState(() => onSelect(value)),
-              ),
-          ],
-        ),
-        if (error != null) ...[
-          const SizedBox(height: 6),
-          Text(error, style: AppText.meta.copyWith(color: danger)),
-        ],
-      ],
+    padding: const EdgeInsets.only(bottom: 12),
+    child: AppDropdownField<T>(
+      label: label,
+      items: items,
+      initialValue: value,
+      itemLabel: itemLabel,
+      errorText: _serverError(key),
+      onChanged: (value) => setState(() => onChanged(value)),
+      validator: validator,
     ),
   );
 
@@ -534,120 +517,122 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
         Expanded(
           child: Form(
             key: _formKey,
-            child: ListView(
+            // Column agar semua isian tetap divalidasi walau di luar layar.
+            child: SingleChildScrollView(
               padding: pagePadding,
-              children: [
-                FormSection(
-                  step: 1,
-                  title: 'Kepala formulir',
-                  children: [
-                    _dateField(
-                      'Tanggal',
-                      _date,
-                      'date',
-                      estimate: false,
-                      required: true,
-                    ),
-                    _chips(
-                      'Unit',
-                      facilityFormUnits,
-                      _unit,
-                      (value) => value,
-                      (value) => _unit = value,
-                      error:
-                          _serverError('unit') ??
-                          (_missing && _unit == null ? 'Pilih unit.' : null),
-                    ),
-                    _field('requester_name', 'Nama pemohon', required: true),
-                    _field('technician_name', 'Nama teknisi', required: true),
-                    if (_isDamage) _field('reporter_unit', 'Unit pelapor'),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_isDamage)
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   FormSection(
-                    step: 2,
-                    title: 'Kerusakan',
+                    step: 1,
+                    title: 'Kepala formulir',
                     children: [
-                      _field('location', 'Lokasi', required: true),
-                      _field('asset_name', 'Nama aset'),
-                      _field('asset_brand', 'Merek / tipe'),
-                      _field('asset_sn', 'Nomor seri'),
-                      _field('chronology', 'Kronologi', maxLines: 5),
-                      _field('analysis', 'Analisis', maxLines: 4),
                       _dateField(
-                        'Perkiraan selesai',
-                        _estimateDate,
-                        'estimate_date',
-                        estimate: true,
+                        'Tanggal',
+                        _date,
+                        'date',
+                        estimate: false,
+                        required: true,
                       ),
+                      _dropdown(
+                        'unit',
+                        'Unit',
+                        {...facilityFormUnits, ?_unit}.toList(),
+                        _unit,
+                        (value) => value,
+                        (value) => _unit = value,
+                        validator: (value) =>
+                            value == null ? 'Pilih unit.' : null,
+                      ),
+                      _field('requester_name', 'Nama pemohon', required: true),
+                      _field('technician_name', 'Nama teknisi', required: true),
+                      if (_isDamage) _field('reporter_unit', 'Unit pelapor'),
                     ],
-                  )
-                else
+                  ),
+                  const SizedBox(height: 12),
+                  if (_isDamage)
+                    FormSection(
+                      step: 2,
+                      title: 'Kerusakan',
+                      children: [
+                        _field('location', 'Lokasi', required: true),
+                        _field('asset_name', 'Nama aset'),
+                        _field('asset_brand', 'Merek / tipe'),
+                        _field('asset_sn', 'Nomor seri'),
+                        _field('chronology', 'Kronologi', maxLines: 5),
+                        _field('analysis', 'Analisis', maxLines: 4),
+                        _dateField(
+                          'Perkiraan selesai',
+                          _estimateDate,
+                          'estimate_date',
+                          estimate: true,
+                        ),
+                      ],
+                    )
+                  else
+                    FormSection(
+                      step: 2,
+                      title: 'Keperluan',
+                      children: [
+                        _dropdown(
+                          'purpose',
+                          'Jenis keperluan (opsional)',
+                          FacilityPurpose.values,
+                          _purpose,
+                          (value) => value.label,
+                          (value) => _purpose = value,
+                        ),
+                        _field(
+                          'purpose_note',
+                          'Keterangan keperluan',
+                          maxLines: 4,
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 12),
                   FormSection(
-                    step: 2,
-                    title: 'Keperluan',
+                    step: 3,
+                    title: 'Daftar barang',
+                    helper: 'Barang atau suku cadang yang dibutuhkan.',
                     children: [
-                      _chips(
-                        'Jenis keperluan',
-                        FacilityPurpose.values,
-                        _purpose,
-                        (value) => value.label,
-                        (value) => _purpose = value,
-                        error: _serverError('purpose'),
-                      ),
-                      _field(
-                        'purpose_note',
-                        'Keterangan keperluan',
-                        maxLines: 4,
+                      for (final (index, item) in _items.indexed)
+                        _itemCard(index, item),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            setState(() => _items.add(_ItemFields())),
+                        style: compactOutlinedButton(),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Tambah barang'),
                       ),
                     ],
                   ),
-                const SizedBox(height: 12),
-                FormSection(
-                  step: 3,
-                  title: 'Daftar barang',
-                  helper: 'Barang atau suku cadang yang dibutuhkan.',
-                  children: [
-                    for (final (index, item) in _items.indexed)
-                      _itemCard(index, item),
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          setState(() => _items.add(_ItemFields())),
-                      style: compactOutlinedButton(),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Tambah barang'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                FormSection(
-                  step: 4,
-                  title: 'Lampiran',
-                  helper: 'Centang kotak lampiran sesuai urutan di formulir kertas.',
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 0,
-                      children: [
-                        for (
-                          var box = 0;
-                          box < facilityFormAttachmentBoxes;
-                          box++
-                        )
-                          FilterChoiceChip(
-                            label: 'Lampiran ${box + 1}',
-                            selected: _boxes.contains(box),
-                            // Set.remove gagal berarti belum dicentang.
-                            onSelected: () => setState(() {
-                              if (!_boxes.remove(box)) _boxes.add(box);
-                            }),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  FormSection(
+                    step: 4,
+                    title: 'Lampiran',
+                    helper: 'Pilih kotak lampiran sesuai urutan di formulir kertas.',
+                    children: [
+                      AppMultiDropdownField<int>(
+                        label: 'Lampiran (opsional)',
+                        items: [
+                          for (
+                            var box = 0;
+                            box < facilityFormAttachmentBoxes;
+                            box++
+                          )
+                            box,
+                        ],
+                        itemLabel: (box) => 'Lampiran ${box + 1}',
+                        selected: _boxes,
+                        // Set.remove gagal berarti belum dipilih.
+                        onToggle: (box) => setState(() {
+                          if (!_boxes.remove(box)) _boxes.add(box);
+                        }),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

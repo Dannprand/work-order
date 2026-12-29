@@ -1146,14 +1146,16 @@ Widget exportCsvButton(VoidCallback? onPressed) => RoundIconButton(
   onPressed: onPressed,
 );
 
-/// Pilihan tarik-turun yang serupa dengan isian teks.
-class AppDropdownField<T> extends StatelessWidget {
+/// Pilihan tarik-turun yang serupa dengan isian teks. Dipakai untuk semua
+/// pilihan di dalam form; chip hanya untuk lembar filter.
+class AppDropdownField<T> extends StatefulWidget {
   const AppDropdownField({
     super.key,
     required this.label,
     required this.items,
     required this.itemLabel,
     this.initialValue,
+    this.errorText,
     this.onChanged,
     this.onSaved,
     this.validator,
@@ -1162,28 +1164,201 @@ class AppDropdownField<T> extends StatelessWidget {
   final String label;
   final List<T> items;
   final String Function(T) itemLabel;
+
+  /// Nilai yang tidak ada di [items] ditampilkan sebagai belum dipilih.
   final T? initialValue;
+
+  /// Kesalahan dari server; kesalahan [validator] didahulukan.
+  final String? errorText;
   final ValueChanged<T?>? onChanged;
   final FormFieldSetter<T>? onSaved;
   final FormFieldValidator<T>? validator;
 
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<T>(
-    initialValue: initialValue,
+  State<AppDropdownField<T>> createState() => _AppDropdownFieldState<T>();
+}
+
+class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
+  late T? _value = widget.initialValue;
+
+  @override
+  void didUpdateWidget(AppDropdownField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialValue != oldWidget.initialValue) {
+      _value = widget.initialValue;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    // Sorotan pilihan aktif memakai biru muda aplikasi, bukan abu-abu.
+    data: Theme.of(context).copyWith(focusColor: softBlue),
+    // Menu selebar isiannya.
+    child: ButtonTheme(alignedDropdown: true, child: _field()),
+  );
+
+  Widget _field() => DropdownButtonFormField<T>(
+    initialValue: widget.items.contains(widget.initialValue)
+        ? widget.initialValue
+        : null,
     isExpanded: true,
-    decoration: fieldStyle(label),
+    decoration: fieldStyle(widget.label)
+        .copyWith(errorText: widget.errorText, alignLabelWithHint: false),
     style: AppText.field,
     dropdownColor: pageSurface,
     borderRadius: BorderRadius.circular(AppRadius.field),
+    menuMaxHeight: 360,
     icon: Icon(Icons.keyboard_arrow_down_rounded, color: muted),
-    items: [
-      for (final item in items)
-        DropdownMenuItem(value: item, child: Text(itemLabel(item))),
+    selectedItemBuilder: (_) => [
+      for (final item in widget.items)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            widget.itemLabel(item),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
     ],
-    onChanged: onChanged ?? (_) {},
-    onSaved: onSaved,
-    validator: validator,
+    items: [
+      for (final item in widget.items)
+        DropdownMenuItem(
+          value: item,
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: Text(
+                  widget.itemLabel(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: item == _value
+                      ? AppText.field.copyWith(
+                          color: accentBlue,
+                          fontWeight: FontWeight.w600,
+                        )
+                      : null,
+                ),
+              ),
+              if (item == _value)
+                Icon(Icons.check_rounded, size: 20, color: accentBlue),
+            ],
+          ),
+        ),
+    ],
+    onChanged: (value) {
+      setState(() => _value = value);
+      widget.onChanged?.call(value);
+    },
+    onSaved: widget.onSaved,
+    validator: widget.validator,
   );
+}
+
+/// Seperti [AppDropdownField], tetapi boleh memilih beberapa sekaligus.
+/// Menu tetap terbuka selama memilih.
+class AppMultiDropdownField<T> extends StatefulWidget {
+  const AppMultiDropdownField({
+    super.key,
+    required this.label,
+    required this.items,
+    required this.itemLabel,
+    required this.selected,
+    required this.onToggle,
+  });
+
+  final String label;
+  final List<T> items;
+  final String Function(T) itemLabel;
+  final Set<T> selected;
+  final ValueChanged<T> onToggle;
+
+  @override
+  State<AppMultiDropdownField<T>> createState() =>
+      _AppMultiDropdownFieldState<T>();
+}
+
+class _AppMultiDropdownFieldState<T> extends State<AppMultiDropdownField<T>> {
+  final _menu = MenuController();
+
+  void _toggleMenu() {
+    if (_menu.isOpen) {
+      _menu.close();
+    } else {
+      FocusManager.instance.primaryFocus?.unfocus();
+      _menu.open();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = [
+      for (final item in widget.items)
+        if (widget.selected.contains(item)) widget.itemLabel(item),
+    ].join(', ');
+    return LayoutBuilder(
+      builder: (context, box) => MenuAnchor(
+        controller: _menu,
+        alignmentOffset: const Offset(0, 4),
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(pageSurface),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.field),
+            ),
+          ),
+        ),
+        menuChildren: [
+          for (final item in widget.items)
+            SizedBox(
+              width: box.maxWidth,
+              child: CheckboxMenuButton(
+                value: widget.selected.contains(item),
+                closeOnActivate: false,
+                onChanged: (_) => widget.onToggle(item),
+                style: MenuItemButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  textStyle: AppText.field,
+                  foregroundColor: ink,
+                ),
+                child: Text(widget.itemLabel(item)),
+              ),
+            ),
+        ],
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: _toggleMenu,
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            child: InputDecorator(
+              isEmpty: chosen.isEmpty,
+              decoration: fieldStyle(
+                widget.label,
+                suffixIcon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: muted,
+                ),
+              ),
+              child: Text(chosen, style: AppText.field),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Menggulir ke isian pertama yang belum benar; true bila semuanya benar.
+bool validateForm(GlobalKey<FormState> form) {
+  final invalid = form.currentState!.validateGranularly();
+  if (invalid.isEmpty) return true;
+  Scrollable.ensureVisible(
+    invalid.first.context,
+    alignment: 0.1,
+    duration: const Duration(milliseconds: 160),
+  );
+  return false;
 }
 
 /// Menjalankan animasi 0 → 1 saat widget pertama kali masuk layar, bukan saat

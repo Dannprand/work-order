@@ -859,16 +859,15 @@ class _ReturnSheetState extends State<_ReturnSheet> {
           style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 6),
-        SegmentedButton<LoanCondition>(
+        AppDropdownField<LoanCondition>(
           key: ValueKey('loan-condition-${line.asset.id}'),
-          showSelectedIcon: false,
-          segments: [
-            for (final condition in LoanCondition.values)
-              ButtonSegment(value: condition, label: Text(condition.label)),
-          ],
-          selected: {_conditions[line.asset.id]!},
-          onSelectionChanged: (value) =>
-              setState(() => _conditions[line.asset.id] = value.single),
+          label: 'Kondisi barang',
+          items: LoanCondition.values,
+          initialValue: _conditions[line.asset.id],
+          itemLabel: (condition) => condition.label,
+          onChanged: (condition) {
+            if (condition != null) _conditions[line.asset.id] = condition;
+          },
         ),
         const SizedBox(height: 12),
       ],

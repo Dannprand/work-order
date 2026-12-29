@@ -37,7 +37,15 @@ import 'package:helpdesk/shared/design_system.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
 import 'package:helpdesk/shared/ui.dart'
-    show AddButton, CountBadge, FilterChoiceChip, PanelRow, SlipShape, pushPage;
+    show
+        AddButton,
+        AppDropdownField,
+        AppMultiDropdownField,
+        CountBadge,
+        FilterChoiceChip,
+        PanelRow,
+        SlipShape,
+        pushPage;
 import 'package:helpdesk/home/home_page.dart';
 
 import 'fake_backend.dart';
@@ -89,6 +97,20 @@ Finder _badge(int count, String label) => find.byWidgetPredicate(
   (widget) =>
       widget is CountBadge && widget.count == count && widget.label == label,
 );
+
+/// Membuka dropdown berlabel [label] di form lalu memilih [option].
+Future<void> _choose(WidgetTester tester, String label, String option) async {
+  final field = find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate((w) => w is AppDropdownField),
+  );
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
+}
 
 void _tallView(WidgetTester tester) {
   tester.view.devicePixelRatio = 1;
@@ -1394,12 +1416,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Terima pengembalian'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('loan-condition-1')),
-        matching: find.text('Rusak'),
-      ),
-    );
+    await _choose(tester, 'Kondisi barang', 'Rusak');
     await tester.tap(find.text('Konfirmasi pengembalian'));
     await tester.pumpAndSettle();
     expect(backend.loans[50]!['status'], 'returned');
@@ -1700,12 +1717,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pilih skala pekerjaan.'), findsOneWidget);
 
-    await tester.tap(find.text('Corrective'));
-    await tester.tap(find.text('Kecil'));
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Lingkup (opsional)'),
-      'Listrik',
-    );
+    await _choose(tester, 'Jenis pekerjaan', 'Corrective');
+    await _choose(tester, 'Skala', 'Kecil');
+    // Lingkup boleh diketik bebas atau dipilih dari panahnya.
+    await tester.tap(find.byTooltip('Pilihan lingkup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Listrik').last);
+    await tester.pumpAndSettle();
     await tester.tap(take);
     await tester.pumpAndSettle();
     final job = backend.jobs[5]!;
@@ -1901,7 +1919,7 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('Pilih unit.'), findsOneWidget);
-    await tester.tap(find.text('ENG'));
+    await _choose(tester, 'Unit', 'ENG');
 
     await tester.ensureVisible(find.text('Tambah barang'));
     await tester.tap(find.text('Tambah barang'));
@@ -1953,9 +1971,16 @@ void main() {
       'Kabel aus dan longgar',
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Lampiran 2'));
+    final boxes = find.byType(AppMultiDropdownField<int>);
+    await tester.ensureVisible(boxes);
+    await tester.pumpAndSettle();
+    await tester.tap(boxes);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lampiran 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lampiran 1, Lampiran 2'), findsOneWidget);
+    await tester.tap(boxes);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan formulir'));
     await tester.pumpAndSettle();
     final data = backend.facilityForms[1]!['data'] as Map;
@@ -2036,8 +2061,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(field('Nama lengkap'), 'Dewi Anggraini');
       await tester.enterText(field('NIK'), '2026002');
-      await tester.tap(find.byKey(const ValueKey('user-form-role-staff')));
-      await tester.pumpAndSettle();
+      await _choose(tester, 'Peran', 'Staf');
       await tester.enterText(field('Kata sandi awal'), 'sementara1');
       final save = find.widgetWithText(FilledButton, 'Tambah pengguna');
       await press(tester, save);
@@ -2957,8 +2981,7 @@ void main() {
     expect(find.text('Saat ini: Mendesak'), findsOneWidget);
     await tester.tap(find.text('Ubah prioritas'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('priority-high')));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'Prioritas', 'Tinggi');
     await tester.tap(find.text('Simpan prioritas'));
     await _pumpProcessing(tester);
     expect(backend.tickets[104]!['priority'], 'high');

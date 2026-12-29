@@ -164,25 +164,6 @@ ThemeData _theme(AppPalette colors) {
         borderSide: BorderSide.none,
       ),
     ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        // Segmented control seperti baki: pilihan aktif adalah kartu
-        // terang di atas baki abu-abu, bukan blok berwarna.
-        side: WidgetStatePropertyAll(BorderSide(color: glassRim)),
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? fieldFill : paperRaised,
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? ink : muted,
-        ),
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-      ),
-    ),
     dialogTheme: DialogThemeData(
       backgroundColor: fieldFill,
       surfaceTintColor: Colors.transparent,
