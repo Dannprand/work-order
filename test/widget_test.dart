@@ -850,9 +850,7 @@ void main() {
         tester
             .getTopLeft(find.byKey(const ValueKey('latest-assignment-list')))
             .dy,
-        greaterThan(
-          tester.getBottomLeft(find.text('2 tugas, 1 diambil Anda')).dy,
-        ),
+        greaterThan(tester.getBottomLeft(find.text('Tugas ICT').first).dy),
       );
       expect(find.text('Pengirim: Andi Wijaya'), findsOneWidget);
       expect(find.text('Departemen asal: Administrasi'), findsOneWidget);
@@ -884,7 +882,8 @@ void main() {
       }
       expect(find.text('WO-0103'), findsNothing);
       expect(find.text('WO-0105'), findsNothing);
-      expect(find.text('5 terbaru dari 7 tugas'), findsOneWidget);
+      expect(find.textContaining('terbaru dari'), findsNothing);
+      expect(find.text('Semua tugas'), findsOneWidget);
       expect(
         find.descendant(of: overview, matching: find.text('7')),
         findsOneWidget,

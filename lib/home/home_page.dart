@@ -177,17 +177,6 @@ class _HomePageState extends State<HomePage> {
                         _inset(
                           SectionHeader(
                             title: controller.taskLabel,
-                            // Subjudul jumlah, sama seperti Tiket saya dan
-                            // Peminjaman barang.
-                            // Saat kosong, kartu di bawah yang menjelaskan.
-                            subtitle: latestAssignments.isEmpty
-                                ? null
-                                : hasMoreAssignments
-                                ? '$_latestAssignmentLimit terbaru dari '
-                                      '${controller.assignedTickets.length} tugas'
-                                : '${controller.assignedTickets.length} tugas, '
-                                      '${controller.assignedTickets.where(controller.isMyTask).length} '
-                                      'diambil Anda',
                             actionLabel: hasMoreAssignments
                                 ? 'Semua tugas'
                                 : null,
@@ -228,9 +217,6 @@ class _HomePageState extends State<HomePage> {
                       _inset(
                         SectionHeader(
                           title: 'Tiket saya',
-                          subtitle: myRunning.isEmpty
-                              ? null
-                              : '${myRunning.length} pengajuan masih berjalan',
                           actionLabel: 'Semua tiket',
                           onAction: () => onNavigate(1),
                         ),
@@ -259,9 +245,6 @@ class _HomePageState extends State<HomePage> {
                       _inset(
                         SectionHeader(
                           title: 'Peminjaman barang',
-                          subtitle: myLoans.isEmpty
-                              ? null
-                              : '${myLoans.length} peminjaman berlangsung',
                           actionLabel: controller.isItStaff
                               ? 'Kelola'
                               : 'Lihat semua',
