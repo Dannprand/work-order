@@ -116,7 +116,7 @@ class _RequestFilterSheetState extends State<RequestFilterSheet> {
     ),
   );
 
-  /// Dua kolom sama lebar, agar ikon, label, dan jumlah mudah dipindai.
+  /// Dua kolom sama lebar, agar ikon dan label mudah dipindai.
   Widget _statusTiles(List<TicketStatus> statuses) {
     Widget tile(TicketStatus? status) => Expanded(
       child: _ChoiceBox(
@@ -124,7 +124,6 @@ class _RequestFilterSheetState extends State<RequestFilterSheet> {
         label: status?.label ?? 'Semua',
         icon: status?.icon ?? Icons.all_inbox_outlined,
         iconColor: status?.color,
-        count: _countWith((filter) => filter.status = status),
         selected: _draft.status == status,
         onTap: () => _change((draft) => draft.status = status),
       ),
@@ -186,7 +185,6 @@ class _RequestFilterSheetState extends State<RequestFilterSheet> {
     return SheetFrame(
       title: 'Filter $noun',
       footer: FilterSheetActions(
-        applyLabel: 'Lihat ${_countWith((_) {})} $noun',
         onReset: () => setState(() => _draft = RequestFilter()),
         onApply: () => Navigator.pop(context, _draft),
       ),
@@ -207,7 +205,6 @@ class _RequestFilterSheetState extends State<RequestFilterSheet> {
                       key: ValueKey('filter-scope-$name'),
                       label: label,
                       count: _countWith((filter) => filter.mine = value),
-                      stacked: true,
                       selected: draft.mine == value,
                       onTap: () => _change((draft) => draft.mine = value),
                     ),
@@ -286,8 +283,8 @@ class _RequestFilterSheetState extends State<RequestFilterSheet> {
   }
 }
 
-/// Kotak pilihan sama lebar: ikon, label, dan jumlah. [stacked] menaruh
-/// jumlah di atas label, untuk tiga kotak sebaris.
+/// Kotak pilihan sama lebar: ikon dan label, atau jumlah di atas label bila
+/// [count] diisi (hanya kelompok "Tampilkan").
 class _ChoiceBox extends StatelessWidget {
   const _ChoiceBox({
     super.key,
@@ -297,7 +294,6 @@ class _ChoiceBox extends StatelessWidget {
     this.icon,
     this.iconColor,
     this.count,
-    this.stacked = false,
   });
 
   final String label;
@@ -306,7 +302,6 @@ class _ChoiceBox extends StatelessWidget {
   final IconData? icon;
   final Color? iconColor;
   final int? count;
-  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
@@ -318,12 +313,7 @@ class _ChoiceBox extends StatelessWidget {
     );
     final number = count == null
         ? null
-        : Text(
-            '$count',
-            style: stacked
-                ? AppText.intro.copyWith(color: foreground)
-                : AppText.action.copyWith(color: selected ? foreground : muted),
-          );
+        : Text('$count', style: AppText.intro.copyWith(color: foreground));
     final shape = panelShape(
       cut: AppRadius.field,
       side: BorderSide(color: selected ? blue : ruleStrong),
@@ -345,8 +335,8 @@ class _ChoiceBox extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: stacked
-                  ? Column(children: [?number, text])
+              child: number != null
+                  ? Column(children: [number, text])
                   : Row(
                       spacing: 8,
                       children: [
@@ -354,10 +344,11 @@ class _ChoiceBox extends StatelessWidget {
                           Icon(
                             icon,
                             size: 18,
-                            color: selected ? foreground : iconColor ?? muted,
+                            color: selected
+                                ? foreground
+                                : vivid(iconColor ?? muted),
                           ),
                         Expanded(child: text),
-                        ?number,
                       ],
                     ),
             ),

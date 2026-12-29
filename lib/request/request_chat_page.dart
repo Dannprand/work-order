@@ -150,7 +150,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
         _hasOlder = page.hasMore && page.messages.isNotEmpty;
       });
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showError(context, e.message);
     } finally {
       if (mounted) setState(() => _loadingOlder = false);
     }
@@ -198,7 +198,7 @@ class _RequestChatPageState extends State<RequestChatPage> {
         );
       }
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showError(context, e.message);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -351,15 +351,10 @@ class _RequestChatPageState extends State<RequestChatPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(
+              IconButton(
                 tooltip: 'Kirim pesan',
                 onPressed: _sending ? null : _sendMessage,
-                style: IconButton.styleFrom(
-                  backgroundColor: _ticketColor,
-                  foregroundColor: onColor(_ticketColor),
-                  fixedSize: const Size(48, 48),
-                  shape: const CircleBorder(),
-                ),
+                style: glassCircle(),
                 icon: const Icon(Icons.send_rounded, size: 18),
               ),
             ],

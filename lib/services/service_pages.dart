@@ -216,7 +216,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
             : null;
       });
     } on PlatformException {
-      if (mounted) showMessage(context, 'Gambar tidak dapat dipilih.');
+      if (mounted) showError(context, 'Gambar tidak dapat dipilih.');
     }
   }
 
@@ -314,7 +314,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
         IconButton(
           tooltip: 'Hapus gambar ${index + 1}',
           onPressed: () => setState(() => _images.remove(image)),
-          color: danger,
+          style: glassCircle(size: 40, color: vivid(danger)),
           icon: const Icon(Icons.delete_outline_rounded),
         ),
       ],
@@ -352,7 +352,7 @@ class _ServiceFormPageState extends State<ServiceFormPage> {
                               backgroundColor: pageSurface,
                               child: Icon(
                                 widget.service.icon,
-                                color: unitColor(widget.unit),
+                                color: vivid(unitColor(widget.unit)),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -520,7 +520,7 @@ class _ReviewPage extends StatelessWidget {
     });
     if (!context.mounted) return;
     if (error != null) {
-      showMessage(context, error!);
+      showError(context, error!);
       return;
     }
     Navigator.pop(context, ticket);

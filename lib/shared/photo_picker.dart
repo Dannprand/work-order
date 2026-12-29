@@ -57,7 +57,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
             : null;
       });
     } on PlatformException {
-      if (mounted) showMessage(context, 'Gambar tidak dapat dipilih.');
+      if (mounted) showError(context, 'Gambar tidak dapat dipilih.');
     }
   }
 
@@ -115,6 +115,8 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                             setState(() => widget.photos.remove(photo)),
                         style: IconButton.styleFrom(
                           backgroundColor: pageSurface,
+                          side: keyEdge,
+                          elevation: 2,
                           minimumSize: const Size(32, 32),
                           // Area tekan bawaan (48) menutupi tengah foto,
                           // sehingga niat memperbesar malah menghapus.
@@ -124,7 +126,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                         icon: Icon(
                           Icons.close_rounded,
                           size: 16,
-                          color: danger,
+                          color: vivid(danger),
                         ),
                       ),
                     ),

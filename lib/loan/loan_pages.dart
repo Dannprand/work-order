@@ -28,7 +28,7 @@ Future<bool> _run(
 ) async {
   String? error;
   await ProcessingActions.run(context, () async => error = await action());
-  if (error != null && context.mounted) showMessage(context, error!);
+  if (error != null && context.mounted) showError(context, error!);
   return error == null;
 }
 
@@ -319,7 +319,7 @@ class _LoanFormPageState extends State<LoanFormPage> {
     });
     if (!mounted) return;
     if (error != null) {
-      showMessage(context, error!);
+      showError(context, error!);
       return;
     }
     Navigator.pop(context, loan);
@@ -369,7 +369,7 @@ class _LoanList extends StatelessWidget {
 
   Future<void> _refresh(BuildContext context) async {
     final error = await controller.refreshLoans();
-    if (error != null && context.mounted) showMessage(context, error);
+    if (error != null && context.mounted) showError(context, error);
   }
 
   @override
@@ -595,6 +595,7 @@ class LoanDetailPage extends StatelessWidget {
                     icon: loan.icon,
                     title: loan.title,
                     status: loan.isLate ? 'Terlambat' : loan.status.label,
+                    statusColor: loan.isLate ? danger : loan.status.color,
                     stubText: loan.number ?? '${loan.items.length} barang',
                   ),
                   const SizedBox(height: 12),
@@ -686,13 +687,13 @@ class LoanDetailPage extends StatelessWidget {
                               condition == LoanCondition.good
                                   ? Tag(
                                       condition.label,
-                                      color: success,
-                                      tint: successTint,
+                                      color: statusText(success),
+                                      tint: statusFill(success, successTint),
                                     )
                                   : Tag(
                                       condition.label,
-                                      color: danger,
-                                      tint: dangerTint,
+                                      color: statusText(danger),
+                                      tint: statusFill(danger, dangerTint),
                                     ),
                           ],
                         ),
@@ -749,7 +750,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         setState(() => _photo = TicketAttachment.file(photo));
       }
     } catch (_) {
-      if (mounted) showMessage(context, 'Kamera tidak dapat dibuka.');
+      if (mounted) showError(context, 'Kamera tidak dapat dibuka.');
     }
   }
 
@@ -907,9 +908,6 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
     super.dispose();
   }
 
-  int _count(AssetStatus status) =>
-      assets.where((asset) => asset.status == status).length;
-
   Future<void> _openFilter() async {
     var selected = _filter;
     final applied = await showSheet<bool>(
@@ -922,11 +920,10 @@ class _AssetInventoryPageState extends _AssetListState<AssetInventoryPage> {
               title: 'Status',
               options: [
                 for (final status in AssetStatus.values)
-                  if (_count(status) > 0) status,
+                  if (assets.any((asset) => asset.status == status)) status,
               ],
               selected: selected,
-              allLabel: 'Semua (${assets.length})',
-              label: (status) => '${status.label} (${_count(status)})',
+              label: (status) => status.label,
               onSelect: (value) => setSheetState(() => selected = value),
             ),
             FilterSheetActions(
@@ -1119,7 +1116,7 @@ class _AssetFormSheetState extends State<_AssetFormSheet> {
     } else {
       setState(() {});
       if (_error case final error? when !error.isValidation) {
-        showMessage(context, error.message);
+        showError(context, error.message);
       }
     }
   }

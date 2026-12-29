@@ -59,14 +59,17 @@ class PersonAvatar extends StatelessWidget {
       child: CircleAvatar(
         radius: radius,
         backgroundColor: background ?? color.withValues(alpha: 0.12),
-        child: Text(
-          initials ?? _initials(name),
-          style: TextStyle(
-            color: color,
-            fontSize: radius * 0.66,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        // Belum ada orangnya: inisial "BD" terbaca seperti nama.
+        child: initials == null && name == unassigned
+            ? Icon(Icons.person_outline_rounded, color: color, size: radius)
+            : Text(
+                initials ?? _initials(name),
+                style: TextStyle(
+                  color: color,
+                  fontSize: radius * 0.66,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
       ),
     );
   }
@@ -136,7 +139,9 @@ class StatusTag extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     spacing: 4,
     children: [
-      ExcludeSemantics(child: Icon(status.icon, size: 14, color: status.color)),
+      ExcludeSemantics(
+        child: Icon(status.icon, size: 14, color: vivid(status.color)),
+      ),
       Flexible(
         child: Text(
           status.label,
@@ -215,7 +220,7 @@ class TicketCard extends StatelessWidget {
                     name: assignedView ? ticket.requestedBy : ticket.department,
                     initials: avatarInitials,
                     color: assignedView
-                        ? perspectiveColor(true)
+                        ? accentBlue
                         : departmentAvatarColor(ticket.department),
                     radius: 20,
                   ),
@@ -261,7 +266,7 @@ class TicketCard extends StatelessWidget {
                           parties.person,
                           style: AppText.bodySmall.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: perspectiveColor(assignedView),
+                            color: accentBlue,
                           ),
                         ),
                         Text(parties.department, style: AppText.meta),

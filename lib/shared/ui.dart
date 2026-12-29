@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -52,6 +52,7 @@ class CountBadge extends StatelessWidget {
     super.key,
     required this.label,
     this.onColor = false,
+    this.textColor,
   });
 
   final int count;
@@ -59,6 +60,9 @@ class CountBadge extends StatelessWidget {
   /// Benda yang dihitung, dibacakan pembaca layar bersama angkanya.
   final String label;
   final bool onColor;
+
+  /// Warna angka pada lencana putih ([onColor]); bawaan biru.
+  final Color? textColor;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -75,7 +79,7 @@ class CountBadge extends StatelessWidget {
         '$count',
         semanticsLabel: '$count $label',
         style: AppText.action.copyWith(
-          color: onColor ? deepFill(blue) : _onBlueFill,
+          color: onColor ? textColor ?? deepFill(blue) : _onBlueFill,
         ),
       ),
     ),
@@ -129,8 +133,8 @@ class SectionHeader extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              foregroundColor: blue,
-              backgroundColor: blue.withValues(alpha: 0.12),
+              foregroundColor: onColor(blue),
+              backgroundColor: blue,
               padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
               minimumSize: const Size(0, 30),
               shape: const StadiumBorder(),
@@ -180,12 +184,13 @@ ShapeDecoration get cardSurface =>
 /// Dua lapis bayangan: rapat untuk tepi, lebar untuk kedalaman.
 List<BoxShadow> get softShadows => [
   BoxShadow(color: softShadow, blurRadius: 3, offset: const Offset(0, 1)),
-  BoxShadow(color: softShadow, blurRadius: 18, offset: const Offset(0, 8)),
+  BoxShadow(color: softShadow, blurRadius: 14, offset: const Offset(0, 5)),
 ];
 
 /// Bayangan yang sama untuk kartu berbasis [Material].
 const cardElevation = 3.0;
-Color get cardShadow => softShadow.withValues(alpha: 0.4);
+Color get cardShadow =>
+    softShadow.withValues(alpha: math.min(0.4, softShadow.a * 2));
 
 /// Sudut squircle untuk permukaan selain kartu standar: panel, kotak di dalam
 /// panel (`AppCorner.small`), chip, dan dialog.
@@ -199,16 +204,21 @@ RoundedSuperellipseBorder panelShape({
 
 Divider get cardDivider => Divider(height: 28, thickness: 1, color: ticketLine);
 
-/// Alas tombol bulat: lingkaran kaca bertepi terang.
-ButtonStyle glassCircle({double size = 48}) => IconButton.styleFrom(
-  foregroundColor: ink,
-  backgroundColor: fieldFill,
-  side: BorderSide(color: glassRim),
-  fixedSize: Size.square(size),
-  shape: const CircleBorder(),
-  elevation: 2,
-  shadowColor: cardShadow,
-);
+/// Tepi tombol ikon, agar batasnya jelas di atas latar putih.
+BorderSide get keyEdge => BorderSide(color: glassRim);
+
+/// Alas semua tombol ikon: bulat putih bertepi, sedikit timbul, ikon biru.
+/// Hanya tombol tambah ([AddButton]) yang terisi biru.
+ButtonStyle glassCircle({double size = 48, Color? color}) =>
+    IconButton.styleFrom(
+      foregroundColor: color ?? accentBlue,
+      backgroundColor: pageSurface,
+      side: keyEdge,
+      fixedSize: Size.square(size),
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: cardShadow,
+    );
 
 /// Cincin sebaran (donat) berujung bulat di atas bidang pekat.
 void paintRing(
@@ -296,7 +306,7 @@ class LeadingIcon extends StatelessWidget {
   // Affirm: memberi warna pada daftar tanpa blok berwarna penuh.
   @override
   Widget build(BuildContext context) {
-    final color = this.color ?? accentBlue;
+    final color = vivid(this.color ?? accentBlue);
     return ExcludeSemantics(
       child: DecoratedBox(
         decoration: ShapeDecoration(
@@ -573,9 +583,13 @@ class HeroSlip extends StatelessWidget {
     required this.title,
     required this.status,
     required this.stubText,
+    this.statusColor,
   });
 
   final Color color;
+
+  /// Warna label [status] bila berbeda dari warna kartunya.
+  final Color? statusColor;
   final IconData icon;
   final String title;
   final String status;
@@ -613,7 +627,11 @@ class HeroSlip extends StatelessWidget {
                         style: AppText.intro.copyWith(color: Colors.white),
                       ),
                       const SizedBox(height: 8),
-                      Tag(status, color: color, tint: pageSurface),
+                      Tag(
+                        status,
+                        color: statusColor ?? color,
+                        tint: pageSurface,
+                      ),
                     ],
                   ),
                 ),
@@ -735,7 +753,7 @@ class HighlightText extends StatelessWidget {
   final String? highlight;
   final TextStyle? style;
 
-  /// Untuk bidang berwarna tinta (snackbar): label ikut warna teksnya.
+  /// Untuk bidang pekat ([showMessage]): label ikut putih.
   final bool onDark;
 
   @override
@@ -744,7 +762,7 @@ class HighlightText extends StatelessWidget {
     final start = mark == null || mark.isEmpty ? -1 : text.indexOf(mark);
     if (start < 0) return Text(text, style: style);
     final base = DefaultTextStyle.of(context).style.merge(style);
-    final color = onDark ? onColor(ink) : accentBlue;
+    final color = onDark ? Colors.white : accentBlue;
     return Text.rich(
       TextSpan(
         style: style,
@@ -957,9 +975,9 @@ class RoundIconButton extends StatelessWidget {
       width: 48,
       height: 48,
       decoration: BoxDecoration(
-        color: active ? accent : mist,
+        color: active ? accent : pageSurface,
         shape: BoxShape.circle,
-        border: Border.all(color: glassRim),
+        border: Border.fromBorderSide(keyEdge),
         boxShadow: softShadows,
       ),
       child: IconButton(
@@ -967,7 +985,7 @@ class RoundIconButton extends StatelessWidget {
         tooltip: tooltip,
         onPressed: onPressed,
         icon: Icon(icon, size: 21),
-        color: active ? onColor(accent) : accent,
+        color: active ? onColor(accent) : accentBlue,
         disabledColor: muted.withValues(alpha: 0.5),
       ),
     );
@@ -1157,10 +1175,7 @@ class FilterSheetActions extends StatelessWidget {
     super.key,
     required this.onReset,
     required this.onApply,
-    this.applyLabel = 'Terapkan',
   });
-
-  final String applyLabel;
 
   final VoidCallback onReset;
   final VoidCallback onApply;
@@ -1181,7 +1196,7 @@ class FilterSheetActions extends StatelessWidget {
           key: const ValueKey('filter-apply'),
           onPressed: onApply,
           style: primaryButton(),
-          child: Text(applyLabel),
+          child: const Text('Terapkan'),
         ),
       ),
     ],
@@ -1201,13 +1216,11 @@ class RoundAction extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
-    required this.color,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback onTap;
 
   @override
@@ -1219,16 +1232,16 @@ class RoundAction extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.fromBorderSide(rimSide),
-                boxShadow: softShadows,
+            // Sama dengan tombol ikon lain ([glassCircle]): putih, ikon biru.
+            Material(
+              color: pageSurface,
+              shape: CircleBorder(side: keyEdge),
+              elevation: 2,
+              shadowColor: cardShadow,
+              child: SizedBox.square(
+                dimension: 52,
+                child: Icon(icon, color: accentBlue, size: 22),
               ),
-              child: Icon(icon, color: onColor(color), size: 22),
             ),
             const SizedBox(height: 6),
             Text(label, style: AppText.meta, textAlign: TextAlign.center),
@@ -1258,7 +1271,7 @@ class AlertRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: dangerTint,
+    color: alertRed,
     borderRadius: BorderRadius.circular(AppRadius.compact),
     child: InkWell(
       onTap: onTap,
@@ -1270,16 +1283,28 @@ class AlertRow extends StatelessWidget {
           child: Row(
             spacing: 8,
             children: [
-              Icon(icon, size: 18, color: danger),
+              Icon(icon, size: 18, color: Colors.white),
               Expanded(
                 child: Text(
                   label,
-                  style: AppText.bodySmall.copyWith(color: danger),
+                  style: AppText.bodySmall.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              CountBadge(count, label: countLabel),
+              CountBadge(
+                count,
+                label: countLabel,
+                onColor: true,
+                textColor: alertRed,
+              ),
               if (onTap != null)
-                Icon(Icons.chevron_right_rounded, size: 20, color: danger),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: Colors.white,
+                ),
             ],
           ),
         ),
@@ -1649,13 +1674,8 @@ class _RingPainter extends CustomPainter {
   final double progress;
 
   @override
-  void paint(Canvas canvas, Size size) => paintRing(
-    canvas,
-    size,
-    slices: slices,
-    progress: progress,
-    track: Colors.white.withValues(alpha: 0.16),
-  );
+  void paint(Canvas canvas, Size size) =>
+      paintRing(canvas, size, slices: slices, progress: progress, track: mist);
 
   @override
   bool shouldRepaint(_RingPainter old) =>
@@ -1663,7 +1683,7 @@ class _RingPainter extends CustomPainter {
 }
 
 /// Kartu donat: satu-satunya bentuk grafik lingkaran di Beranda dan tab
-/// Pinjam. Bidang biru, cincin di kiri, legenda berangka di kanan.
+/// Pinjam. Kartu putih agar warna palet tampil tegas, cincin di kiri, legenda berangka di kanan.
 class RingCard extends StatelessWidget {
   const RingCard({
     super.key,
@@ -1705,15 +1725,12 @@ class RingCard extends StatelessWidget {
                 CountUp(
                   value,
                   style: AppText.figure.copyWith(
-                    color: Colors.white,
+                    color: ink,
                     fontSize: 30,
                     height: 1.1,
                   ),
                 ),
-                Text(
-                  caption,
-                  style: AppText.meta.copyWith(color: Colors.white),
-                ),
+                Text(caption, style: AppText.meta.copyWith(color: ink)),
               ],
             ),
           ),
@@ -1725,7 +1742,7 @@ class RingCard extends StatelessWidget {
   Widget _legend() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(title, style: AppText.section.copyWith(color: Colors.white)),
+      Text(title, style: AppText.section.copyWith(color: ink)),
       const SizedBox(height: 6),
       for (final slice in slices)
         Padding(
@@ -1746,12 +1763,12 @@ class RingCard extends StatelessWidget {
                   child: Text(
                     slice.label,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.meta.copyWith(color: Colors.white),
+                    style: AppText.meta.copyWith(color: ink),
                   ),
                 ),
                 Text(
                   '${slice.value}',
-                  style: AppText.action.copyWith(color: Colors.white),
+                  style: AppText.action.copyWith(color: ink),
                 ),
               ],
             ),
@@ -1767,10 +1784,10 @@ class RingCard extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: AppText.figure.copyWith(color: Colors.white, fontSize: 26),
+            style: AppText.figure.copyWith(color: ink, fontSize: 26),
           ),
           const SizedBox(height: 4),
-          Text(label, style: AppText.meta.copyWith(color: Colors.white)),
+          Text(label, style: AppText.meta.copyWith(color: ink)),
         ],
       ),
     ),
@@ -1778,7 +1795,7 @@ class RingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: deepFill(blue),
+    color: fieldFill,
     elevation: cardElevation,
     shadowColor: cardShadow,
     shape: raisedShape(AppRadius.overview),
@@ -1797,8 +1814,7 @@ class RingCard extends StatelessWidget {
               ],
             ),
           if (figures.isNotEmpty) ...[
-            if (slices.isNotEmpty)
-              Divider(height: 28, color: Colors.white.withValues(alpha: 0.24)),
+            if (slices.isNotEmpty) Divider(height: 28, color: ticketLine),
             Row(
               children: [
                 for (final figure in figures)
@@ -1916,7 +1932,7 @@ ButtonStyle _filled(Color color, Size minimumSize, EdgeInsets? padding) =>
       backgroundColor: color,
       foregroundColor: onColor(color),
       elevation: 3,
-      shadowColor: color.withValues(alpha: 0.5),
+      shadowColor: Colors.black.withValues(alpha: 0.2),
       disabledBackgroundColor: paperSunken,
       disabledForegroundColor: muted,
       minimumSize: minimumSize,
@@ -1969,13 +1985,8 @@ ButtonStyle compactOutlinedButton([Color? color]) => _outlined(
 );
 
 /// Tombol ikon pendamping (misalnya chat), bulat seperti tombol pil.
-ButtonStyle iconKeyButton([Color? color]) => IconButton.styleFrom(
-  foregroundColor: color ?? accentBlue,
-  backgroundColor: fieldFill,
-  side: BorderSide(color: ruleStrong),
-  fixedSize: const Size.square(46),
-  shape: const CircleBorder(),
-);
+ButtonStyle iconKeyButton([Color? color]) =>
+    glassCircle(size: 46, color: color);
 
 // ---------------------------------------------------------------------------
 // Lembar bawah
@@ -2011,104 +2022,101 @@ class SheetFrame extends StatelessWidget {
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(AppRadius.sheet),
       ),
-      // Kaca buram: hanya di lembar ini, karena ada halaman di belakangnya.
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: ColoredBox(
-          key: surfaceKey,
-          color: pageSurface.withValues(alpha: 0.9),
-          child: SafeArea(
-            top: false,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-                maxWidth: pageMaxWidth,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 10, 12, 20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 40,
-                              height: 4,
-                              margin: const EdgeInsets.only(right: 8),
-                              decoration: BoxDecoration(
-                                color: ruleStrong,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
+      // Pekat: bila tembus pandang, lapisan gelap di belakangnya membuat
+      // lembar tampak abu-abu.
+      child: ColoredBox(
+        key: surfaceKey,
+        color: pageSurface,
+        child: SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+              maxWidth: pageMaxWidth,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 12, 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            margin: const EdgeInsets.only(right: 8),
+                            decoration: BoxDecoration(
+                              color: ruleStrong,
+                              borderRadius: BorderRadius.circular(4),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Semantics(
-                                        header: true,
-                                        child: HighlightText(
-                                          title,
-                                          highlight: highlight,
-                                          style: AppText.intro,
-                                        ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Semantics(
+                                      header: true,
+                                      child: HighlightText(
+                                        title,
+                                        highlight: highlight,
+                                        style: AppText.intro,
                                       ),
-                                      if (subtitle != null) ...[
-                                        const SizedBox(height: 4),
-                                        HighlightText(
-                                          subtitle!,
-                                          highlight: highlight,
-                                          style: AppText.meta,
-                                        ),
-                                      ],
+                                    ),
+                                    if (subtitle != null) ...[
+                                      const SizedBox(height: 4),
+                                      HighlightText(
+                                        subtitle!,
+                                        highlight: highlight,
+                                        style: AppText.meta,
+                                      ),
                                     ],
-                                  ),
+                                  ],
                                 ),
                               ),
-                              IconButton(
-                                tooltip: 'Tutup',
-                                onPressed: () => Navigator.pop(context),
-                                icon: const Icon(Icons.close_rounded),
-                                color: muted,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: children,
                             ),
+                            IconButton(
+                              tooltip: 'Tutup',
+                              onPressed: () => Navigator.pop(context),
+                              style: glassCircle(size: 40),
+                              icon: const Icon(Icons.close_rounded, size: 20),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: children,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (footer case final footer?)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border(top: BorderSide(color: ticketLine)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                        child: footer,
-                      ),
+                ),
+                if (footer case final footer?)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: ticketLine)),
                     ),
-                ],
-              ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      child: footer,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -2212,12 +2220,156 @@ class EmptyCard extends StatelessWidget {
   );
 }
 
+/// Pop-up singkat yang turun dari atas layar: biru untuk hasil yang berhasil
+/// atau kabar biasa. Kegagalan memakai [showError].
 void showMessage(BuildContext context, String message, {String? highlight}) =>
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: HighlightText(message, highlight: highlight, onDark: true),
+    _showTopMessage(context, message, highlight: highlight);
+
+/// Seperti [showMessage], berwarna merah, untuk aksi yang gagal.
+void showError(BuildContext context, String message) =>
+    _showTopMessage(context, message, failed: true);
+
+/// Hanya satu pop-up yang tampil; yang baru menggantikan yang lama.
+OverlayEntry? _topMessage;
+
+void _showTopMessage(
+  BuildContext context,
+  String message, {
+  String? highlight,
+  bool failed = false,
+}) {
+  // Overlay teratas, agar tetap tampil saat halaman di bawahnya ditutup.
+  final overlay = Overlay.of(context, rootOverlay: true);
+  if (_topMessage case final shown? when shown.mounted) shown.remove();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _TopMessage(
+      message: message,
+      highlight: highlight,
+      failed: failed,
+      onClosed: () {
+        if (entry.mounted) entry.remove();
+        if (_topMessage == entry) _topMessage = null;
+      },
+    ),
+  );
+  _topMessage = entry;
+  overlay.insert(entry);
+}
+
+class _TopMessage extends StatefulWidget {
+  const _TopMessage({
+    required this.message,
+    required this.highlight,
+    required this.failed,
+    required this.onClosed,
+  });
+
+  final String message;
+  final String? highlight;
+  final bool failed;
+  final VoidCallback onClosed;
+
+  @override
+  State<_TopMessage> createState() => _TopMessageState();
+}
+
+class _TopMessageState extends State<_TopMessage>
+    with SingleTickerProviderStateMixin {
+  late final _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+  );
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_timer != null) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _slide.value = 1;
+    } else {
+      _slide.forward();
+    }
+    _timer = Timer(const Duration(seconds: 4), _close);
+  }
+
+  Future<void> _close() async {
+    _timer?.cancel();
+    if (!MediaQuery.disableAnimationsOf(context)) await _slide.reverse();
+    if (mounted) widget.onClosed();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: MediaQuery.paddingOf(context).top + 8,
+    left: 16,
+    right: 16,
+    child: SlideTransition(
+      position: Tween(
+        begin: const Offset(0, -2),
+        end: Offset.zero,
+      ).animate(CurvedAnimation(parent: _slide, curve: Curves.easeOutCubic)),
+      child: Dismissible(
+        key: const ValueKey('top-message'),
+        direction: DismissDirection.up,
+        onDismissed: (_) => widget.onClosed(),
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Material(
+            color: widget.failed ? alertRed : AppPalette.light.blue,
+            elevation: 4,
+            shadowColor: cardShadow,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _close,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        widget.failed
+                            ? Icons.error_outline_rounded
+                            : Icons.check_circle_outline_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    Expanded(
+                      child: HighlightText(
+                        widget.message,
+                        highlight: widget.highlight,
+                        onDark: true,
+                        style: AppText.meta.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-    );
+    ),
+  );
+}
 
 /// Lembar bawah untuk meminta satu isian teks; null bila dibatalkan.
 Future<String?> askText(

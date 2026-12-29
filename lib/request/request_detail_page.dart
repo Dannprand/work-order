@@ -160,6 +160,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                         name: ticket.requestedBy,
                         department: assigned ? ticket.department : null,
                         departmentLabel: 'Departemen asal',
+                        color: blue,
                         tint: softBlue,
                       ),
                       const SizedBox(height: 8),
@@ -168,6 +169,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                         name: ticket.assignee,
                         department: assigned ? null : ticket.department,
                         departmentLabel: 'Departemen tujuan',
+                        color: success,
                         tint: successTint,
                       ),
                       cardDivider,
@@ -190,7 +192,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
                       ),
                       const SizedBox(height: 12),
                       if (ticket.attachments.isEmpty)
-                        Text('Belum ada gambar terlampir.', style: AppText.meta)
+                        const _NoImage()
                       else
                         _SenderImage(
                           attachments: ticket.attachments,
@@ -284,7 +286,8 @@ class _TicketSlip extends StatelessWidget {
                     ),
                     DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: ticket.status.tint,
+                        // Putih, agar tidak menyatu dengan kepala yang biru.
+                        color: pageSurface,
                         shape: const StadiumBorder(),
                       ),
                       child: Padding(
@@ -302,7 +305,7 @@ class _TicketSlip extends StatelessWidget {
           ),
           Container(
             height: stub,
-            color: ticket.status.tint,
+            color: pageSurface,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             alignment: Alignment.centerLeft,
             child: Text(
@@ -341,7 +344,7 @@ class _StatusTrack extends StatelessWidget {
       color: !visible
           ? Colors.transparent
           : reached
-          ? status.color
+          ? vivid(status.color)
           : ticketLine,
     ),
   );
@@ -357,11 +360,11 @@ class _StatusTrack extends StatelessWidget {
             _line(index > 0, reached),
             CircleAvatar(
               radius: 17,
-              backgroundColor: reached ? status.color : mist,
+              backgroundColor: reached ? vivid(status.color) : mist,
               child: Icon(
                 shown.icon,
                 size: 17,
-                color: reached ? onColor(status.color) : muted,
+                color: reached ? onColor(vivid(status.color)) : muted,
               ),
             ),
             _line(index < _steps.length - 1, index < _current),
@@ -405,20 +408,28 @@ class _PartyRow extends StatelessWidget {
     required this.label,
     required this.name,
     required this.departmentLabel,
+    required this.color,
     required this.tint,
     this.department,
   });
 
   final String label;
   final String name;
+  final Color color;
   final Color tint;
   final String departmentLabel;
   final String? department;
 
+  /// Teks utama dan keterangan di atas isian pekat (tema terang).
+  Color get strong =>
+      palette.brightness == Brightness.dark ? ink : statusText(color);
+  Color get detail =>
+      palette.brightness == Brightness.dark ? muted : statusText(color);
+
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: raisedBox(tint.withValues(alpha: 0.55)),
+    decoration: raisedBox(statusFill(color, tint.withValues(alpha: 0.55))),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -429,23 +440,50 @@ class _PartyRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: AppText.caption),
+              Text(label, style: AppText.caption.copyWith(color: detail)),
               Text(
                 name,
                 style: AppText.body.copyWith(
+                  color: strong,
                   height: 1.35,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               if (department != null) ...[
                 const SizedBox(height: 6),
-                Text(departmentLabel, style: AppText.caption),
-                Text(department!, style: AppText.bodySmall),
+                Text(
+                  departmentLabel,
+                  style: AppText.caption.copyWith(color: detail),
+                ),
+                Text(
+                  department!,
+                  style: AppText.bodySmall.copyWith(color: strong),
+                ),
               ],
             ],
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// Bingkai gambar kosong: pengirim tidak melampirkan apa pun.
+class _NoImage extends StatelessWidget {
+  const _NoImage();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Tidak ada gambar terlampir',
+    child: AspectRatio(
+      aspectRatio: 16 / 9,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: mist,
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+        child: Icon(Icons.image_outlined, size: 40, color: ruleStrong),
+      ),
     ),
   );
 }

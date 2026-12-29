@@ -63,7 +63,7 @@ class ProfilePage extends StatelessWidget {
     await Future<void>.delayed(const Duration(seconds: 4));
     if (controller.onNotification == null) return;
     if (!controller.debugNotify(kind) && context.mounted) {
-      showMessage(context, 'Belum ada data untuk diuji.');
+      showError(context, 'Belum ada data untuk diuji.');
     }
   }
 
@@ -97,6 +97,7 @@ class ProfilePage extends StatelessWidget {
               ])
                 PanelRow(
                   icon: field.icon,
+                  iconColor: field.isLocked ? blue : teal,
                   title: field.label,
                   subtitle: switch (attributes[field]) {
                     null || '' => 'Belum diisi',
@@ -114,7 +115,7 @@ class ProfilePage extends StatelessWidget {
               if (controller.isFacilityStaff)
                 PanelRow(
                   icon: Icons.assignment_outlined,
-                  iconColor: navy,
+                  iconColor: success,
                   title: 'Semua work order',
                   onTap: () => pushPage(
                     context,
@@ -124,14 +125,14 @@ class ProfilePage extends StatelessWidget {
               if (controller.isSuperAdmin) ...[
                 PanelRow(
                   icon: Icons.manage_accounts_outlined,
-                  iconColor: navy,
+                  iconColor: blue,
                   title: 'Kelola pengguna',
                   onTap: () =>
                       pushPage(context, UsersPage(controller: controller)),
                 ),
                 PanelRow(
                   icon: Icons.apartment_outlined,
-                  iconColor: navy,
+                  iconColor: teal,
                   title: 'Kelola departemen',
                   onTap: () => pushPage(
                     context,
@@ -147,14 +148,14 @@ class ProfilePage extends StatelessWidget {
               ),
               PanelRow(
                 icon: Icons.info_outline_rounded,
-                iconColor: muted,
+                iconColor: blue,
                 title: 'Tentang aplikasi',
                 onTap: () => pushPage(context, const AboutHelpdeskPage()),
               ),
               if (kDebugMode && controller.onNotification != null)
                 PanelRow(
                   icon: Icons.notifications_active_outlined,
-                  iconColor: muted,
+                  iconColor: danger,
                   title: 'Uji notifikasi',
                   subtitle: 'Hanya di mode debug',
                   onTap: () => _testNotification(context),
@@ -211,7 +212,7 @@ class _ThemePanel extends StatelessWidget {
         if (!followsSystem)
           PanelRow(
             icon: Icons.phone_android_outlined,
-            iconColor: muted,
+            iconColor: teal,
             title: 'Ikuti pengaturan HP',
             onTap: () => setting.choose(ThemeMode.system),
           ),

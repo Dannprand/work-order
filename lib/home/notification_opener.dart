@@ -43,7 +43,7 @@ Future<void> openNotification(
       try {
         ticket = await controller.fetchTicket(ticketKey);
       } on ApiException catch (e) {
-        if (context.mounted) showMessage(context, e.message);
+        if (context.mounted) showError(context, e.message);
       }
     });
   }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../request/request_model.dart';
-import '../shared/design_system.dart';
 
 /// Status satu barang inventaris IT di server.
 enum AssetStatus {
@@ -13,18 +12,17 @@ enum AssetStatus {
   const AssetStatus(this.label);
 
   final String label;
-  Color get color => switch (this) {
-    available => success,
-    reserved => accentBlue,
-    borrowed => apricotInk,
-    maintenance => danger,
+
+  /// Status tiket dengan keadaan yang sama; warnanya dipakai bersama.
+  TicketStatus get _like => switch (this) {
+    available => TicketStatus.done,
+    reserved => TicketStatus.waitingConfirm,
+    borrowed => TicketStatus.active,
+    maintenance => TicketStatus.rejected,
   };
-  Color get tint => switch (this) {
-    available => successTint,
-    reserved => softBlue,
-    borrowed => apricotTint,
-    maintenance => dangerTint,
-  };
+
+  Color get color => _like.color;
+  Color get tint => _like.tint;
 }
 
 /// Satu unit barang yang bisa dipinjam, misalnya laptop dengan kode IT-010.
@@ -83,23 +81,20 @@ enum LoanStatus {
 
   final String label;
 
-  Color get color => switch (this) {
-    waiting => violet,
-    approved => info,
-    borrowed => amber,
-    returned => success,
-    rejected => danger,
-    cancelled => muted,
+  /// Status tiket dengan keadaan yang sama; warnanya dipakai bersama:
+  /// baru diajukan = Terbuka, menunggu diambil = Menunggu, sedang dipinjam =
+  /// Diproses, sudah kembali = Selesai.
+  TicketStatus get _like => switch (this) {
+    waiting => TicketStatus.open,
+    approved => TicketStatus.waitingConfirm,
+    borrowed => TicketStatus.active,
+    returned => TicketStatus.done,
+    rejected => TicketStatus.rejected,
+    cancelled => TicketStatus.cancelled,
   };
 
-  Color get tint => switch (this) {
-    waiting => violetTint,
-    approved => infoTint,
-    borrowed => amberTint,
-    returned => successTint,
-    rejected => dangerTint,
-    cancelled => paperRaised,
-  };
+  Color get color => _like.color;
+  Color get tint => _like.tint;
 
   /// Masih berjalan: belum dikembalikan, ditolak, atau dibatalkan.
   bool get isOpen => this == waiting || this == approved || this == borrowed;

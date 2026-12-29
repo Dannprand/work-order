@@ -31,7 +31,7 @@ class RequestSummary extends StatelessWidget {
         children: [
           _FigureCard(
             width: 176,
-            color: deepFill(blue),
+            color: deepFill(navy),
             top: DefaultTextStyle.merge(
               style: AppText.meta.copyWith(color: Colors.white),
               child: heading,
@@ -58,25 +58,34 @@ class RequestSummary extends StatelessWidget {
               child: _FigureCard(
                 key: ValueKey('home-status-${status.name}'),
                 width: 118,
-                color: status.tint,
+                color: statusFill(status.color, status.tint),
                 onTap: () => onStatus(status),
                 top: Align(
                   alignment: Alignment.centerLeft,
                   child: CircleAvatar(
                     radius: 17,
                     backgroundColor: pageSurface,
-                    child: Icon(status.icon, size: 18, color: status.color),
+                    child: Icon(
+                      status.icon,
+                      size: 18,
+                      color: vivid(status.color),
+                    ),
                   ),
                 ),
                 bottom: [
                   Text(
                     status.label,
                     style: AppText.meta.copyWith(
-                      color: status.color,
+                      color: statusText(status.color),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text('${counts[status]}', style: AppText.figure),
+                  Text(
+                    '${counts[status]}',
+                    style: AppText.figure.copyWith(
+                      color: statusText(status.color),
+                    ),
+                  ),
                 ],
               ),
             ),

@@ -41,8 +41,6 @@ class TicketActions extends StatelessWidget {
   final bool isAssignedTask;
   final VoidCallback onChat;
 
-  Color get _accent => perspectiveColor(isAssignedTask);
-
   bool get _isMyRequest => controller.isMyRequest(ticket);
 
   /// Work order Building & Facility tidak punya chat.
@@ -70,7 +68,7 @@ class TicketActions extends StatelessWidget {
     note: note,
     onPressed: onPressed,
     primary: primary,
-    color: color ?? _accent,
+    color: color ?? accentBlue,
   );
 
   List<_ActionSpec> _ticketItems(BuildContext context) => [
@@ -252,13 +250,13 @@ class TicketActions extends StatelessWidget {
   ) async {
     String? error;
     await ProcessingActions.run(context, () async => error = await action());
-    if (error != null && context.mounted) showMessage(context, error!);
+    if (error != null && context.mounted) showError(context, error!);
   }
 
   Future<void> _complete(BuildContext context) async {
     final note = await showSheet<String>(
       context,
-      _CompleteSheet(_accent, ticket.number),
+      _CompleteSheet(accentBlue, ticket.number),
     );
     if (note != null && context.mounted) {
       await _run(context, () => controller.completeTicket(ticket, note));
@@ -272,7 +270,7 @@ class TicketActions extends StatelessWidget {
       label: 'Apa yang masih bermasalah?',
       number: ticket.number,
       action: 'Buka kembali',
-      actionColor: _accent,
+      actionColor: accentBlue,
     );
     if (note != null && context.mounted) {
       await _run(context, () => controller.reopenTicket(ticket, note));
@@ -326,7 +324,7 @@ class TicketActions extends StatelessWidget {
     );
     if (!context.mounted) return;
     if (error != null) {
-      showMessage(context, error!);
+      showError(context, error!);
       return;
     }
     showMessage(
@@ -532,7 +530,7 @@ class TicketActions extends StatelessWidget {
       if (options.isEmpty) return const SizedBox.shrink();
       return OutlinedButton.icon(
         onPressed: open,
-        style: secondaryButton(single?.color ?? _accent),
+        style: secondaryButton(single?.color ?? accentBlue),
         icon: Icon(single?.icon ?? Icons.more_horiz_rounded, size: 19),
         label: Text(single?.label ?? _menuTitle),
       );
@@ -543,7 +541,7 @@ class TicketActions extends StatelessWidget {
           IconButton.outlined(
             tooltip: tooltip,
             onPressed: open,
-            style: iconKeyButton(single?.color ?? _accent),
+            style: iconKeyButton(single?.color),
             icon: Icon(single?.icon ?? Icons.more_horiz_rounded, size: 22),
           ),
           const SizedBox(width: 10),
@@ -577,9 +575,8 @@ class _TicketHistoryState extends State<TicketHistory> {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final newestFirst = widget.events.reversed
-        .take(_open ? widget.events.length : 1)
-        .toList();
+    // Urut waktu: paling lama di atas. Saat tertutup hanya yang terbaru.
+    final shown = _open ? widget.events : [widget.events.last];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -587,13 +584,13 @@ class _TicketHistoryState extends State<TicketHistory> {
         const SizedBox(height: 4),
         // AnimatedSize tidak menerima durasi nol.
         if (still)
-          _timeline(newestFirst)
+          _timeline(shown)
         else
           AnimatedSize(
             duration: AppMotion.overlayIn,
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
-            child: _timeline(newestFirst),
+            child: _timeline(shown),
           ),
       ],
     );
@@ -635,10 +632,10 @@ class _TicketHistoryState extends State<TicketHistory> {
     );
   }
 
-  Widget _timeline(List<TicketEvent> newestFirst) {
+  Widget _timeline(List<TicketEvent> events) {
     return Column(
       children: [
-        for (final (index, event) in newestFirst.indexed)
+        for (final (index, event) in events.indexed)
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -653,14 +650,18 @@ class _TicketHistoryState extends State<TicketHistory> {
                         height: 10,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: index == 0 ? accentBlue : pageSurface,
+                          color: index == events.length - 1
+                              ? accentBlue
+                              : pageSurface,
                           border: Border.all(
-                            color: index == 0 ? accentBlue : ruleStrong,
+                            color: index == events.length - 1
+                                ? accentBlue
+                                : ruleStrong,
                             width: 2,
                           ),
                         ),
                       ),
-                      if (index < newestFirst.length - 1)
+                      if (index < events.length - 1)
                         Expanded(
                           child: Container(
                             width: 2,
@@ -675,7 +676,7 @@ class _TicketHistoryState extends State<TicketHistory> {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(
-                      bottom: index == newestFirst.length - 1 ? 0 : 16,
+                      bottom: index == events.length - 1 ? 0 : 16,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

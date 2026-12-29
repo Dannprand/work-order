@@ -15,13 +15,6 @@ import 'facility_asset_model.dart';
 Widget _conditionTag(FacilityCondition condition) =>
     Tag(condition.label, color: condition.color, tint: condition.tint);
 
-/// Warna kondisi barang di atas bidang biru.
-Color _onBlue(FacilityCondition condition) => switch (condition) {
-  FacilityCondition.good => slateSuccess,
-  FacilityCondition.damaged => slateAlert,
-  FacilityCondition.disposed => Colors.white,
-};
-
 /// Inventaris Building & Facility, disusun seperti tab "Pinjam" ICT: ringkasan
 /// kondisi, jumlah per perusahaan, lalu daftar barang (cari, saring, ekspor).
 /// Barangnya tidak dipinjamkan, jadi tidak ada alur peminjaman. Daftar dimuat
@@ -47,7 +40,6 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
   final _search = TextEditingController();
   FacilityFilter _filter = const FacilityFilter();
   List<FacilityAsset> _rows = const [];
-  Map<FacilityCondition, int> _counts = const {};
 
   /// Ringkasan seluruh inventaris, tidak ikut filter daftar.
   Map<FacilityCondition, int> _overall = const {};
@@ -117,7 +109,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
         ? null
         : await _controller.refreshLoans();
     await _loadAll();
-    if (error != null && mounted) showMessage(context, error);
+    if (error != null && mounted) showError(context, error);
   }
 
   Future<void> _showDamaged() async {
@@ -150,7 +142,6 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _counts = result.counts;
         if (!_isFiltered) _overall = result.counts;
         // Pilihan filter tetap dari pemuatan pertama agar tidak menyusut
         // ketika daftar sedang tersaring.
@@ -179,7 +170,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
         _hasMore = result.hasMore;
       });
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showError(context, e.message);
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -188,12 +179,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
   Future<void> _openFilter() async {
     final filter = await showSheet<FacilityFilter>(
       context,
-      _FilterSheet(
-        filter: _filter,
-        divisions: _divisions,
-        floors: _floors,
-        counts: _counts,
-      ),
+      _FilterSheet(filter: _filter, divisions: _divisions, floors: _floors),
     );
     if (filter == null || !mounted) return;
     _filter = filter;
@@ -304,7 +290,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
             for (final condition in FacilityCondition.values)
               (
                 label: condition.label,
-                color: _onBlue(condition),
+                color: vivid(condition.color),
                 value: _overall[condition] ?? 0,
               ),
           ],
@@ -334,20 +320,17 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
       RoundAction(
         icon: Icons.add_rounded,
         label: 'Tambah barang',
-        color: success,
         onTap: _openForm,
       ),
       RoundAction(
         icon: Icons.add_shopping_cart_rounded,
         label: 'Pinjam barang ICT',
-        color: blue,
         onTap: () =>
             pushPage(context, LoanCatalogPage(controller: _controller)),
       ),
       RoundAction(
         icon: Icons.history_rounded,
         label: 'Pinjaman saya',
-        color: apricotInk,
         onTap: () => pushPage(context, MyLoansPage(controller: _controller)),
       ),
     ],
@@ -436,15 +419,11 @@ class _FilterSheet extends StatefulWidget {
     required this.filter,
     required this.divisions,
     required this.floors,
-    required this.counts,
   });
 
   final FacilityFilter filter;
   final List<String> divisions;
   final List<String> floors;
-
-  /// Jumlah per kondisi dari server, ditampilkan di pilihan kondisi.
-  final Map<FacilityCondition, int> counts;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -502,10 +481,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         'Kondisi',
         FacilityCondition.values,
         _condition,
-        (value) => switch (widget.counts[value]) {
-          final count? => '${value.label} ($count)',
-          null => value.label,
-        },
+        (value) => value.label,
         (value) => _condition = value,
       ),
       _group(
@@ -640,7 +616,7 @@ class _FacilityAssetDetailPageState extends State<FacilityAssetDetailPage> {
     );
     if (!mounted) return;
     if (error != null) {
-      showMessage(context, error!);
+      showError(context, error!);
       return;
     }
     showMessage(context, 'Barang dihapus.');
@@ -816,7 +792,7 @@ class _FacilityAssetFormPageState extends State<FacilityAssetFormPage> {
     // kesalahan validasi sudah tampil di isiannya; snackbar hanya untuk kesalahan
     // lain agar tidak menutupi tombol simpan.
     if (_error case final error? when !error.isValidation) {
-      showMessage(context, error.message);
+      showError(context, error.message);
     }
   }
 

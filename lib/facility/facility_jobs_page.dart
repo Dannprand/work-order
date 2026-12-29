@@ -32,7 +32,6 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
   final _search = TextEditingController();
   FacilityJobFilter _filter = const FacilityJobFilter();
   List<HelpdeskTicket> _rows = const [];
-  Map<String, int> _counts = const {};
   int _page = 1;
   bool _hasMore = false;
   bool _loading = true;
@@ -73,7 +72,6 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _counts = result.counts;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -97,7 +95,7 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
         _hasMore = result.hasMore;
       });
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showError(context, e.message);
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -109,11 +107,7 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
   Future<void> _openFilter() async {
     final filter = await showSheet<FacilityJobFilter>(
       context,
-      _JobFilterSheet(
-        filter: _filter,
-        options: _controller.facilityOptions,
-        counts: _counts,
-      ),
+      _JobFilterSheet(filter: _filter, options: _controller.facilityOptions),
     );
     if (filter == null || !mounted) return;
     _filter = filter;
@@ -202,17 +196,10 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
 }
 
 class _JobFilterSheet extends StatefulWidget {
-  const _JobFilterSheet({
-    required this.filter,
-    required this.options,
-    required this.counts,
-  });
+  const _JobFilterSheet({required this.filter, required this.options});
 
   final FacilityJobFilter filter;
   final FacilityJobOptions options;
-
-  /// Jumlah per status dari server, ditampilkan di pilihan status.
-  final Map<String, int> counts;
 
   @override
   State<_JobFilterSheet> createState() => _JobFilterSheetState();
@@ -270,10 +257,7 @@ class _JobFilterSheetState extends State<_JobFilterSheet> {
         'Status',
         _statuses.keys.toList(),
         _status,
-        (value) => switch (widget.counts[value]) {
-          final count? => '${_statuses[value]!.label} ($count)',
-          null => _statuses[value]!.label,
-        },
+        (value) => _statuses[value]!.label,
         (value) => _status = value,
       ),
       _group(

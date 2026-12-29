@@ -33,7 +33,6 @@ class AppPalette {
     required this.softBlue,
     required this.paperSunken,
     required this.ruleStrong,
-    required this.stone,
     required this.apricotInk,
     required this.apricotTint,
     required this.danger,
@@ -48,10 +47,6 @@ class AppPalette {
     required this.tealTint,
     required this.neutral,
     required this.neutralTint,
-    required this.info,
-    required this.infoTint,
-    required this.amber,
-    required this.amberTint,
     required this.skyTop,
     required this.skyMiddle,
     required this.skyBottom,
@@ -72,7 +67,6 @@ class AppPalette {
   final Color softBlue;
   final Color paperSunken;
   final Color ruleStrong;
-  final Color stone;
   final Color apricotInk;
   final Color apricotTint;
   final Color danger;
@@ -87,10 +81,6 @@ class AppPalette {
   final Color tealTint;
   final Color neutral;
   final Color neutralTint;
-  final Color info;
-  final Color infoTint;
-  final Color amber;
-  final Color amberTint;
   final Color skyTop;
   final Color skyMiddle;
   final Color skyBottom;
@@ -106,30 +96,25 @@ class AppPalette {
     paperRaised: Color(0xffe3f0fa),
     ticketLine: Color(0xffdce8f3),
     fieldFill: Color(0xffffffff),
-    glassRim: Color(0xffe4eef7),
-    softShadow: Color(0x1f0b3b59),
+    glassRim: Color(0xffe8eaed),
+    softShadow: Color(0x12000000),
     softBlue: Color(0xffe0effb),
     paperSunken: Color(0xffdde6ee),
-    ruleStrong: Color(0xffb7cbdd),
-    stone: Color(0xffe2d3b8),
+    ruleStrong: Color(0xffcdd2d9),
     apricotInk: Color(0xff7a5700),
     apricotTint: Color(0xfffff4d1),
     danger: Color(0xffb01e1e),
     dangerTint: Color(0xfffde7e7),
     success: Color(0xff1b6e30),
     successTint: Color(0xffe3f4e7),
-    violet: Color(0xff5a3f99),
-    violetTint: Color(0xfff0eafb),
+    violet: Color(0xff006d6d),
+    violetTint: Color(0xffdcf2f2),
     taupe: Color(0xff6b5b4a),
     taupeTint: Color(0xfff2ede7),
     teal: Color(0xff006d6d),
     tealTint: Color(0xffdcf2f2),
     neutral: Color(0xff545f6e),
     neutralTint: Color(0xffedf0f4),
-    info: Color(0xff1654b4),
-    infoTint: Color(0xffe8f2ff),
-    amber: Color(0xff885517),
-    amberTint: Color(0xfffff2da),
     skyTop: Color(0xffeaf4fc),
     skyMiddle: Color(0xffffffff),
     skyBottom: Color(0xffffffff),
@@ -151,25 +136,20 @@ class AppPalette {
     softBlue: Color(0xff1f3d60),
     paperSunken: Color(0xff2a3952),
     ruleStrong: Color(0xff516482),
-    stone: Color(0xff5a4e39),
     apricotInk: Color(0xffffd04d),
     apricotTint: Color(0xff3f3122),
     danger: Color(0xffff8f8f),
     dangerTint: Color(0xff46232b),
     success: Color(0xff6fd68a),
     successTint: Color(0xff233820),
-    violet: Color(0xffc6b2ff),
-    violetTint: Color(0xff302850),
+    violet: Color(0xff4fd0d0),
+    violetTint: Color(0xff153a45),
     taupe: Color(0xffd8c5b0),
     taupeTint: Color(0xff39312a),
     teal: Color(0xff4fd0d0),
     tealTint: Color(0xff153a45),
     neutral: Color(0xffc1cbd8),
     neutralTint: Color(0xff2b3546),
-    info: Color(0xff9ec2ff),
-    infoTint: Color(0xff1d3358),
-    amber: Color(0xfff0bd72),
-    amberTint: Color(0xff423018),
     skyTop: Color(0xff12304d),
     skyMiddle: Color(0xff0f1a2a),
     skyBottom: Color(0xff172542),
@@ -222,9 +202,6 @@ Color get paperSunken => palette.paperSunken;
 /// Garis lebih tegas: pegangan lembar, tombol sekunder.
 Color get ruleStrong => palette.ruleStrong;
 
-/// Batu hangat: lingkaran inisial di Beranda.
-Color get stone => palette.stone;
-
 /// Teks untuk yang terbuka atau menunggu.
 Color get apricotInk => palette.apricotInk;
 Color get apricotTint => palette.apricotTint;
@@ -254,24 +231,33 @@ Color get neutral => palette.neutral;
 Color get neutralTint => palette.neutralTint;
 
 /// Siap diambil.
-Color get info => palette.info;
-Color get infoTint => palette.infoTint;
 
 /// Dipinjam.
-Color get amber => palette.amber;
-Color get amberTint => palette.amberTint;
 
-/// Warna contoh yang cerah untuk grafik; teks tetap memakai versi gelapnya
-/// ([success], [danger], [teal], [apricotInk]) agar lolos kontras. Di tema
+/// Warna palet yang tegas untuk ikon dan grafik; teks tetap memakai versi
+/// gelapnya ([success], [danger], [teal], [apricotInk]) agar lolos kontras. Di tema
 /// gelap warnanya sudah terang, jadi dipakai apa adanya.
 Color vivid(Color color) {
   if (palette.brightness == Brightness.dark) return color;
   if (color == success) return const Color(0xff28a745);
   if (color == danger) return const Color(0xffd92525);
-  if (color == teal) return const Color(0xff008b8b);
+  if (color == teal) return solidTeal;
   if (color == apricotInk) return apricot;
   return color;
 }
+
+/// Untuk angka statistik besar: sama dengan [vivid], kecuali emas yang tidak
+/// terbaca sebagai huruf.
+Color vividFigure(Color color) => color == apricotInk ? color : vivid(color);
+
+/// Bidang berwarna status. Di tema terang warnanya pekat seperti di palet,
+/// bukan pastel; di tema gelap tetap [tint] yang redup agar tidak menyilaukan.
+Color statusFill(Color color, Color tint) =>
+    palette.brightness == Brightness.dark ? tint : vivid(color);
+
+/// Teks dan ikon di atas [statusFill].
+Color statusText(Color color) =>
+    palette.brightness == Brightness.dark ? color : Colors.white;
 
 /// Latar halaman, atas ke bawah.
 Color get skyTop => palette.skyTop;
@@ -289,10 +275,12 @@ SystemUiOverlayStyle get statusBarStyle => palette.brightness == Brightness.dark
 /// Logo aslinya biru tua; di tema gelap diberi warna terang agar terlihat.
 Color? get logoTint => palette.brightness == Brightness.dark ? ink : null;
 
-/// Teks dan ikon di atas isian [fill]: putih, atau gelap bila isiannya terang
-/// (warna aksen di tema gelap).
+/// Teks dan ikon di atas isian [fill]. Di tema terang selalu putih (permintaan
+/// pemilik produk), di tema gelap menjadi gelap bila isiannya terang.
 Color onColor(Color fill) =>
-    fill.computeLuminance() > 0.3 ? const Color(0xff0c1a2a) : Colors.white;
+    palette.brightness == Brightness.dark && fill.computeLuminance() > 0.3
+    ? const Color(0xff0c1a2a)
+    : Colors.white;
 
 /// Versi pekat [color] untuk bidang besar bertulisan putih, agar aksen terang
 /// tema gelap tidak menjadi blok yang menyilaukan.
@@ -305,15 +293,17 @@ Color deepFill(Color color) {
       .toColor();
 }
 
-/// Hijau muda: status selesai di atas bidang biru.
-const slateSuccess = Color(0xffa8ecb8);
-
 /// Sinyal kedua: emas, untuk yang terbuka atau menunggu di atas bidang
 /// gelap. Teks di permukaan terang memakai [apricotInk].
 const apricot = Color(0xffffc107);
 
 /// Titik notifikasi belum dibaca.
-const unreadDot = Color(0xffd92525);
+const unreadDot = alertRed;
+
+/// Merah dan teal pekat palet, dipakai apa adanya di kedua tema untuk bidang
+/// bertulisan putih.
+const alertRed = Color(0xffd92525);
+const solidTeal = Color(0xff008b8b);
 
 /// Bintang penilaian.
 const ratingStar = Color(0xffffc107);
@@ -347,12 +337,6 @@ const slateInk = Color(0xfff4f1ed);
 
 /// Teks pendukung di atas slate (kontras 6.8:1).
 const slateMuted = Color(0xffb4babf);
-
-/// Biru langit terang: sinyal biru di atas slate dan bidang biru.
-const slateSignal = Color(0xffb5dcfa);
-
-/// Merah muda: barang dalam perawatan di atas bidang biru.
-const slateAlert = Color(0xffffc7c2);
 
 /// Lapisan penghalang layar saat memproses: slate tembus pandang, agar kartu
 /// putih di tengahnya menonjol dan halaman di belakang tetap terlihat.

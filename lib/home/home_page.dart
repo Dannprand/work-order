@@ -77,7 +77,7 @@ class _HomePageState extends State<HomePage> {
       controller.refresh(),
       controller.loadDashboard(),
     ).wait;
-    if (error != null && context.mounted) showMessage(context, error);
+    if (error != null && context.mounted) showError(context, error);
   }
 
   void _openTicket(BuildContext context, HelpdeskTicket ticket, bool task) =>
@@ -115,13 +115,10 @@ class _HomePageState extends State<HomePage> {
         selectedTab: 0,
         controller: controller,
         onNavigate: onNavigate,
-        titleAction: IconButton.filled(
+        titleAction: IconButton(
           tooltip: 'Lihat statistik',
           onPressed: _showStatistics,
-          style: IconButton.styleFrom(
-            backgroundColor: mist,
-            foregroundColor: blue,
-          ),
+          style: glassCircle(size: 40),
           icon: const Icon(Icons.bar_chart_rounded, size: 20),
         ),
         overlay: controller.state == LoadState.failed

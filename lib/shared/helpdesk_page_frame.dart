@@ -8,7 +8,7 @@ import '../home/notifications_page.dart';
 import '../request/request_model.dart';
 import 'branding.dart';
 import 'helpdesk_controller.dart';
-import 'ui.dart' show cardShape, glassCircle, softShadows;
+import 'ui.dart' show cardShape, keyEdge, glassCircle, softShadows;
 
 export 'design_system.dart';
 
@@ -69,9 +69,9 @@ class HelpdeskPageFrame extends StatelessWidget {
                           height: 44,
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: mist,
+                            color: pageSurface,
                             shape: BoxShape.circle,
-                            border: Border.all(color: glassRim),
+                            border: Border.fromBorderSide(keyEdge),
                             boxShadow: softShadows,
                           ),
                           child: Image.asset(
@@ -328,7 +328,6 @@ class NotificationButton extends StatelessWidget {
         child: IconButton(
           tooltip: 'Notifikasi',
           onPressed: () => _openNotifications(context),
-          color: ink,
           style: glassCircle(),
           icon: SizedBox.square(
             dimension: 26,

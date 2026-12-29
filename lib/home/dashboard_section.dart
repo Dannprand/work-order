@@ -3,18 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../inventory/facility_asset_model.dart';
 import '../loan/loan_model.dart';
 import '../request/request_model.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/ui.dart';
 import 'dashboard_model.dart';
-
-/// Warna bilah dan potongan donat di atas bidang biru, per status.
-Color _onBlue(TicketStatus status) => switch (status) {
-  TicketStatus.open => apricot,
-  TicketStatus.done => slateSuccess,
-  _ => slateSignal,
-};
 
 /// Statistik unit hari ini dari `GET /dashboard` untuk staf dan Super Admin:
 /// sebaran status, tiket masuk per jam, peminjaman dan inventaris. Bagian
@@ -156,16 +150,6 @@ class _LoanRing extends StatelessWidget {
 
   final List<Loan> loans;
 
-  /// Tahap berjalan sewarna dengan kartu pinjaman di tab Pinjam.
-  static Color _onBlue(LoanStatus status) => switch (status) {
-    LoanStatus.waiting => Colors.white,
-    LoanStatus.approved => slateSuccess,
-    LoanStatus.borrowed => apricot,
-    LoanStatus.returned => slateSignal,
-    LoanStatus.rejected => slateAlert,
-    LoanStatus.cancelled => Colors.white54,
-  };
-
   @override
   Widget build(BuildContext context) => RingCard(
     key: const ValueKey('my-loan-ring'),
@@ -176,7 +160,7 @@ class _LoanRing extends StatelessWidget {
       for (final status in LoanStatus.values)
         if (loans.where((loan) => loan.status == status).length case final count
             when count > 0 || status.isOpen)
-          (label: status.label, color: _onBlue(status), value: count),
+          (label: status.label, color: vivid(status.color), value: count),
     ],
   );
 }
@@ -265,7 +249,7 @@ class _Hero extends StatelessWidget {
     slices: [
       for (final status in TicketStatus.values)
         if (stats.statusCounts[status] case final count?)
-          (label: status.label, color: _onBlue(status), value: count),
+          (label: status.label, color: vivid(status.color), value: count),
     ],
     figures: [
       if (stats.untaken case final untaken?)
@@ -331,51 +315,49 @@ class _HourChartState extends State<_HourChart> {
               key: const ValueKey('dashboard-hour-readout'),
               style: AppText.meta,
             ),
-            if (total > 0) ...[
-              const SizedBox(height: 14),
-              Semantics(
-                label:
-                    'Grafik ${widget.noun} masuk per jam hari ini. '
-                    'Total $total, paling ramai pukul ${_hourLabel(peak)}.',
-                excludeSemantics: true,
-                child: LayoutBuilder(
-                  builder: (context, constraints) => GestureDetector(
-                    key: const ValueKey('dashboard-hour-chart'),
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) =>
-                        _select(details.localPosition.dx, constraints.maxWidth),
-                    onHorizontalDragUpdate: (details) =>
-                        _select(details.localPosition.dx, constraints.maxWidth),
-                    child: Reveal(
-                      builder: (context, progress) => CustomPaint(
-                        size: Size(constraints.maxWidth, 132),
-                        painter: _HoursPainter(
-                          hours: hours,
-                          highlight: selected ?? peak,
-                          dimOthers: selected != null,
-                          progress: progress,
-                        ),
+            const SizedBox(height: 14),
+            Semantics(
+              label:
+                  'Grafik ${widget.noun} masuk per jam hari ini. '
+                  'Total $total, paling ramai pukul ${_hourLabel(peak)}.',
+              excludeSemantics: true,
+              child: LayoutBuilder(
+                builder: (context, constraints) => GestureDetector(
+                  key: const ValueKey('dashboard-hour-chart'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (details) =>
+                      _select(details.localPosition.dx, constraints.maxWidth),
+                  onHorizontalDragUpdate: (details) =>
+                      _select(details.localPosition.dx, constraints.maxWidth),
+                  child: Reveal(
+                    builder: (context, progress) => CustomPaint(
+                      size: Size(constraints.maxWidth, 132),
+                      painter: _HoursPainter(
+                        hours: hours,
+                        highlight: selected ?? peak,
+                        dimOthers: selected != null,
+                        progress: progress,
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Ketuk atau geser grafik untuk melihat tiap jam.',
-                style: AppText.caption,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Ketuk atau geser grafik untuk melihat tiap jam.',
+              style: AppText.caption,
+            ),
+            const SizedBox(height: 6),
+            ExcludeSemantics(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final hour in const [0, 6, 12, 18, 23])
+                    Text(_hourLabel(hour), style: AppText.caption),
+                ],
               ),
-              const SizedBox(height: 6),
-              ExcludeSemantics(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    for (final hour in const [0, 6, 12, 18, 23])
-                      Text(_hourLabel(hour), style: AppText.caption),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ],
         ),
       ),
@@ -429,26 +411,13 @@ class _HoursPainter extends CustomPainter {
           radius,
         ),
         Paint()
-          ..shader =
-              LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: selected
-                    ? [Color.lerp(apricot, Colors.white, 0.35)!, apricot]
-                    : [
-                        Color.lerp(
-                          blue,
-                          Colors.white,
-                          0.35,
-                        )!.withValues(alpha: dimOthers ? 0.45 : 1),
-                        blue.withValues(alpha: dimOthers ? 0.45 : 1),
-                      ],
-              ).createShader(
-                Rect.fromLTWH(left, size.height - height, barWidth, height),
-              ),
+          ..color = selected
+              ? apricot
+              : blue.withValues(alpha: dimOthers ? 0.45 : 1),
       );
     }
-    if (progress < 1) return;
+    // Tanpa tiket tidak ada jam tersibuk untuk ditandai.
+    if (progress < 1 || !dimOthers && hours[highlight] == 0) return;
 
     final label = TextPainter(
       text: TextSpan(
@@ -486,7 +455,24 @@ class _Breakdown extends StatelessWidget {
   final String title;
   final List<DashboardFigure> figures;
 
-  static List<Color> get _colors => [blue, vivid(success), apricot, vivid(teal)];
+  /// Label yang berupa keadaan memakai warna status yang sama di seluruh
+  /// aplikasi; angka lain (total, departemen) netral.
+  static Color _color(String label) {
+    for (final status in LoanStatus.values) {
+      if (status.label == label) return vivid(status.color);
+    }
+    for (final status in AssetStatus.values) {
+      if (status.label == label) return vivid(status.color);
+    }
+    for (final condition in FacilityCondition.values) {
+      if (condition.label == label) return vivid(condition.color);
+    }
+    return switch (label) {
+      'Terlambat' => vivid(danger),
+      'Masih terbuka' => vivid(TicketStatus.open.color),
+      _ => navy,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -500,7 +486,7 @@ class _Breakdown extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(title, style: AppText.section),
-              for (final (index, figure) in figures.indexed)
+              for (final figure in figures)
                 MergeSemantics(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -522,7 +508,7 @@ class _Breakdown extends StatelessWidget {
                             minHeight: 10,
                             borderRadius: BorderRadius.circular(5),
                             backgroundColor: mist,
-                            color: _colors[index % _colors.length],
+                            color: _color(figure.label),
                           ),
                         ),
                       ],

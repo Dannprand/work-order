@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:helpdesk/api/api_client.dart';
 import 'package:helpdesk/api/api_mapping.dart';
 import 'package:helpdesk/loan/loan_model.dart';
+import 'package:helpdesk/request/request_model.dart';
 import 'package:helpdesk/request/request_widgets.dart' show formatTicketDate;
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 
@@ -230,6 +231,19 @@ void main() {
       ], api).single;
       expect(event.title, 'Status diperbarui');
       expect(event.note, 'in_progress → archived');
+    });
+
+    test('Dashboard hari tanpa tiket tetap punya angka nol untuk grafik', () {
+      final stats = dashboardFromJson({
+        'counts': <Object>[],
+        'volume': {'hour': <Object>[]},
+      });
+      expect(stats.statusCounts, {
+        TicketStatus.open: 0,
+        TicketStatus.active: 0,
+        TicketStatus.done: 0,
+      });
+      expect(stats.hours, List.filled(24, 0));
     });
 
     test('dashboard tiket', () {

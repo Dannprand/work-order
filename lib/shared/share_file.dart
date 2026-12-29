@@ -45,7 +45,7 @@ Future<void> downloadAndShare(
   });
   if (!context.mounted) return;
   if (error != null) {
-    showMessage(context, error!);
+    showError(context, error!);
     return;
   }
   try {
@@ -56,6 +56,6 @@ Future<void> downloadAndShare(
       ),
     );
   } on PlatformException {
-    if (context.mounted) showMessage(context, 'Berkas tidak dapat dibagikan.');
+    if (context.mounted) showError(context, 'Berkas tidak dapat dibagikan.');
   }
 }

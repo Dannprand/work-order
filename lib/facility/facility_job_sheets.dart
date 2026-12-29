@@ -416,7 +416,7 @@ class _FacilityUpdateSheetState extends State<FacilityUpdateSheet> {
     if (error == null) {
       Navigator.pop(context, true);
     } else {
-      showMessage(context, error!);
+      showError(context, error!);
     }
   }
 
@@ -530,7 +530,7 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
     // kesalahan validasi tampil di isiannya; snackbar hanya untuk kesalahan lain.
     setState(() {});
     if (_error case final error? when !error.isValidation) {
-      showMessage(context, error.message);
+      showError(context, error.message);
     }
   }
 

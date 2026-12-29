@@ -95,7 +95,7 @@ class _FacilityFormsPageState extends State<FacilityFormsPage> {
     });
     if (!mounted) return;
     if (form == null) {
-      showMessage(context, error ?? 'Formulir tidak dapat dibuat.');
+      showError(context, error ?? 'Formulir tidak dapat dibuat.');
       return;
     }
     await _edit(form!);
@@ -333,7 +333,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
     setState(() {});
     // kesalahan validasi tampil di isiannya; snackbar hanya untuk kesalahan lain.
     if (_error case final error? when !error.isValidation) {
-      showMessage(context, error.message);
+      showError(context, error.message);
     }
   }
 
@@ -361,7 +361,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
     );
     if (!mounted) return;
     if (error != null) {
-      showMessage(context, error!);
+      showError(context, error!);
       return;
     }
     showMessage(context, 'Formulir dihapus.');
@@ -481,7 +481,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
                   _items.remove(item);
                   item.dispose();
                 }),
-                color: danger,
+                style: glassCircle(size: 40, color: vivid(danger)),
                 icon: const Icon(Icons.delete_outline_rounded),
               ),
             ],

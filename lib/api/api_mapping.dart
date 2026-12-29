@@ -1079,6 +1079,10 @@ String _humanKey(String key) => key.replaceAll('_', ' ');
 /// Jam bisa berupa daftar 24 angka, daftar `{hour, n}`, atau objek
 /// `{jam: angka}`. Bentuk lain diabaikan.
 List<int> _hours(Object raw) {
+  // Hari tanpa tiket: server boleh mengirim daftar kosong, grafiknya tetap nol.
+  if (raw case List(isEmpty: true) || Map(isEmpty: true)) {
+    return List.filled(24, 0);
+  }
   if (raw is List && raw.length == 24 && raw.every((n) => n is num)) {
     return [for (final n in raw) (n as num).toInt()];
   }
@@ -1111,9 +1115,8 @@ DashboardStats dashboardFromJson(Json json) {
   final isFacility = data['mode'] == 'facility';
 
   final statusCounts = <TicketStatus, int>{};
-  for (final (key, count) in _countEntries(
-    data['counts'] ?? data['status_counts'],
-  )) {
+  final rawCounts = data['counts'] ?? data['status_counts'];
+  for (final (key, count) in _countEntries(rawCounts)) {
     final status = switch (key) {
       'open' => TicketStatus.open,
       'in_progress' => TicketStatus.active,
@@ -1122,6 +1125,20 @@ DashboardStats dashboardFromJson(Json json) {
     };
     if (status != null) {
       statusCounts[status] = (statusCounts[status] ?? 0) + count;
+    }
+  }
+
+  // Status yang tidak disebut server berarti nol, agar donat dan legendanya
+  // tetap tampil di hari tanpa tiket.
+  if (statusCounts.isNotEmpty ||
+      rawCounts is List && rawCounts.isEmpty ||
+      rawCounts is Map && rawCounts.isEmpty) {
+    for (final status in const [
+      TicketStatus.open,
+      TicketStatus.active,
+      TicketStatus.done,
+    ]) {
+      statusCounts.putIfAbsent(status, () => 0);
     }
   }
 

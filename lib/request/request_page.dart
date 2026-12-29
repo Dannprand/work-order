@@ -106,7 +106,7 @@ class _RequestListPageState extends State<_RequestListPage> {
 
   Future<void> _refresh() async {
     final error = await widget.controller.refresh();
-    if (error != null && mounted) showMessage(context, error);
+    if (error != null && mounted) showError(context, error);
   }
 
   void _openTicket(HelpdeskTicket ticket) => pushPage(

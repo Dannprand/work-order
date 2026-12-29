@@ -35,7 +35,6 @@ class _UsersPageState extends State<UsersPage> {
   UserRole? _role;
   UserStatusFilter _status = UserStatusFilter.all;
   List<AdminUser> _rows = const [];
-  Map<UserRole, int> _roleCounts = const {};
   int _page = 1;
   bool _hasMore = false;
   bool _loading = true;
@@ -73,7 +72,6 @@ class _UsersPageState extends State<UsersPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _roleCounts = result.roleCounts;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -93,7 +91,7 @@ class _UsersPageState extends State<UsersPage> {
         _hasMore = result.hasMore;
       });
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showError(context, e.message);
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -109,11 +107,6 @@ class _UsersPageState extends State<UsersPage> {
     showMessage(context, message);
     await _load();
   }
-
-  String _roleLabel(UserRole role) => switch (_roleCounts[role]) {
-    final count? => '${role.label} ($count)',
-    null => role.label,
-  };
 
   int get _activeFilters =>
       (_role == null ? 0 : 1) + (_status == UserStatusFilter.all ? 0 : 1);
@@ -131,7 +124,7 @@ class _UsersPageState extends State<UsersPage> {
               title: 'Peran',
               options: UserRole.values,
               selected: role,
-              label: _roleLabel,
+              label: (value) => value.label,
               optionKey: (value) => ValueKey('user-role-${value.name}'),
               onSelect: (value) => setSheetState(() => role = value),
             ),
@@ -369,7 +362,7 @@ class _UserFormPageState extends State<UserFormPage> {
     }
     setState(() => _form.currentState?.validate());
     if (_error case final error? when !error.isValidation) {
-      showMessage(context, error.message);
+      showError(context, error.message);
     }
   }
 
@@ -406,7 +399,7 @@ class _UserFormPageState extends State<UserFormPage> {
     });
     if (!mounted) return;
     if (error != null) {
-      showMessage(context, error!);
+      showError(context, error!);
     } else {
       Navigator.pop(context, 'Pengguna ${user.name} dihapus.');
     }
@@ -744,7 +737,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
         _hasMore = result.hasMore;
       });
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showError(context, e.message);
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }

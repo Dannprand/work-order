@@ -31,7 +31,6 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
   final _search = TextEditingController();
   TicketStatus? _status;
   List<HelpdeskTicket> _rows = const [];
-  Map<TicketStatus, int> _counts = const {};
   int _page = 1;
   bool _hasMore = false;
   bool _loading = true;
@@ -70,7 +69,6 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _counts = result.counts;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -90,7 +88,7 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
         _hasMore = result.hasMore;
       });
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showError(context, e.message);
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -108,11 +106,7 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
               children: [
                 for (final status in [null, ..._statuses])
                   FilterChoiceChip(
-                    label: switch ((status, _counts[status])) {
-                      (null, _) => 'Semua',
-                      (final value?, final count?) => '${value.label} ($count)',
-                      (final value?, null) => value.label,
-                    },
+                    label: status?.label ?? 'Semua',
                     selected: _status == status,
                     onSelected: () => Navigator.pop(context, (status: status)),
                   ),

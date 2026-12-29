@@ -9,14 +9,6 @@ import '../shared/ui.dart';
 import 'loan_model.dart';
 import 'loan_pages.dart';
 
-/// Warna status barang di atas bidang biru.
-Color _onBlue(AssetStatus status) => switch (status) {
-  AssetStatus.available => slateSuccess,
-  AssetStatus.reserved => Colors.white,
-  AssetStatus.borrowed => apricot,
-  AssetStatus.maintenance => slateAlert,
-};
-
 /// Tab "Pinjam". Staf Building & Facility melihat inventaris unitnya dengan
 /// susunan yang sama; yang lain (juga Super Admin) melihat peminjaman ICT.
 class LoanTabPage extends StatelessWidget {
@@ -103,7 +95,7 @@ class _LoanTabState extends State<_LoanTab> {
   Future<void> _refresh() async {
     final error = await _controller.refreshLoans();
     await _loadAssets();
-    if (error != null && mounted) showMessage(context, error);
+    if (error != null && mounted) showError(context, error);
   }
 
   /// Halaman lain bisa mengajukan, menambah barang, atau mengubah status.
@@ -133,8 +125,7 @@ class _LoanTabState extends State<_LoanTab> {
                   if (_loanCount(status) > 0) status,
               ],
               selected: selected,
-              allLabel: 'Semua (${_controller.loans.length})',
-              label: (status) => '${status.label} (${_loanCount(status)})',
+              label: (status) => status.label,
               onSelect: (value) => setSheetState(() => selected = value),
             ),
             FilterSheetActions(
@@ -183,13 +174,11 @@ class _LoanTabState extends State<_LoanTab> {
           RoundAction(
             icon: Icons.add_shopping_cart_rounded,
             label: 'Pinjam barang',
-            color: blue,
             onTap: _openCatalog,
           ),
           RoundAction(
             icon: Icons.devices_other_outlined,
             label: 'Inventaris ICT',
-            color: success,
             onTap: () => _open(AssetInventoryPage(controller: _controller)),
           ),
           // Super Admin: tab ini berisi ICT, jadi inventaris Building
@@ -198,14 +187,12 @@ class _LoanTabState extends State<_LoanTab> {
             RoundAction(
               icon: Icons.domain_outlined,
               label: 'Inventaris Building',
-              color: navy,
               onTap: () =>
                   _open(FacilityInventoryPage(controller: _controller)),
             ),
           RoundAction(
             icon: Icons.history_rounded,
             label: 'Pinjaman saya',
-            color: apricotInk,
             onTap: () => _open(MyLoansPage(controller: _controller)),
           ),
         ],
@@ -224,7 +211,7 @@ class _LoanTabState extends State<_LoanTab> {
             for (final status in AssetStatus.values)
               (
                 label: status.label,
-                color: _onBlue(status),
+                color: vivid(status.color),
                 value: _assets.where((asset) => asset.status == status).length,
               ),
           ],
@@ -469,7 +456,7 @@ class _KindTile extends StatelessWidget {
                       CountUp(
                         ready,
                         style: AppText.figure.copyWith(
-                          color: color,
+                          color: vividFigure(color),
                           fontSize: 30,
                           height: 1,
                         ),
@@ -503,7 +490,7 @@ class _KindTile extends StatelessWidget {
                           widthFactor: progress * ready / units.length,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: success,
+                              color: vivid(success),
                               borderRadius: BorderRadius.circular(3),
                             ),
                             child: const SizedBox.expand(),
@@ -547,6 +534,12 @@ class _LoanFlow extends StatelessWidget {
     LoanStatus.borrowed,
   ];
 
+  static Color _solid(LoanStatus status) => switch (status) {
+    LoanStatus.waiting => apricot,
+    LoanStatus.approved => solidTeal,
+    _ => AppPalette.light.blue,
+  };
+
   @override
   Widget build(BuildContext context) {
     final late = loans.where((loan) => loan.isLate).length;
@@ -570,14 +563,14 @@ class _LoanFlow extends StatelessWidget {
                   child: MergeSemantics(
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-                      decoration: raisedBox(status.tint),
+                      decoration: raisedBox(_solid(status)),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           CountUp(
                             loans.where((loan) => loan.status == status).length,
                             style: AppText.figure.copyWith(
-                              color: status.color,
+                              color: Colors.white,
                               fontSize: 26,
                             ),
                           ),
@@ -585,7 +578,7 @@ class _LoanFlow extends StatelessWidget {
                           Text(
                             status.label,
                             style: AppText.caption.copyWith(
-                              color: status.color,
+                              color: Colors.white,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -627,16 +620,6 @@ class _BorrowHero extends StatelessWidget {
     LoanStatus.borrowed,
   ];
 
-  /// Merah muda terang agar terbaca di atas bidang biru.
-  static Color get dangerOnBlue => const Color(0xFFFF8A80);
-
-  /// Warna tahap di atas bidang biru.
-  static Color _tone(LoanStatus status) => switch (status) {
-    LoanStatus.waiting => Colors.white,
-    LoanStatus.approved => slateSuccess,
-    _ => apricot,
-  };
-
   @override
   Widget build(BuildContext context) {
     // Yang terlambat dipisah dari "Dipinjam" supaya terlihat di garis.
@@ -650,7 +633,7 @@ class _BorrowHero extends StatelessWidget {
     final open = counts.values.fold(late, (a, b) => a + b);
     return Material(
       key: const ValueKey('loan-borrow-card'),
-      color: deepFill(blue),
+      color: fieldFill,
       elevation: cardElevation,
       shadowColor: cardShadow,
       shape: _heroShape,
@@ -667,7 +650,7 @@ class _BorrowHero extends StatelessWidget {
                   CountUp(
                     open,
                     style: AppText.figure.copyWith(
-                      color: Colors.white,
+                      color: ink,
                       fontSize: 44,
                       height: 1,
                     ),
@@ -676,7 +659,7 @@ class _BorrowHero extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       'pinjaman berjalan',
-                      style: AppText.meta.copyWith(color: Colors.white),
+                      style: AppText.meta.copyWith(color: ink),
                     ),
                   ),
                 ],
@@ -693,7 +676,7 @@ class _BorrowHero extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(5),
                       child: ColoredBox(
-                        color: Colors.white.withValues(alpha: 0.16),
+                        color: mist,
                         child: SizedBox(
                           height: 10,
                           child: Grow(
@@ -701,8 +684,8 @@ class _BorrowHero extends StatelessWidget {
                               children: [
                                 for (final (flex, color) in [
                                   for (final status in _steps)
-                                    (counts[status]!, _tone(status)),
-                                  (late, dangerOnBlue),
+                                    (counts[status]!, vivid(status.color)),
+                                  (late, vivid(danger)),
                                 ])
                                   if (flex > 0)
                                     Expanded(
@@ -730,7 +713,7 @@ class _BorrowHero extends StatelessWidget {
                       child: MergeSemantics(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: alertRed,
                             borderRadius: BorderRadius.circular(
                               AppRadius.compact,
                             ),
@@ -747,12 +730,12 @@ class _BorrowHero extends StatelessWidget {
                                 Icon(
                                   Icons.schedule_rounded,
                                   size: 16,
-                                  color: danger,
+                                  color: Colors.white,
                                 ),
                                 Text(
                                   '\$late terlambat dikembalikan',
                                   style: AppText.caption.copyWith(
-                                    color: danger,
+                                    color: Colors.white,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),

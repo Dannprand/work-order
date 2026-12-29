@@ -93,8 +93,8 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
     key: key,
     onPressed: () => _pick(onTap),
     style: FilledButton.styleFrom(
-      backgroundColor: color,
-      foregroundColor: color == stone ? ink : onColor(color),
+      backgroundColor: vivid(color),
+      foregroundColor: onColor(vivid(color)),
       minimumSize: const Size(0, 48),
       elevation: 3,
       side: rimSide,
@@ -126,7 +126,7 @@ class _CreateTicketMenuState extends State<CreateTicketMenu>
       _option(
         label: 'Pinjam barang',
         icon: Icons.inventory_2_outlined,
-        color: stone,
+        color: teal,
         onTap: () =>
             pushPage(context, LoanCatalogPage(controller: widget.controller)),
       ),

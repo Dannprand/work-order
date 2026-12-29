@@ -171,16 +171,6 @@ ThemeData _theme(AppPalette colors) {
       titleTextStyle: AppText.intro,
       contentTextStyle: AppText.body,
     ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: ink,
-      contentTextStyle: TextStyle(
-        color: onColor(ink),
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-      ),
-      shape: panelShape(cut: AppRadius.field),
-    ),
     filledButtonTheme: const FilledButtonThemeData(
       style: ButtonStyle(backgroundBuilder: buttonSheen),
     ),
