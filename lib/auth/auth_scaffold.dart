@@ -36,7 +36,7 @@ class AuthScaffold extends StatelessWidget {
         // Header selalu biru pekat, jadi ikon bilah status selalu terang.
         value: SystemUiOverlayStyle.light,
         child: DecoratedBox(
-          decoration: helpdeskBackground,
+          decoration: plainBackground,
           child: LayoutBuilder(
             builder: (context, viewport) => SingleChildScrollView(
               padding: EdgeInsets.only(bottom: keyboard),
