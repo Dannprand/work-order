@@ -324,6 +324,8 @@ class _FacilityTakeSheetState extends State<FacilityTakeSheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Ambil work order',
+    subtitle: 'Nomor ${widget.job.number}',
+    highlight: widget.job.number,
     surfaceKey: const ValueKey('facility-take-sheet'),
     children: [
       Form(
@@ -421,6 +423,8 @@ class _FacilityUpdateSheetState extends State<FacilityUpdateSheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: widget.title,
+    subtitle: 'Nomor ${widget.job.number}',
+    highlight: widget.job.number,
     surfaceKey: const ValueKey('facility-update-sheet'),
     children: [
       Form(
@@ -553,6 +557,7 @@ class _FacilityJobEditPageState extends State<FacilityJobEditPage> {
   @override
   Widget build(BuildContext context) => RequestPageShell(
     title: 'Ubah ${widget.job.number}',
+    highlight: widget.job.number,
     body: Column(
       children: [
         Expanded(

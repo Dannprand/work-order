@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../inventory/facility_inventory_pages.dart';
 import '../request/request_model.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
@@ -16,10 +17,9 @@ Color _onBlue(AssetStatus status) => switch (status) {
   AssetStatus.maintenance => slateAlert,
 };
 
-/// Tab "Pinjam" untuk semua pengguna. Staf IT (pengelola peminjaman) melihat
-/// grafik stok dan semua peminjaman; pengguna lain hanya melihat pinjamannya
-/// sendiri dan barang yang siap dipinjam.
-class LoanTabPage extends StatefulWidget {
+/// Tab "Pinjam". Staf Building & Facility melihat inventaris unitnya dengan
+/// susunan yang sama; yang lain (juga Super Admin) melihat peminjaman ICT.
+class LoanTabPage extends StatelessWidget {
   const LoanTabPage({
     super.key,
     required this.controller,
@@ -30,10 +30,28 @@ class LoanTabPage extends StatefulWidget {
   final void Function(int, {TicketStatus? filter}) onNavigate;
 
   @override
-  State<LoanTabPage> createState() => _LoanTabPageState();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => controller.isFacilityStaff && !controller.isItStaff
+        ? FacilityInventoryPage(controller: controller, onNavigate: onNavigate)
+        : _LoanTab(controller: controller, onNavigate: onNavigate),
+  );
 }
 
-class _LoanTabPageState extends State<LoanTabPage> {
+/// Staf IT (pengelola peminjaman) melihat grafik stok dan semua peminjaman;
+/// pengguna lain hanya melihat pinjamannya sendiri dan barang yang siap
+/// dipinjam.
+class _LoanTab extends StatefulWidget {
+  const _LoanTab({required this.controller, required this.onNavigate});
+
+  final HelpdeskController controller;
+  final void Function(int, {TicketStatus? filter}) onNavigate;
+
+  @override
+  State<_LoanTab> createState() => _LoanTabState();
+}
+
+class _LoanTabState extends State<_LoanTab> {
   List<LoanAsset> _assets = const [];
   bool _loading = true;
   String? _error;
@@ -162,19 +180,29 @@ class _LoanTabPageState extends State<LoanTabPage> {
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Action(
+          RoundAction(
             icon: Icons.add_shopping_cart_rounded,
             label: 'Pinjam barang',
             color: blue,
             onTap: _openCatalog,
           ),
-          _Action(
+          RoundAction(
             icon: Icons.devices_other_outlined,
             label: 'Inventaris ICT',
             color: success,
             onTap: () => _open(AssetInventoryPage(controller: _controller)),
           ),
-          _Action(
+          // Super Admin: tab ini berisi ICT, jadi inventaris Building
+          // dibuka dari sini.
+          if (_controller.isFacilityStaff)
+            RoundAction(
+              icon: Icons.domain_outlined,
+              label: 'Inventaris Building',
+              color: navy,
+              onTap: () =>
+                  _open(FacilityInventoryPage(controller: _controller)),
+            ),
+          RoundAction(
             icon: Icons.history_rounded,
             label: 'Pinjaman saya',
             color: apricotInk,
@@ -208,7 +236,7 @@ class _LoanTabPageState extends State<LoanTabPage> {
       _LoanFlow(loans: loans),
       if (borrowing.isNotEmpty) ...[
         const SectionTitle('Dipinjam per departemen'),
-        _DepartmentBars(counts: borrowing),
+        CountBars(counts: borrowing),
       ],
       const SizedBox(height: 20),
       Row(
@@ -225,13 +253,8 @@ class _LoanTabPageState extends State<LoanTabPage> {
                     style: AppText.section,
                   ),
                 ),
-                Text(
-                  [
-                    '${shown.length} dari ${loans.length} peminjaman.',
-                    if (_filter case final status?) 'Filter: ${status.label}',
-                  ].join(' '),
-                  style: AppText.meta,
-                ),
+                if (_filter case final status?)
+                  Text('Filter: ${status.label}', style: AppText.meta),
               ],
             ),
           ),
@@ -342,66 +365,6 @@ Map<String, List<LoanAsset>> _byName(List<LoanAsset> assets) {
     (groups[asset.name.trim()] ??= []).add(asset);
   }
   return groups;
-}
-
-/// Tombol bulat berlabel untuk aksi utama peminjaman.
-class _Action extends StatelessWidget {
-  const _Action({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.fromBorderSide(rimSide),
-                boxShadow: softShadows,
-              ),
-              child: Icon(icon, color: onColor(color), size: 22),
-            ),
-            const SizedBox(height: 6),
-            Text(label, style: AppText.meta, textAlign: TextAlign.center),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Menumbuhkan grafik dari nol saat pertama tampil.
-class _Grow extends StatelessWidget {
-  const _Grow({required this.builder});
-
-  final Widget Function(double progress) builder;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 800),
-    curve: Curves.easeOutCubic,
-    builder: (context, progress, _) => builder(progress),
-  );
 }
 
 /// Bidang biru squircle, seperti kartu statistik Beranda.
@@ -535,7 +498,7 @@ class _KindTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(3),
                       ),
                       alignment: Alignment.centerLeft,
-                      child: _Grow(
+                      child: Grow(
                         builder: (progress) => FractionallySizedBox(
                           widthFactor: progress * ready / units.length,
                           child: DecoratedBox(
@@ -637,95 +600,13 @@ class _LoanFlow extends StatelessWidget {
         ),
         if (late > 0) ...[
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: dangerTint,
-              borderRadius: BorderRadius.circular(AppRadius.compact),
-            ),
-            child: Row(
-              spacing: 8,
-              children: [
-                Icon(Icons.schedule_rounded, size: 18, color: danger),
-                Expanded(
-                  child: Text(
-                    'Terlambat dikembalikan',
-                    style: AppText.bodySmall.copyWith(color: danger),
-                  ),
-                ),
-                CountBadge(late, label: 'terlambat'),
-              ],
-            ),
+          AlertRow(
+            icon: Icons.schedule_rounded,
+            label: 'Terlambat dikembalikan',
+            count: late,
+            countLabel: 'terlambat',
           ),
         ],
-      ],
-    );
-  }
-}
-
-/// Jumlah barang yang sedang dipinjam tiap departemen, terbanyak di atas.
-class _DepartmentBars extends StatelessWidget {
-  const _DepartmentBars({required this.counts});
-
-  final Map<String, int> counts;
-
-  static List<Color> get _palette => [blue, apricot, success, navy];
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final most = rows.first.value;
-    return InfoCard(
-      children: [
-        for (final (index, MapEntry(key: unit, value: count)) in rows.indexed)
-          Padding(
-            padding: EdgeInsets.only(top: index == 0 ? 0 : 14),
-            child: MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    spacing: 8,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          unit,
-                          style: AppText.bodySmall.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Text('$count barang', style: AppText.meta),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ExcludeSemantics(
-                    child: Container(
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: mist,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      alignment: Alignment.centerLeft,
-                      child: _Grow(
-                        builder: (progress) => FractionallySizedBox(
-                          widthFactor: progress * count / most,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: _palette[index % _palette.length],
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -815,7 +696,7 @@ class _BorrowHero extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.16),
                         child: SizedBox(
                           height: 10,
-                          child: _Grow(
+                          child: Grow(
                             builder: (progress) => Row(
                               children: [
                                 for (final (flex, color) in [

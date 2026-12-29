@@ -34,7 +34,6 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
   List<HelpdeskTicket> _rows = const [];
   Map<String, int> _counts = const {};
   int _page = 1;
-  int _total = 0;
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
@@ -74,7 +73,6 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _total = result.total;
         _counts = result.counts;
       });
     } on ApiException catch (e) {
@@ -105,12 +103,8 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
     }
   }
 
-  Future<void> _export() => downloadAndShare(
-    context,
-    () => _controller.exportFacilityJobs(_query, _filter),
-    fallbackName: 'work-order-building-facility.csv',
-    mimeType: 'text/csv',
-  );
+  Future<void> _export() =>
+      exportFacilityJobs(context, _controller, query: _query, filter: _filter);
 
   Future<void> _openFilter() async {
     final filter = await showSheet<FacilityJobFilter>(
@@ -163,7 +157,6 @@ class _FacilityJobsPageState extends State<FacilityJobsPage> {
       ];
     }
     return [
-      ResultCountRow('Menampilkan ${_rows.length} dari $_total work order'),
       for (final (index, job) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         TicketCard(ticket: job, assignedView: true, onTap: () => _open(job)),
@@ -353,4 +346,132 @@ class _JobFilterSheetState extends State<_JobFilterSheet> {
       ),
     ],
   );
+}
+
+String _exportName(String? query, FacilityJobFilter filter) => downloadFileName(
+  'Work Order Building',
+  details: [
+    ?_statuses[filter.status]?.label,
+    if (query != null || filter.activeCount > 0) 'Tersaring',
+  ],
+);
+
+/// Menjelaskan isi ekspor, lalu mengunduh CSV. Server tidak menyediakan
+/// filter tanggal, jadi isinya selalu sejak work order pertama.
+Future<void> exportFacilityJobs(
+  BuildContext context,
+  HelpdeskController controller, {
+  String? query,
+  FacilityJobFilter filter = const FacilityJobFilter(),
+}) async {
+  final chosen = await showSheet<FacilityJobFilter>(
+    context,
+    _ExportSheet(controller: controller, query: query, filter: filter),
+  );
+  if (chosen == null || !context.mounted) return;
+  await downloadAndShare(
+    context,
+    () => controller.exportFacilityJobs(query, chosen),
+    name: _exportName(query, chosen),
+    mimeType: 'text/csv',
+  );
+}
+
+class _ExportSheet extends StatefulWidget {
+  const _ExportSheet({
+    required this.controller,
+    required this.query,
+    required this.filter,
+  });
+
+  final HelpdeskController controller;
+  final String? query;
+  final FacilityJobFilter filter;
+
+  @override
+  State<_ExportSheet> createState() => _ExportSheetState();
+}
+
+class _ExportSheetState extends State<_ExportSheet> {
+  static const _all = 'all';
+
+  late String _status = widget.filter.status ?? _all;
+
+  /// Jumlah menurut server; null selama dimuat atau bila gagal.
+  int? _total;
+
+  FacilityJobFilter get _filter => FacilityJobFilter(
+    status: _status == _all ? null : _status,
+    jobType: widget.filter.jobType,
+    scope: widget.filter.scope,
+    scale: widget.filter.scale,
+    floor: widget.filter.floor,
+    sort: widget.filter.sort,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _count();
+  }
+
+  Future<void> _count() async {
+    final status = _status;
+    try {
+      final result = await widget.controller.loadFacilityJobs(
+        query: widget.query,
+        filter: _filter,
+      );
+      // Status bisa sudah diganti selama menunggu.
+      if (mounted && status == _status) setState(() => _total = result.total);
+    } on ApiException {
+      // Jumlah hanya keterangan; unduhan tetap bisa dicoba.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final narrowed = widget.query != null || widget.filter.activeCount > 0;
+    return SheetFrame(
+      title: 'Ekspor work order',
+      subtitle: 'Berkas CSV, bisa dibuka di Excel.',
+      children: [
+        InfoCard(
+          children: [
+            const InfoRow('Periode', 'Semua tanggal, sejak awal'),
+            InfoRow(
+              'Isi',
+              narrowed
+                  ? 'Yang cocok dengan pencarian dan filter saat ini'
+                  : 'Semua work order Building & Facility, termasuk yang '
+                        'ditangani rekan',
+            ),
+            InfoRow('Jumlah', _total == null ? '…' : '$_total work order'),
+            InfoRow('Nama berkas', _exportName(widget.query, _filter)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        AppDropdownField<String>(
+          label: 'Status',
+          items: [_all, ..._statuses.keys],
+          initialValue: _status,
+          itemLabel: (value) => _statuses[value]?.label ?? 'Semua status',
+          onChanged: (value) {
+            setState(() {
+              _status = value ?? _all;
+              _total = null;
+            });
+            _count();
+          },
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _total == 0 ? null : () => Navigator.pop(context, _filter),
+          style: primaryButton(),
+          icon: const Icon(Icons.file_download_outlined, size: 20),
+          label: const Text('Unduh CSV'),
+        ),
+      ],
+    );
+  }
 }

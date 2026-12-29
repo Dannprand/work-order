@@ -5,6 +5,7 @@ import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
+import 'all_tickets_page.dart';
 import 'request_count_button.dart';
 import 'request_detail_page.dart';
 import 'request_filter.dart';
@@ -136,17 +137,13 @@ class _RequestListPageState extends State<_RequestListPage> {
   );
 
   /// Keterangan filter aktif, agar daftar yang tersaring tidak membingungkan.
-  Widget _activeFilters(int shown) => Padding(
+  Widget _activeFilters() => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: Row(
       children: [
         Expanded(
           child: Text(
-            [
-              '$shown dari ${_tickets.length} ditampilkan.',
-              if (_filter.labels.isNotEmpty)
-                'Filter: ${_filter.labels.join(', ')}',
-            ].join(' '),
+            'Filter: ${_filter.labels.join(', ')}',
             style: AppText.meta,
           ),
         ),
@@ -178,8 +175,6 @@ class _RequestListPageState extends State<_RequestListPage> {
             ? a.createdAt.compareTo(b.createdAt)
             : b.createdAt.compareTo(a.createdAt),
       );
-      final narrowed =
-          _filter.labels.isNotEmpty || _searchQuery.trim().isNotEmpty;
       return HelpdeskPageFrame(
         title: _isAssigned ? widget.controller.taskLabel : 'Tiket saya',
         selectedTab: _isAssigned ? 2 : 1,
@@ -212,8 +207,10 @@ class _RequestListPageState extends State<_RequestListPage> {
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    if (narrowed && visibleTickets.isNotEmpty)
-                      _activeFilters(visibleTickets.length),
+                    if (_isAssigned && widget.controller.handlesTickets)
+                      _AllTicketsLink(controller: widget.controller),
+                    if (_filter.labels.isNotEmpty && visibleTickets.isNotEmpty)
+                      _activeFilters(),
                     if (widget.controller.state == LoadState.failed)
                       EmptyCard(
                         icon: Icons.error_outline_rounded,
@@ -262,6 +259,39 @@ class _RequestListPageState extends State<_RequestListPage> {
         ),
       );
     },
+  );
+}
+
+/// Jalan ke daftar lengkap unit (juga yang selesai atau ditangani rekan).
+/// Daftar tugas di bawahnya hanya berisi antrean dan tugas saya.
+class _AllTicketsLink extends StatelessWidget {
+  const _AllTicketsLink({required this.controller});
+
+  final HelpdeskController controller;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      // Pil kecil; area sentuhnya tetap 48 lewat tapTargetSize.
+      child: TextButton.icon(
+        onPressed: () =>
+            pushPage(context, AllTicketsPage(controller: controller)),
+        style: TextButton.styleFrom(
+          foregroundColor: perspectiveColor(true),
+          backgroundColor: fieldFill,
+          minimumSize: const Size(0, 32),
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape: const StadiumBorder(),
+          textStyle: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+        ),
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.chevron_right_rounded, size: 18),
+        label: const Text('Semua tiket'),
+      ),
+    ),
   );
 }
 

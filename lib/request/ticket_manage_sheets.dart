@@ -120,6 +120,7 @@ class _TicketTransferSheetState extends State<TicketTransferSheet> {
           ? 'Tempat Anda di ${widget.ticket.number} diserahkan kepada rekan.'
           : 'Tempat petugas di ${widget.ticket.number} diserahkan kepada '
                 'rekan lain.',
+      highlight: widget.ticket.number,
       surfaceKey: const ValueKey('ticket-transfer-sheet'),
       // Nama disebut di tombol, karena pilihan bisa tersembunyi oleh
       // pencarian.
@@ -231,6 +232,7 @@ class _TicketAddColleagueSheetState extends State<TicketAddColleagueSheet> {
     subtitle: _isOpen
         ? 'Rekan langsung menangani ${widget.ticket.number}.'
         : 'Rekan ikut menangani ${widget.ticket.number}.',
+    highlight: widget.ticket.number,
     footer: _sheetAction(
       switch ((_isOpen, _selected?.name)) {
         (true, null) => 'Tunjuk',
@@ -309,6 +311,7 @@ class _TicketRemoveStaffSheetState extends State<TicketRemoveStaffSheet> {
         ? 'Tidak ada petugas lain, jadi ${widget.ticket.number} kembali '
               'Terbuka.'
         : 'Petugas lain tetap menangani ${widget.ticket.number}.',
+    highlight: widget.ticket.number,
     footer: _sheetAction('Keluarkan', _save, error: _error, color: danger),
     children: [
       StaffPicker(
@@ -367,7 +370,10 @@ class _TicketPrioritySheetState extends State<TicketPrioritySheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Ubah prioritas',
-    subtitle: 'Saat ini: ${widget.ticket.urgency.label}',
+    subtitle:
+        'Nomor ${widget.ticket.number}. '
+        'Saat ini: ${widget.ticket.urgency.label}.',
+    highlight: widget.ticket.number,
     surfaceKey: const ValueKey('ticket-priority-sheet'),
     children: [
       AppDropdownField<Urgency>(

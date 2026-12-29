@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
+import '../loan/loan_pages.dart';
+import '../request/request_model.dart';
 import '../request/request_page_shell.dart';
 import '../shared/helpdesk_controller.dart';
+import '../shared/helpdesk_page_frame.dart';
 import '../shared/processing_loading.dart';
 import '../shared/share_file.dart';
 import '../shared/ui.dart';
@@ -12,12 +15,29 @@ import 'facility_asset_model.dart';
 Widget _conditionTag(FacilityCondition condition) =>
     Tag(condition.label, color: condition.color, tint: condition.tint);
 
-/// Inventaris Building & Facility: cari, saring, tambah, ubah, hapus, ekspor.
-/// Daftar dimuat per halaman dari server karena jumlahnya bisa ribuan.
+/// Warna kondisi barang di atas bidang biru.
+Color _onBlue(FacilityCondition condition) => switch (condition) {
+  FacilityCondition.good => slateSuccess,
+  FacilityCondition.damaged => slateAlert,
+  FacilityCondition.disposed => Colors.white,
+};
+
+/// Inventaris Building & Facility, disusun seperti tab "Pinjam" ICT: ringkasan
+/// kondisi, jumlah per perusahaan, lalu daftar barang (cari, saring, ekspor).
+/// Barangnya tidak dipinjamkan, jadi tidak ada alur peminjaman. Daftar dimuat
+/// per halaman dari server karena jumlahnya bisa ribuan.
 class FacilityInventoryPage extends StatefulWidget {
-  const FacilityInventoryPage({super.key, required this.controller});
+  const FacilityInventoryPage({
+    super.key,
+    required this.controller,
+    this.onNavigate,
+  });
 
   final HelpdeskController controller;
+
+  /// Diisi bila halaman ini menjadi isi tab "Pinjam" staf Building &
+  /// Facility; null bila dibuka Super Admin dari tab itu.
+  final void Function(int, {TicketStatus? filter})? onNavigate;
 
   @override
   State<FacilityInventoryPage> createState() => _FacilityInventoryPageState();
@@ -28,10 +48,14 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
   FacilityFilter _filter = const FacilityFilter();
   List<FacilityAsset> _rows = const [];
   Map<FacilityCondition, int> _counts = const {};
+
+  /// Ringkasan seluruh inventaris, tidak ikut filter daftar.
+  Map<FacilityCondition, int> _overall = const {};
+  Map<String, int> _companies = const {};
+  final _listKey = GlobalKey();
   List<String> _divisions = const [];
   List<String> _floors = const [];
   int _page = 1;
-  int _total = 0;
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
@@ -47,13 +71,68 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadAll();
   }
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  bool get _isFiltered => _query != null || _filter.activeCount > 0;
+
+  Future<void> _loadAll() => Future.wait([_load(), _loadOverview()]);
+
+  /// Jumlah dihitung server; aplikasi hanya memegang satu halaman daftar.
+  Future<void> _loadOverview() async {
+    try {
+      final (overall, companies) = await (
+        // Daftar tanpa filter sudah membawa jumlah yang sama.
+        _isFiltered
+            ? _controller.loadFacilityAssets()
+            : Future<FacilityAssetPage?>.value(),
+        Future.wait([
+          for (final company in facilityCompanies)
+            _controller.loadFacilityAssets(
+              filter: FacilityFilter(company: company),
+            ),
+        ]),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        if (overall != null) _overall = overall.counts;
+        _companies = {
+          for (final (index, company) in facilityCompanies.indexed)
+            if (companies[index].total > 0) company: companies[index].total,
+        };
+      });
+    } on ParallelWaitError {
+      // Kegagalan memuat sudah ditampilkan oleh daftar barang.
+    }
+  }
+
+  Future<void> _refresh() async {
+    final error = widget.onNavigate == null
+        ? null
+        : await _controller.refreshLoans();
+    await _loadAll();
+    if (error != null && mounted) showMessage(context, error);
+  }
+
+  Future<void> _showDamaged() async {
+    _search.clear();
+    _filter = const FacilityFilter(condition: FacilityCondition.damaged);
+    final loading = _load();
+    if (_listKey.currentContext case final list?) {
+      await Scrollable.ensureVisible(
+        list,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+      );
+    }
+    await loading;
   }
 
   Future<void> _load() async {
@@ -71,8 +150,8 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _total = result.total;
         _counts = result.counts;
+        if (!_isFiltered) _overall = result.counts;
         // Pilihan filter tetap dari pemuatan pertama agar tidak menyusut
         // ketika daftar sedang tersaring.
         if (_divisions.isEmpty) _divisions = result.divisions;
@@ -124,7 +203,10 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
   Future<void> _export() => downloadAndShare(
     context,
     () => _controller.exportFacilityAssets(_query, _filter),
-    fallbackName: 'inventaris-building-facility.csv',
+    name: downloadFileName(
+      'Inventaris Building',
+      details: [if (_isFiltered) 'Tersaring'],
+    ),
     mimeType: 'text/csv',
   );
 
@@ -137,7 +219,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
     );
     if (saved == null || !mounted) return;
     showMessage(context, 'Barang ditambahkan.');
-    await _load();
+    await _loadAll();
   }
 
   Future<void> _openDetail(FacilityAsset asset) async {
@@ -147,7 +229,7 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
             FacilityAssetDetailPage(controller: _controller, asset: asset),
       ),
     );
-    if (changed == true && mounted) await _load();
+    if (changed == true && mounted) await _loadAll();
   }
 
   List<Widget> _results() {
@@ -177,7 +259,6 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
       ];
     }
     return [
-      ResultCountRow('Menampilkan ${_rows.length} dari $_total barang'),
       for (final (index, asset) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         RecordCard(
@@ -209,47 +290,144 @@ class _FacilityInventoryPageState extends State<FacilityInventoryPage> {
     ];
   }
 
-  @override
-  Widget build(BuildContext context) => RequestPageShell(
-    title: 'Inventaris Building & Facility',
-    body: Column(
-      children: [
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
-              padding: pagePadding,
-              children: [
-                SearchFilterBar(
-                  controller: _search,
-                  hint: 'Cari nama atau nomor',
-                  onSubmitted: (_) => _load(),
-                  onCleared: _load,
-                  onFilter: _openFilter,
-                  filterKey: const ValueKey('facility-filter-button'),
-                  filterTooltip: 'Filter inventaris',
-                  activeFilters: _filter.activeCount,
-                  action: exportCsvButton(_rows.isEmpty ? null : _export),
-                ),
-                const SizedBox(height: 14),
-                ..._results(),
-              ],
-            ),
-          ),
-        ),
-        BottomBar(
-          children: [
-            FilledButton.icon(
-              onPressed: _openForm,
-              style: primaryButton(),
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('Tambah barang'),
-            ),
+  List<Widget> _overview() {
+    final total = _overall.values.fold(0, (a, b) => a + b);
+    final damaged = _overall[FacilityCondition.damaged] ?? 0;
+    return [
+      if (total > 0)
+        RingCard(
+          key: const ValueKey('facility-stock-card'),
+          title: 'Barang Building & Facility',
+          value: _overall[FacilityCondition.good] ?? 0,
+          caption: 'dari $total',
+          slices: [
+            for (final condition in FacilityCondition.values)
+              (
+                label: condition.label,
+                color: _onBlue(condition),
+                value: _overall[condition] ?? 0,
+              ),
           ],
         ),
+      if (damaged > 0) ...[
+        const SizedBox(height: 10),
+        AlertRow(
+          key: const ValueKey('facility-damaged'),
+          icon: Icons.build_outlined,
+          label: 'Barang rusak',
+          count: damaged,
+          countLabel: 'barang rusak',
+          onTap: _showDamaged,
+        ),
+      ],
+      if (_companies.isNotEmpty) ...[
+        const SectionTitle('Barang per perusahaan'),
+        CountBars(counts: _companies),
+      ],
+    ];
+  }
+
+  /// Aksi dan pinjaman di atas daftar, hanya di tab "Pinjam".
+  Widget _actions() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      RoundAction(
+        icon: Icons.add_rounded,
+        label: 'Tambah barang',
+        color: success,
+        onTap: _openForm,
+      ),
+      RoundAction(
+        icon: Icons.add_shopping_cart_rounded,
+        label: 'Pinjam barang ICT',
+        color: blue,
+        onTap: () =>
+            pushPage(context, LoanCatalogPage(controller: _controller)),
+      ),
+      RoundAction(
+        icon: Icons.history_rounded,
+        label: 'Pinjaman saya',
+        color: apricotInk,
+        onTap: () => pushPage(context, MyLoansPage(controller: _controller)),
+      ),
+    ],
+  );
+
+  List<Widget> _runningLoans() {
+    final loans = [
+      for (final loan in _controller.myLoans)
+        if (loan.status.isOpen) loan,
+    ];
+    if (loans.isEmpty) return const [];
+    return [
+      const SectionTitle('Pinjaman saya yang berjalan'),
+      for (final (index, loan) in loans.indexed) ...[
+        if (index > 0) const SizedBox(height: 8),
+        LoanCard(controller: _controller, loan: loan),
+      ],
+    ];
+  }
+
+  Widget _list({required bool inTab}) => RefreshIndicator(
+    onRefresh: _refresh,
+    child: ListView(
+      padding: inTab
+          ? pagePadding.copyWith(
+              bottom: pagePadding.bottom + floatingNavSpace(context),
+            )
+          : pagePadding,
+      children: [
+        if (inTab) ...[_actions(), const SizedBox(height: 16)],
+        ..._overview(),
+        if (inTab) ..._runningLoans(),
+        SectionTitle('Semua barang', key: _listKey),
+        SearchFilterBar(
+          controller: _search,
+          hint: 'Cari nama atau nomor',
+          onSubmitted: (_) => _load(),
+          onCleared: _load,
+          onFilter: _openFilter,
+          filterKey: const ValueKey('facility-filter-button'),
+          filterTooltip: 'Filter inventaris',
+          activeFilters: _filter.activeCount,
+          action: exportCsvButton(_rows.isEmpty ? null : _export),
+        ),
+        const SizedBox(height: 14),
+        ..._results(),
       ],
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onNavigate case final onNavigate?) {
+      return HelpdeskPageFrame(
+        title: 'Pinjam',
+        selectedTab: 4,
+        controller: _controller,
+        onNavigate: onNavigate,
+        body: _list(inTab: true),
+      );
+    }
+    return RequestPageShell(
+      title: 'Inventaris Building & Facility',
+      body: Column(
+        children: [
+          Expanded(child: _list(inTab: false)),
+          BottomBar(
+            children: [
+              FilledButton.icon(
+                onPressed: _openForm,
+                style: primaryButton(),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Tambah barang'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Lembar filter. Mengembalikan filter baru saat diterapkan.

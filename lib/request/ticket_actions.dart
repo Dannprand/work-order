@@ -12,16 +12,21 @@ import 'request_model.dart';
 import 'request_widgets.dart';
 import 'ticket_manage_sheets.dart';
 
+/// Satu aksi: tombol utama, atau baris di lembar "Kelola".
 typedef _ActionSpec = ({
   String label,
+  IconData icon,
+  String? note,
   VoidCallback onPressed,
   bool primary,
   Color color,
 });
 
-/// Bilah aksi di bawah detail tiket: chat, lalu aksi sesuai peran
-/// (petugas atau pengirim) dan status tiket. Aksi utama selalu di kanan
-/// bawah. Hanya aksi yang tersedia di server yang ditampilkan.
+/// Bilah aksi di bawah detail tiket, selalu berbentuk [opsi][aksi utama].
+/// Opsi membuka lembar "Kelola" berisi chat dan semua aksi lain; bila isinya
+/// cuma satu (misalnya chat), tombolnya langsung menjalankan aksi itu; bila
+/// tidak ada, aksi utama selebar layar. Hanya aksi yang tersedia di server
+/// yang ditampilkan.
 class TicketActions extends StatelessWidget {
   const TicketActions({
     super.key,
@@ -52,89 +57,177 @@ class TicketActions extends StatelessWidget {
   /// Menu kelola tiket (alihkan, prioritas) untuk petugas yang menangani.
   bool get _hasTicketMenu => isAssignedTask && controller.managesTicket(ticket);
 
-  Future<void> _ticketMenu(BuildContext context) async {
-    final choice = await showSheet<String>(
+  _ActionSpec _item(
+    String label,
+    IconData icon,
+    VoidCallback onPressed, {
+    String? note,
+    Color? color,
+    bool primary = false,
+  }) => (
+    label: label,
+    icon: icon,
+    note: note,
+    onPressed: onPressed,
+    primary: primary,
+    color: color ?? _accent,
+  );
+
+  List<_ActionSpec> _ticketItems(BuildContext context) => [
+    if (controller.hasRoom(ticket))
+      _item(
+        'Tambah rekan',
+        Icons.person_add_alt_outlined,
+        () => _addColleague(context),
+        note: 'Kerjakan tiket ini bersama rekan',
+      ),
+    _item(
+      'Alihkan ke rekan',
+      Icons.swap_horiz_rounded,
+      () => _transfer(context),
+      note: 'Serahkan tempat di tiket ini kepada rekan',
+    ),
+    _item(
+      'Ubah prioritas',
+      Icons.flag_outlined,
+      () => _changePriority(context),
+      note: 'Saat ini: ${ticket.urgency.label}',
+    ),
+    if (controller.removableStaff(ticket).isNotEmpty)
+      _item(
+        'Keluarkan petugas',
+        Icons.person_remove_outlined,
+        () => _removeStaff(context),
+        note: 'Tanpa pengganti',
+        color: danger,
+      ),
+  ];
+
+  List<_ActionSpec> _staffItems(BuildContext context) => [
+    if (ticket.facility != null)
+      _item(
+        'Ubah data work order',
+        Icons.edit_outlined,
+        () => _editJob(context),
+      ),
+    _item(
+      'Formulir 007 / 008',
+      Icons.description_outlined,
+      () => pushPage(
+        context,
+        FacilityFormsPage(controller: controller, job: ticket),
+      ),
+      note: 'Laporan kerusakan dan permintaan barang/jasa',
+    ),
+    _item(
+      'Unduh formulir 002 (PDF)',
+      Icons.picture_as_pdf_outlined,
+      () => downloadAndShare(
+        context,
+        () => controller.facilityJobPdf(ticket),
+        name: downloadFileName(
+          'Form 002',
+          details: [ticket.number],
+          extension: 'pdf',
+        ),
+        mimeType: 'application/pdf',
+      ),
+    ),
+    _item(
+      'Hapus work order',
+      Icons.delete_outline_rounded,
+      () => _confirmDelete(context),
+      color: danger,
+    ),
+  ];
+
+  String get _menuTitle =>
+      ticket.isFacility ? 'Kelola work order' : 'Kelola tiket';
+
+  Future<void> _menu(BuildContext context, List<_ActionSpec> items) async {
+    final choice = await showSheet<_ActionSpec>(
       context,
       SheetFrame(
         title: 'Kelola ${ticket.number}',
+        subtitle: ticket.title,
+        highlight: ticket.number,
         children: [
-          Panel(
-            children: [
-              if (controller.hasRoom(ticket))
-                PanelRow(
-                  icon: Icons.person_add_alt_outlined,
-                  title: 'Tambah rekan',
-                  subtitle: 'Kerjakan tiket ini bersama rekan',
-                  onTap: () => Navigator.pop(context, 'add'),
-                ),
-              PanelRow(
-                icon: Icons.swap_horiz_rounded,
-                title: 'Alihkan ke rekan',
-                subtitle: 'Serahkan tempat di tiket ini kepada rekan',
-                onTap: () => Navigator.pop(context, 'transfer'),
-              ),
-              PanelRow(
-                icon: Icons.flag_outlined,
-                title: 'Ubah prioritas',
-                subtitle: 'Saat ini: ${ticket.urgency.label}',
-                onTap: () => Navigator.pop(context, 'priority'),
-              ),
-              if (controller.removableStaff(ticket).isNotEmpty)
-                PanelRow(
-                  icon: Icons.person_remove_outlined,
-                  iconColor: danger,
-                  title: 'Keluarkan petugas',
-                  subtitle: 'Tanpa pengganti',
-                  onTap: () => Navigator.pop(context, 'remove'),
-                ),
-            ],
+          Builder(
+            builder: (sheetContext) => Panel(
+              children: [
+                for (final item in items)
+                  PanelRow(
+                    icon: item.icon,
+                    iconColor: item.color == danger ? danger : null,
+                    title: item.label,
+                    subtitle: item.note,
+                    onTap: () => Navigator.pop(sheetContext, item),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
     );
-    if (!context.mounted) return;
-    switch (choice) {
-      case 'add':
-        final added = await showSheet<String>(
-          context,
-          TicketAddColleagueSheet(controller: controller, ticket: ticket),
-        );
-        if (added != null && context.mounted) {
-          showMessage(context, '$added ikut menangani ${ticket.number}.');
-        }
-      case 'transfer':
-        final wasMine = ticket.assigneeIds.contains(controller.userId);
-        final receiver = await showSheet<String>(
-          context,
-          TicketTransferSheet(controller: controller, ticket: ticket),
-        );
-        if (receiver == null || !context.mounted) return;
-        showMessage(context, 'Tiket ${ticket.number} dialihkan ke $receiver.');
-        // Tempat saya sudah diserahkan: tiket bukan lagi tugas saya.
-        final stillMine =
-            controller
-                .findTicket(ticket.key)
-                ?.assigneeIds
-                .contains(controller.userId) ??
-            false;
-        if (wasMine && !stillMine) Navigator.pop(context);
-      case 'priority':
-        final urgency = await showSheet<Urgency>(
-          context,
-          TicketPrioritySheet(controller: controller, ticket: ticket),
-        );
-        if (urgency != null && context.mounted) {
-          showMessage(context, 'Prioritas diubah: ${urgency.label}.');
-        }
-      case 'remove':
-        final removed = await showSheet<String>(
-          context,
-          TicketRemoveStaffSheet(controller: controller, ticket: ticket),
-        );
-        if (removed != null && context.mounted) {
-          showMessage(context, '$removed dikeluarkan dari ${ticket.number}.');
-        }
+    if (context.mounted) choice?.onPressed();
+  }
+
+  Future<void> _addColleague(BuildContext context) async {
+    final added = await showSheet<String>(
+      context,
+      TicketAddColleagueSheet(controller: controller, ticket: ticket),
+    );
+    if (added == null || !context.mounted) return;
+    showMessage(
+      context,
+      '$added ikut menangani ${ticket.number}.',
+      highlight: ticket.number,
+    );
+  }
+
+  Future<void> _transfer(BuildContext context) async {
+    final wasMine = ticket.assigneeIds.contains(controller.userId);
+    final receiver = await showSheet<String>(
+      context,
+      TicketTransferSheet(controller: controller, ticket: ticket),
+    );
+    if (receiver == null || !context.mounted) return;
+    showMessage(
+      context,
+      'Tiket ${ticket.number} dialihkan ke $receiver.',
+      highlight: ticket.number,
+    );
+    // Tempat saya sudah diserahkan: tiket bukan lagi tugas saya.
+    final stillMine =
+        controller
+            .findTicket(ticket.key)
+            ?.assigneeIds
+            .contains(controller.userId) ??
+        false;
+    if (wasMine && !stillMine) Navigator.pop(context);
+  }
+
+  Future<void> _changePriority(BuildContext context) async {
+    final urgency = await showSheet<Urgency>(
+      context,
+      TicketPrioritySheet(controller: controller, ticket: ticket),
+    );
+    if (urgency != null && context.mounted) {
+      showMessage(context, 'Prioritas diubah: ${urgency.label}.');
     }
+  }
+
+  Future<void> _removeStaff(BuildContext context) async {
+    final removed = await showSheet<String>(
+      context,
+      TicketRemoveStaffSheet(controller: controller, ticket: ticket),
+    );
+    if (removed == null || !context.mounted) return;
+    showMessage(
+      context,
+      '$removed dikeluarkan dari ${ticket.number}.',
+      highlight: ticket.number,
+    );
   }
 
   /// Menyerahkan tiket Terbuka langsung kepada rekan. Tiketnya keluar dari
@@ -145,7 +238,11 @@ class TicketActions extends StatelessWidget {
       TicketAddColleagueSheet(controller: controller, ticket: ticket),
     );
     if (name == null || !context.mounted) return;
-    showMessage(context, '$name ditunjuk menangani ${ticket.number}.');
+    showMessage(
+      context,
+      '$name ditunjuk menangani ${ticket.number}.',
+      highlight: ticket.number,
+    );
     Navigator.pop(context);
   }
 
@@ -159,7 +256,10 @@ class TicketActions extends StatelessWidget {
   }
 
   Future<void> _complete(BuildContext context) async {
-    final note = await showSheet<String>(context, _CompleteSheet(_accent));
+    final note = await showSheet<String>(
+      context,
+      _CompleteSheet(_accent, ticket.number),
+    );
     if (note != null && context.mounted) {
       await _run(context, () => controller.completeTicket(ticket, note));
     }
@@ -170,6 +270,7 @@ class TicketActions extends StatelessWidget {
       context,
       title: 'Buka kembali',
       label: 'Apa yang masih bermasalah?',
+      number: ticket.number,
       action: 'Buka kembali',
       actionColor: _accent,
     );
@@ -204,6 +305,7 @@ class TicketActions extends StatelessWidget {
         subtitle:
             'Laporan ${ticket.number} dihapus dan tidak akan dikerjakan. '
             'Hanya bisa selama belum diambil petugas.',
+        highlight: ticket.number,
         children: [
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -227,103 +329,57 @@ class TicketActions extends StatelessWidget {
       showMessage(context, error!);
       return;
     }
-    showMessage(context, 'Work order ${ticket.number} dihapus.');
+    showMessage(
+      context,
+      'Work order ${ticket.number} dihapus.',
+      highlight: ticket.number,
+    );
     Navigator.pop(context);
   }
 
-  Future<void> _staffMenu(BuildContext context) async {
-    final choice = await showSheet<String>(
+  Future<void> _editJob(BuildContext context) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            FacilityJobEditPage(controller: controller, job: ticket),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      showMessage(context, 'Perubahan disimpan.');
+    }
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showSheet<bool>(
       context,
       SheetFrame(
-        title: 'Kelola ${ticket.number}',
+        title: 'Hapus ${ticket.number}?',
+        highlight: ticket.number,
+        subtitle: 'Work order beserta riwayatnya dihapus permanen.',
         children: [
-          Panel(
-            children: [
-              if (ticket.facility != null)
-                PanelRow(
-                  icon: Icons.edit_outlined,
-                  title: 'Ubah data work order',
-                  onTap: () => Navigator.pop(context, 'edit'),
-                ),
-              PanelRow(
-                icon: Icons.description_outlined,
-                title: 'Formulir 007 / 008',
-                subtitle: 'Laporan kerusakan dan permintaan barang/jasa',
-                onTap: () => Navigator.pop(context, 'forms'),
-              ),
-              PanelRow(
-                icon: Icons.picture_as_pdf_outlined,
-                title: 'Unduh formulir 002 (PDF)',
-                onTap: () => Navigator.pop(context, 'pdf'),
-              ),
-              PanelRow(
-                icon: Icons.delete_outline_rounded,
-                iconColor: danger,
-                title: 'Hapus work order',
-                onTap: () => Navigator.pop(context, 'delete'),
-              ),
-            ],
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: primaryButton(danger),
+            child: const Text('Hapus work order'),
           ),
         ],
       ),
     );
-    if (!context.mounted) return;
-    switch (choice) {
-      case 'edit':
-        final saved = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) =>
-                FacilityJobEditPage(controller: controller, job: ticket),
-          ),
-        );
-        if (saved == true && context.mounted) {
-          showMessage(context, 'Perubahan disimpan.');
-        }
-      case 'forms':
-        pushPage(
-          context,
-          FacilityFormsPage(controller: controller, job: ticket),
-        );
-      case 'pdf':
-        await downloadAndShare(
-          context,
-          () => controller.facilityJobPdf(ticket),
-          fallbackName: '${ticket.number}.pdf',
-          mimeType: 'application/pdf',
-        );
-      case 'delete':
-        final confirmed = await showSheet<bool>(
-          context,
-          SheetFrame(
-            title: 'Hapus ${ticket.number}?',
-            subtitle: 'Work order beserta riwayatnya dihapus permanen.',
-            children: [
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: primaryButton(danger),
-                child: const Text('Hapus work order'),
-              ),
-            ],
-          ),
-        );
-        if (confirmed == true && context.mounted) await _delete(context);
-    }
+    if (confirmed == true && context.mounted) await _delete(context);
   }
 
   List<_ActionSpec> _facilitySpecs(BuildContext context) {
-    _ActionSpec primary(String label, VoidCallback onPressed) =>
-        (label: label, onPressed: onPressed, primary: true, color: _accent);
-    _ActionSpec secondary(String label, VoidCallback onPressed) =>
-        (label: label, onPressed: onPressed, primary: false, color: _accent);
+    _ActionSpec primary(String label, IconData icon, VoidCallback onPressed) =>
+        _item(label, icon, onPressed, primary: true);
 
     if (!isAssignedTask) {
       // Pelapor hanya bisa menarik laporan yang belum diambil.
       return ticket.status == TicketStatus.open
           ? [
-              (
-                label: 'Tarik laporan',
-                onPressed: () => _withdraw(context),
-                primary: false,
+              _item(
+                'Tarik laporan',
+                Icons.undo_rounded,
+                () => _withdraw(context),
                 color: danger,
               ),
             ]
@@ -336,6 +392,7 @@ class TicketActions extends StatelessWidget {
       TicketStatus.open => [
         primary(
           'Ambil work order',
+          Icons.pan_tool_alt_outlined,
           () => showSheet<bool>(
             context,
             FacilityTakeSheet(controller: controller, job: ticket),
@@ -343,8 +400,9 @@ class TicketActions extends StatelessWidget {
         ),
       ],
       TicketStatus.active when handles => [
-        secondary(
+        _item(
           'Kirim progres',
+          Icons.post_add_rounded,
           () => _facilityUpdate(
             context,
             title: 'Kirim progres',
@@ -354,6 +412,7 @@ class TicketActions extends StatelessWidget {
         ),
         primary(
           'Selesaikan',
+          Icons.task_alt_rounded,
           () => _facilityUpdate(
             context,
             title: 'Selesaikan work order',
@@ -366,6 +425,7 @@ class TicketActions extends StatelessWidget {
       TicketStatus.done when handles => [
         primary(
           'Buka kembali',
+          Icons.replay_rounded,
           () => _facilityUpdate(
             context,
             title: 'Buka kembali',
@@ -384,10 +444,10 @@ class TicketActions extends StatelessWidget {
     if (ticket.isLoan) return const [];
     if (ticket.isFacility) return _facilitySpecs(context);
 
-    _ActionSpec primary(String label, VoidCallback onPressed) =>
-        (label: label, onPressed: onPressed, primary: true, color: _accent);
-    _ActionSpec secondary(String label, VoidCallback onPressed) =>
-        (label: label, onPressed: onPressed, primary: false, color: _accent);
+    _ActionSpec primary(String label, IconData icon, VoidCallback onPressed) =>
+        _item(label, icon, onPressed, primary: true);
+    _ActionSpec reopen() =>
+        primary('Buka kembali', Icons.replay_rounded, () => _reopen(context));
 
     if (isAssignedTask) {
       final isMine = ticket.assigneeIds.contains(controller.userId);
@@ -396,18 +456,30 @@ class TicketActions extends StatelessWidget {
         TicketStatus.open when _isMyRequest => const [],
         TicketStatus.open => [
           if (controller.colleaguesFor(ticket).isNotEmpty)
-            secondary('Tunjuk rekan', () => _appoint(context)),
+            _item(
+              'Tunjuk rekan',
+              Icons.person_add_alt_outlined,
+              () => _appoint(context),
+              note: 'Serahkan tiket ini langsung kepada rekan',
+            ),
           primary(
             'Ambil tugas',
+            Icons.pan_tool_alt_outlined,
             () => _run(context, () => controller.takeTicket(ticket)),
           ),
         ],
         TicketStatus.active when isMine => [
-          secondary(
+          _item(
             'Lepas tugas',
+            Icons.logout_rounded,
             () => _run(context, () => controller.releaseTicket(ticket)),
+            note: 'Keluar dari tiket ini',
           ),
-          primary('Selesaikan', () => _complete(context)),
+          primary(
+            'Selesaikan',
+            Icons.task_alt_rounded,
+            () => _complete(context),
+          ),
         ],
         // Tiket penuh: server menolak petugas tambahan.
         TicketStatus.active when _isMyRequest || !controller.hasRoom(ticket) =>
@@ -415,109 +487,73 @@ class TicketActions extends StatelessWidget {
         TicketStatus.active => [
           primary(
             'Ikut menangani',
+            Icons.group_add_outlined,
             () => _run(context, () => controller.takeTicket(ticket)),
           ),
         ],
-        TicketStatus.done => [primary('Buka kembali', () => _reopen(context))],
+        TicketStatus.done => [reopen()],
         _ => const [],
       };
     }
     return switch (ticket.status) {
-      TicketStatus.done => [primary('Buka kembali', () => _reopen(context))],
+      TicketStatus.done => [reopen()],
       _ => const [],
     };
   }
 
-  Widget _button(_ActionSpec spec) => spec.primary
-      ? FilledButton(
-          onPressed: spec.onPressed,
-          style: compactButton(spec.color),
-          child: Text(spec.label, textAlign: TextAlign.center),
-        )
-      : OutlinedButton(
-          onPressed: spec.onPressed,
-          style: compactOutlinedButton(spec.color),
-          child: Text(spec.label, textAlign: TextAlign.center),
-        );
-
   @override
   Widget build(BuildContext context) {
     final specs = _specs(context);
-    final chatLabel = isAssignedTask
-        ? 'Chat dengan pengirim'
-        : 'Chat dengan petugas';
+    final main = specs.where((spec) => spec.primary).firstOrNull;
+    final chat = _hasChat
+        ? _item(
+            isAssignedTask ? 'Chat dengan pengirim' : 'Chat dengan petugas',
+            Icons.chat_bubble_outline_rounded,
+            onChat,
+          )
+        : null;
+    final options = [
+      ?chat,
+      ...specs.where((spec) => !spec.primary),
+      if (_hasTicketMenu) ..._ticketItems(context),
+      if (_hasStaffMenu) ..._staffItems(context),
+    ];
+    final single = options.length == 1 ? options.first : null;
+    final tooltip = single == null
+        ? _menuTitle
+        : (single.icon == Icons.chat_bubble_outline_rounded
+              ? 'Buka chat tiket'
+              : single.label);
+    void open() =>
+        single == null ? _menu(context, options) : single.onPressed();
 
-    final staffMenu = IconButton.outlined(
-      tooltip: 'Kelola work order',
-      onPressed: () => _staffMenu(context),
-      style: iconKeyButton(_accent),
-      icon: const Icon(Icons.more_horiz_rounded, size: 20),
-    );
-
-    if (specs.isEmpty) {
-      if (_hasStaffMenu) {
-        return OutlinedButton.icon(
-          onPressed: () => _staffMenu(context),
-          style: secondaryButton(_accent),
-          icon: const Icon(Icons.more_horiz_rounded, size: 19),
-          label: const Text('Kelola work order'),
-        );
-      }
-      if (!_hasChat) return const SizedBox.shrink();
-      // Tanpa aksi lain, chat menjadi satu tombol lebar yang jelas.
-      return Tooltip(
-        message: 'Buka chat tiket',
-        child: OutlinedButton.icon(
-          onPressed: onChat,
-          style: secondaryButton(_accent),
-          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-          label: Text(chatLabel),
-        ),
+    // Tanpa aksi utama, opsinya menjadi satu tombol lebar.
+    if (main == null) {
+      if (options.isEmpty) return const SizedBox.shrink();
+      return OutlinedButton.icon(
+        onPressed: open,
+        style: secondaryButton(single?.color ?? _accent),
+        icon: Icon(single?.icon ?? Icons.more_horiz_rounded, size: 19),
+        label: Text(single?.label ?? _menuTitle),
       );
     }
-
-    final main = specs.last;
-    final others = specs.sublist(0, specs.length - 1);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        if (others.isNotEmpty) ...[
-          Row(
-            children: [
-              for (final (index, spec) in others.indexed) ...[
-                if (index > 0) const SizedBox(width: 8),
-                Expanded(child: _button(spec)),
-              ],
-            ],
+        if (options.isNotEmpty) ...[
+          IconButton.outlined(
+            tooltip: tooltip,
+            onPressed: open,
+            style: iconKeyButton(single?.color ?? _accent),
+            icon: Icon(single?.icon ?? Icons.more_horiz_rounded, size: 22),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(width: 10),
         ],
-        Row(
-          children: [
-            if (_hasChat) ...[
-              IconButton.outlined(
-                tooltip: 'Buka chat tiket',
-                onPressed: onChat,
-                style: iconKeyButton(_accent),
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
-              ),
-              const SizedBox(width: 8),
-              if (_hasTicketMenu) ...[
-                IconButton.outlined(
-                  tooltip: 'Kelola tiket',
-                  onPressed: () => _ticketMenu(context),
-                  style: iconKeyButton(_accent),
-                  icon: const Icon(Icons.more_horiz_rounded, size: 20),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ] else if (_hasStaffMenu) ...[
-              staffMenu,
-              const SizedBox(width: 8),
-            ],
-            Expanded(child: _button(main)),
-          ],
+        Expanded(
+          child: FilledButton(
+            onPressed: main.onPressed,
+            style: primaryButton(main.color),
+            child: Text(main.label, textAlign: TextAlign.center),
+          ),
         ),
       ],
     );
@@ -713,9 +749,10 @@ class _TicketHistoryState extends State<TicketHistory> {
 }
 
 class _CompleteSheet extends StatefulWidget {
-  const _CompleteSheet(this.accent);
+  const _CompleteSheet(this.accent, this.number);
 
   final Color accent;
+  final String number;
 
   @override
   State<_CompleteSheet> createState() => _CompleteSheetState();
@@ -734,6 +771,8 @@ class _CompleteSheetState extends State<_CompleteSheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: 'Selesaikan tugas',
+    subtitle: 'Nomor ${widget.number}',
+    highlight: widget.number,
     children: [
       TextField(
         controller: _note,

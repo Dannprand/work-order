@@ -20,6 +20,7 @@ import 'package:helpdesk/inventory/facility_inventory_pages.dart';
 import 'package:helpdesk/loan/loan_pages.dart';
 import 'package:helpdesk/loan/loan_tab_page.dart';
 import 'package:helpdesk/main.dart';
+import 'package:helpdesk/profile/profile_page.dart';
 import 'package:helpdesk/shared/theme_setting.dart';
 import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
@@ -36,14 +37,16 @@ import 'package:helpdesk/shared/animated_splash_screen.dart';
 import 'package:helpdesk/shared/design_system.dart';
 import 'package:helpdesk/shared/helpdesk_controller.dart';
 import 'package:helpdesk/shared/processing_loading.dart';
+import 'package:helpdesk/shared/share_file.dart';
 import 'package:helpdesk/shared/ui.dart'
     show
+        RecordCard,
         AddButton,
         AppDropdownField,
         AppMultiDropdownField,
         CountBadge,
+        HighlightText,
         FilterChoiceChip,
-        PanelRow,
         SlipShape,
         pushPage;
 import 'package:helpdesk/home/home_page.dart';
@@ -96,6 +99,25 @@ Future<void> _pushFrom(WidgetTester tester, Widget page) async {
 Finder _badge(int count, String label) => find.byWidgetPredicate(
   (widget) =>
       widget is CountBadge && widget.count == count && widget.label == label,
+);
+
+/// Membuka lembar "Kelola" lewat tombol opsi di bilah aksi.
+Future<void> _openOptions(
+  WidgetTester tester, [
+  String menu = 'Kelola tiket',
+]) async {
+  await tester.tap(find.byTooltip(menu));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closeSheet(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Tutup'));
+  await tester.pumpAndSettle();
+}
+
+/// Kalimat [text] yang menandai [number] sebagai label.
+Finder _marked(String text, String number) => find.byWidgetPredicate(
+  (w) => w is HighlightText && w.text == text && w.highlight == number,
 );
 
 /// Membuka dropdown berlabel [label] di form lalu memilih [option].
@@ -700,7 +722,8 @@ void main() {
     expect(find.text('2 / 3 gambar'), findsOneWidget);
     await tester.tap(find.byTooltip('Tutup lampiran'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Buka chat tiket'));
+    await _openOptions(tester);
+    await tester.tap(find.text('Chat dengan pengirim'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -1006,8 +1029,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openTab(tester, 'Profil');
-    expect(find.text('Tiket berjalan'), findsOneWidget);
-    expect(find.text('Tugas aktif'), findsNothing);
+    // Angka tiket, tugas, dan pinjaman ada di tabnya masing-masing.
+    expect(find.text('Informasi pribadi'), findsOneWidget);
+    expect(find.text('Tiket berjalan'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1098,7 +1122,9 @@ void main() {
     await _pumpProcessing(tester);
     expect(backend.tickets[103]!['status'], 'in_progress');
     expect(find.text('Diproses'), findsWidgets);
+    await _openOptions(tester);
     expect(find.text('Lepas tugas'), findsOneWidget);
+    await _closeSheet(tester);
 
     await tester.tap(find.text('Selesaikan'));
     await tester.pumpAndSettle();
@@ -1271,6 +1297,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openOptions(tester, 'Kelola work order');
     await tester.tap(find.text('Kirim progres'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Galeri'));
@@ -1438,7 +1465,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 dari 2 peminjaman.'), findsOneWidget);
+    expect(find.byType(LoanCard), findsNWidgets(2));
     // Kartu per barang: nama dari server, jumlah siap dari total unit.
     expect(
       find.byWidgetPredicate(
@@ -1458,16 +1485,18 @@ void main() {
     expect(find.byKey(const ValueKey('loan-stock-card')), findsOneWidget);
     await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
-    expect(find.text('1 dari 2 peminjaman. Filter: Menunggu'), findsOneWidget);
+    expect(find.text('Filter: Menunggu'), findsOneWidget);
+    expect(find.byType(LoanCard), findsOneWidget);
   });
 
   testWidgets(
     'Tab Pinjam: pengguna biasa hanya melihat pinjaman dan stok siap',
     (tester) async {
       _tallView(tester);
-      final controller = await _signedIn(FakeBackend(departmentId: 8));
+      final controller = await _signedIn(FakeBackend(departmentId: 3));
       addTearDown(controller.dispose);
       expect(controller.isItStaff, isFalse);
+      expect(controller.isFacilityStaff, isFalse);
       await tester.pumpWidget(
         _withProcessing(
           LoanTabPage(controller: controller, onNavigate: (_, {filter}) {}),
@@ -1488,6 +1517,44 @@ void main() {
       expect(find.text('Proyektor Epson'), findsOneWidget);
     },
   );
+
+  testWidgets('Tab Pinjam staf B&F: ringkasan inventaris unit sendiri', (
+    tester,
+  ) async {
+    _tallView(tester);
+    final backend = FakeBackend(departmentId: 8);
+    final controller = await _signedIn(backend);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _withProcessing(
+        LoanTabPage(controller: controller, onNavigate: (_, {filter}) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('facility-stock-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('loan-stock-card')), findsNothing);
+    expect(find.text('dari 3'), findsOneWidget);
+    // Jumlah per perusahaan dari server; yang kosong tidak ditampilkan.
+    expect(find.text('3 barang'), findsOneWidget);
+    expect(find.text('IVF'), findsNothing);
+    // Barang ICT tetap bisa dipinjam dan pinjaman sendiri tetap terlihat.
+    expect(find.text('Pinjam barang ICT'), findsOneWidget);
+    expect(find.text('Pinjaman saya yang berjalan'), findsOneWidget);
+
+    // Baris rusak menyaring daftar; ringkasannya tetap seluruh inventaris.
+    await tester.tap(find.byKey(const ValueKey('facility-damaged')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RecordCard &&
+            '${widget.cardKey}'.contains('facility-asset-'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('AC Split 2 PK'), findsOneWidget);
+    expect(find.text('dari 3'), findsOneWidget);
+  });
 
   testWidgets('Staf IT menandai barang dalam perawatan', (tester) async {
     final backend = FakeBackend();
@@ -1583,7 +1650,8 @@ void main() {
     expect(exportButton.center.dy, filterButton.center.dy);
 
     // Halaman pertama, lalu muat sisanya.
-    expect(find.text('Menampilkan 2 dari 3 barang'), findsOneWidget);
+    expect(find.byType(RecordCard), findsNWidgets(2));
+    expect(find.textContaining('Menampilkan'), findsNothing);
     await tester.tap(find.text('Muat lagi'));
     await tester.pumpAndSettle();
     expect(find.text('Genset 500 kVA'), findsOneWidget);
@@ -1788,7 +1856,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Kabel diganti sebagian.'), findsOneWidget);
+    await _openOptions(tester, 'Kelola work order');
     expect(find.text('Kirim progres'), findsOneWidget);
+    await _closeSheet(tester);
 
     // Foto progres di riwayat bisa diperbesar.
     final historyPhoto = find.byTooltip('Perbesar gambar 1');
@@ -1824,6 +1894,76 @@ void main() {
     expect(find.text('Kabel aus'), findsOneWidget);
   });
 
+  test('Nama berkas unduhan seragam dan tanpa garis miring', () {
+    final today = DateTime.now().toIso8601String().split('T').first;
+    expect(
+      downloadFileName(
+        'Form 002',
+        details: ['BF/20261217/0006'],
+        extension: 'pdf',
+      ),
+      'Form 002 BF-20261217-0006 $today.pdf',
+    );
+  });
+
+  testWidgets('Profil Building: daftar lengkap dan ekspor dengan keterangan', (
+    tester,
+  ) async {
+    _tallView(tester);
+    final controller = await _signedIn(FakeBackend(departmentId: 8));
+    addTearDown(controller.dispose);
+    Widget tasks(HelpdeskController controller) => _withProcessing(
+      RequestPage(
+        controller: controller,
+        onNavigate: (_, {filter}) {},
+        mode: RequestPageMode.assigned,
+      ),
+    );
+    final setting = ThemeSetting(MemoryThemeStore());
+    addTearDown(setting.dispose);
+    Widget profile(HelpdeskController controller) => ThemeScope(
+      setting: setting,
+      child: _withProcessing(
+        ProfilePage(
+          controller: controller,
+          onNavigate: (_, {filter}) {},
+          onSignOut: () {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(tasks(controller));
+    await tester.pumpAndSettle();
+    expect(find.text('Semua work order'), findsNothing);
+    await tester.pumpWidget(profile(controller));
+    await tester.pumpAndSettle();
+    // Ekspor ada di dalam halaman "Semua work order".
+    expect(find.byTooltip('Ekspor CSV'), findsNothing);
+    await tester.tap(find.text('Semua work order'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TicketCard), findsNWidgets(4));
+    await tester.tap(find.byTooltip('Ekspor CSV'));
+    await tester.pumpAndSettle();
+    expect(find.text('Semua tanggal, sejak awal'), findsOneWidget);
+    expect(find.text('4 work order'), findsOneWidget);
+    await _choose(tester, 'Status', 'Selesai');
+    expect(find.text('1 work order'), findsOneWidget);
+    final today = DateTime.now().toIso8601String().split('T').first;
+    expect(find.text('Work Order Building Selesai $today.csv'), findsOneWidget);
+    expect(find.text('Unduh CSV'), findsOneWidget);
+
+    // Staf ICT tidak punya daftar work order, jadi juga tanpa ekspornya.
+    final it = await _signedIn(FakeBackend());
+    addTearDown(it.dispose);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(tasks(it));
+    await tester.pumpAndSettle();
+    expect(find.text('Semua tiket'), findsOneWidget);
+    await tester.pumpWidget(profile(it));
+    await tester.pumpAndSettle();
+    expect(find.text('Lainnya'), findsOneWidget);
+    expect(find.text('Semua work order'), findsNothing);
+  });
+
   testWidgets('Semua work order: saring, buka, dan hapus', (tester) async {
     _tallView(tester);
     final backend = FakeBackend(departmentId: 8);
@@ -1833,14 +1973,14 @@ void main() {
       _withProcessing(FacilityJobsPage(controller: controller)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Menampilkan 4 dari 4 work order'), findsOneWidget);
+    expect(find.byType(TicketCard), findsNWidgets(4));
 
     await tester.tap(find.byTooltip('Filter work order'));
     await tester.pumpAndSettle();
     await _tapVisible(tester, find.text('Selesai (1)'));
     await _tapVisible(tester, find.text('Terapkan'));
     await tester.pumpAndSettle();
-    expect(find.text('Menampilkan 1 dari 1 work order'), findsOneWidget);
+    expect(find.byType(TicketCard), findsNWidgets(1));
     await tester.tap(find.text('Pintu gudang macet'));
     await tester.pumpAndSettle();
 
@@ -1898,11 +2038,9 @@ void main() {
 
     await tester.tap(find.text('Buat formulir'));
     await tester.pumpAndSettle();
+    expect(_marked('Isian awal diambil dari BF-0006.', 'BF-0006'), findsOne);
     await tester.tap(
-      find.descendant(
-        of: find.byType(PanelRow),
-        matching: find.text('Form 008 · Laporan kerusakan'),
-      ),
+      find.widgetWithText(FilledButton, 'Form 008 · Laporan kerusakan'),
     );
     await tester.pumpAndSettle();
     // Isian awal dari server.
@@ -2030,7 +2168,7 @@ void main() {
         backend,
         (controller) => UsersPage(controller: controller),
       );
-      expect(find.text('Menampilkan 5 dari 5 pengguna'), findsOneWidget);
+      expect(find.byType(RecordCard), findsNWidgets(5));
       // Peran dan status hanya ada di lembar filter, tidak di halaman.
       expect(find.text('Staf (2)'), findsNothing);
       Future<void> openFilter() async {
@@ -2160,9 +2298,9 @@ void main() {
         backend,
         (controller) => DepartmentsPage(controller: controller),
       );
-      expect(find.text('Menampilkan 8 dari 10 departemen'), findsOneWidget);
+      expect(find.byType(RecordCard), findsNWidgets(8));
       await press(tester, find.text('Muat lagi'));
-      expect(find.text('Menampilkan 10 dari 10 departemen'), findsOneWidget);
+      expect(find.byType(RecordCard), findsNWidgets(10));
 
       // ICT tidak bisa diganti namanya.
       await tester.tap(find.byKey(const ValueKey('admin-department-1')));
@@ -2694,10 +2832,9 @@ void main() {
     await tester.tap(find.text('Ikut menangani'));
     await _pumpProcessing(tester);
     expect(backend.tickets[103]!['assignees'], hasLength(2));
-    expect(find.text('Lepas tugas'), findsOneWidget);
     // `max_assignees` = 2: tidak ada tempat untuk rekan lagi.
-    await tester.tap(find.byTooltip('Kelola tiket'));
-    await tester.pumpAndSettle();
+    await _openOptions(tester);
+    expect(find.text('Lepas tugas'), findsOneWidget);
     expect(find.text('Alihkan ke rekan'), findsOneWidget);
     expect(find.text('Tambah rekan'), findsNothing);
   });
@@ -2756,7 +2893,10 @@ void main() {
     await tester.tap(find.text('Tambahkan Rina Lestari'));
     await _pumpProcessing(tester);
     expect(controller.findTicket('ticket-104')!.assigneeIds, [1, 2]);
-    expect(find.text('Rina Lestari ikut menangani WO-0104.'), findsOneWidget);
+    expect(
+      _marked('Rina Lestari ikut menangani WO-0104.', 'WO-0104'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Staf menunjuk rekan langsung pada tiket Terbuka', (
@@ -2785,6 +2925,7 @@ void main() {
       ),
     );
     expect(find.text('Ambil tugas'), findsOneWidget);
+    await _openOptions(tester);
     await tester.tap(find.text('Tunjuk rekan'));
     await tester.pumpAndSettle();
     // Hanya rekan unit tiket yang ditawarkan.
@@ -2818,7 +2959,7 @@ void main() {
     // Bukan lagi antrean saya: detail ditutup.
     expect(find.text('Halaman awal'), findsOneWidget);
     expect(
-      find.text('Rina Lestari ditunjuk menangani WO-0103.'),
+      _marked('Rina Lestari ditunjuk menangani WO-0103.', 'WO-0103'),
       findsOneWidget,
     );
     expect(controller.assignedTickets.any((t) => t.id == 103), isFalse);
@@ -2909,7 +3050,7 @@ void main() {
       await _pumpProcessing(tester);
       expect(controller.findTicket('ticket-104')!.assigneeIds, [1]);
       expect(
-        find.text('Rina Lestari dikeluarkan dari WO-0104.'),
+        _marked('Rina Lestari dikeluarkan dari WO-0104.', 'WO-0104'),
         findsOneWidget,
       );
       expect(find.text('Petugas dikeluarkan'), findsOneWidget);
@@ -2966,7 +3107,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Kelola tiket'), findsNothing);
+    // Tiket Terbuka belum bisa dikelola: hanya chat dan tunjuk rekan.
+    await _openOptions(tester);
+    expect(find.text('Ubah prioritas'), findsNothing);
+    expect(find.text('Alihkan ke rekan'), findsNothing);
+    await _closeSheet(tester);
 
     await _pushFrom(
       tester,
@@ -3020,7 +3165,7 @@ void main() {
     // "Tugas saya".
     expect(find.text('Halaman awal'), findsOneWidget);
     expect(
-      find.text('Tiket WO-0104 dialihkan ke Rina Lestari.'),
+      _marked('Tiket WO-0104 dialihkan ke Rina Lestari.', 'WO-0104'),
       findsOneWidget,
     );
     expect(

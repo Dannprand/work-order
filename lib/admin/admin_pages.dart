@@ -37,7 +37,6 @@ class _UsersPageState extends State<UsersPage> {
   List<AdminUser> _rows = const [];
   Map<UserRole, int> _roleCounts = const {};
   int _page = 1;
-  int _total = 0;
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
@@ -74,7 +73,6 @@ class _UsersPageState extends State<UsersPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _total = result.total;
         _roleCounts = result.roleCounts;
       });
     } on ApiException catch (e) {
@@ -187,11 +185,6 @@ class _UsersPageState extends State<UsersPage> {
       ];
     }
     return [
-      Text(
-        'Menampilkan ${_rows.length} dari $_total pengguna',
-        style: AppText.meta,
-      ),
-      const SizedBox(height: 8),
       for (final (index, user) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         RecordCard(
@@ -693,7 +686,6 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
   final _search = TextEditingController();
   List<Department> _rows = const [];
   int _page = 1;
-  int _total = 0;
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
@@ -730,7 +722,6 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _total = result.total;
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -797,11 +788,6 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
       ];
     }
     return [
-      Text(
-        'Menampilkan ${_rows.length} dari $_total departemen',
-        style: AppText.meta,
-      ),
-      const SizedBox(height: 8),
       for (final (index, department) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         RecordCard(

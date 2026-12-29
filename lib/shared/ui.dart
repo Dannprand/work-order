@@ -720,6 +720,68 @@ class InlineNotice extends StatelessWidget {
   );
 }
 
+/// Teks yang menandai nomor tiket atau work order ([highlight]) sebagai label
+/// berwarna, agar nomornya diperiksa dulu sebelum bertindak.
+class HighlightText extends StatelessWidget {
+  const HighlightText(
+    this.text, {
+    super.key,
+    this.highlight,
+    this.style,
+    this.onDark = false,
+  });
+
+  final String text;
+  final String? highlight;
+  final TextStyle? style;
+
+  /// Untuk bidang berwarna tinta (snackbar): label ikut warna teksnya.
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final mark = highlight;
+    final start = mark == null || mark.isEmpty ? -1 : text.indexOf(mark);
+    if (start < 0) return Text(text, style: style);
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final color = onDark ? onColor(ink) : accentBlue;
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: text.substring(0, start)),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: onDark ? color.withValues(alpha: 0.18) : softBlue,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              // Nomor tetap utuh satu baris; mengecil bila tidak muat.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  mark!,
+                  // WidgetSpan sudah ikut skala teks HP.
+                  textScaler: TextScaler.noScaling,
+                  style: AppText.code.copyWith(
+                    color: color,
+                    fontSize: base.fontSize,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          TextSpan(text: text.substring(start + mark.length)),
+        ],
+      ),
+      semanticsLabel: text,
+    );
+  }
+}
+
 /// Aksi di bawah halaman, tetap terlihat saat isi digulir.
 class BottomBar extends StatelessWidget {
   const BottomBar({super.key, required this.children});
@@ -1126,25 +1188,191 @@ class FilterSheetActions extends StatelessWidget {
   );
 }
 
-/// Baris jumlah hasil di atas daftar.
-class ResultCountRow extends StatelessWidget {
-  const ResultCountRow(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(text, style: AppText.meta),
-  );
-}
-
 /// Ekspor CSV di [SearchFilterBar]; mati selama tidak ada yang bisa diekspor.
 Widget exportCsvButton(VoidCallback? onPressed) => RoundIconButton(
   icon: Icons.file_download_outlined,
   tooltip: 'Ekspor CSV',
   onPressed: onPressed,
 );
+
+/// Tombol bulat berlabel untuk aksi utama di atas halaman.
+class RoundAction extends StatelessWidget {
+  const RoundAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.fromBorderSide(rimSide),
+                boxShadow: softShadows,
+              ),
+              child: Icon(icon, color: onColor(color), size: 22),
+            ),
+            const SizedBox(height: 6),
+            Text(label, style: AppText.meta, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Baris merah untuk hal yang perlu ditindak, dengan jumlahnya.
+class AlertRow extends StatelessWidget {
+  const AlertRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.countLabel,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final int count;
+  final String countLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: dangerTint,
+    borderRadius: BorderRadius.circular(AppRadius.compact),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.compact),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            spacing: 8,
+            children: [
+              Icon(icon, size: 18, color: danger),
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppText.bodySmall.copyWith(color: danger),
+                ),
+              ),
+              CountBadge(count, label: countLabel),
+              if (onTap != null)
+                Icon(Icons.chevron_right_rounded, size: 20, color: danger),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Menumbuhkan grafik dari nol saat pertama tampil.
+class Grow extends StatelessWidget {
+  const Grow({super.key, required this.builder});
+
+  final Widget Function(double progress) builder;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 800),
+    curve: Curves.easeOutCubic,
+    builder: (context, progress, _) => builder(progress),
+  );
+}
+
+/// Bilah jumlah barang per kelompok (departemen, perusahaan), terbanyak di
+/// atas.
+class CountBars extends StatelessWidget {
+  const CountBars({super.key, required this.counts});
+
+  final Map<String, int> counts;
+
+  static List<Color> get _palette => [blue, apricot, success, navy];
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final most = rows.first.value;
+    return InfoCard(
+      children: [
+        for (final (index, MapEntry(key: unit, value: count)) in rows.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: index == 0 ? 0 : 14),
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          unit,
+                          style: AppText.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text('$count barang', style: AppText.meta),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ExcludeSemantics(
+                    child: Container(
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: mist,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: Grow(
+                        builder: (progress) => FractionallySizedBox(
+                          widthFactor: progress * count / most,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: _palette[index % _palette.length],
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
 
 /// Pilihan tarik-turun yang serupa dengan isian teks. Dipakai untuk semua
 /// pilihan di dalam form; chip hanya untuk lembar filter.
@@ -1759,6 +1987,7 @@ class SheetFrame extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.highlight,
     this.surfaceKey,
     this.footer,
     required this.children,
@@ -1769,6 +1998,9 @@ class SheetFrame extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// Nomor tiket atau work order yang ditandai di judul dan subjudul.
+  final String? highlight;
   final Key? surfaceKey;
   final List<Widget> children;
 
@@ -1826,14 +2058,19 @@ class SheetFrame extends StatelessWidget {
                                     children: [
                                       Semantics(
                                         header: true,
-                                        child: Text(
+                                        child: HighlightText(
                                           title,
+                                          highlight: highlight,
                                           style: AppText.intro,
                                         ),
                                       ),
                                       if (subtitle != null) ...[
                                         const SizedBox(height: 4),
-                                        Text(subtitle!, style: AppText.meta),
+                                        HighlightText(
+                                          subtitle!,
+                                          highlight: highlight,
+                                          style: AppText.meta,
+                                        ),
                                       ],
                                     ],
                                   ),
@@ -1975,9 +2212,12 @@ class EmptyCard extends StatelessWidget {
   );
 }
 
-void showMessage(BuildContext context, String message) =>
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+void showMessage(BuildContext context, String message, {String? highlight}) =>
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: HighlightText(message, highlight: highlight, onDark: true),
+      ),
+    );
 
 /// Lembar bawah untuk meminta satu isian teks; null bila dibatalkan.
 Future<String?> askText(
@@ -1986,6 +2226,7 @@ Future<String?> askText(
   required String label,
   required String action,
   Color? actionColor,
+  String? number,
 }) => showSheet<String>(
   context,
   _TextSheet(
@@ -1993,6 +2234,7 @@ Future<String?> askText(
     label: label,
     action: action,
     actionColor: actionColor,
+    number: number,
   ),
 );
 
@@ -2002,12 +2244,16 @@ class _TextSheet extends StatefulWidget {
     required this.label,
     required this.action,
     required this.actionColor,
+    this.number,
   });
 
   final String title;
   final String label;
   final String action;
   final Color? actionColor;
+
+  /// Nomor tiket yang sedang ditindak.
+  final String? number;
 
   @override
   State<_TextSheet> createState() => _TextSheetState();
@@ -2035,6 +2281,8 @@ class _TextSheetState extends State<_TextSheet> {
   @override
   Widget build(BuildContext context) => SheetFrame(
     title: widget.title,
+    subtitle: widget.number == null ? null : 'Nomor ${widget.number}',
+    highlight: widget.number,
     children: [
       TextField(
         controller: _controller,

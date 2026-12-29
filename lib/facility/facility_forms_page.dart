@@ -70,19 +70,16 @@ class _FacilityFormsPageState extends State<FacilityFormsPage> {
       SheetFrame(
         title: 'Buat formulir',
         subtitle: 'Isian awal diambil dari ${widget.job.number}.',
+        highlight: widget.job.number,
         children: [
-          Panel(
-            children: [
-              for (final type in FacilityFormType.values)
-                PanelRow(
-                  icon: type == FacilityFormType.damage
-                      ? Icons.report_problem_outlined
-                      : Icons.shopping_cart_outlined,
-                  title: type.title,
-                  onTap: () => Navigator.pop(context, type),
-                ),
-            ],
-          ),
+          for (final type in FacilityFormType.values) ...[
+            if (type.index > 0) const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, type),
+              style: primaryButton(),
+              child: Text(type.title, textAlign: TextAlign.center),
+            ),
+          ],
         ],
       ),
     );
@@ -159,6 +156,7 @@ class _FacilityFormsPageState extends State<FacilityFormsPage> {
   @override
   Widget build(BuildContext context) => RequestPageShell(
     title: 'Formulir ${widget.job.number}',
+    highlight: widget.job.number,
     body: Column(
       children: [
         Expanded(
@@ -345,6 +343,7 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
       SheetFrame(
         title: 'Hapus formulir?',
         subtitle: '${_form.type.title} dihapus dari ${widget.job.number}.',
+        highlight: widget.job.number,
         children: [
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -647,8 +646,11 @@ class _FacilityFormEditPageState extends State<FacilityFormEditPage> {
                       onPressed: () => downloadAndShare(
                         context,
                         () => widget.controller.facilityFormPdf(_form),
-                        fallbackName:
-                            '${widget.job.number}-form-${_form.type.code}.pdf',
+                        name: downloadFileName(
+                          'Form ${_form.type.code}',
+                          details: [widget.job.number],
+                          extension: 'pdf',
+                        ),
                         mimeType: 'application/pdf',
                       ),
                       style: compactOutlinedButton(),

@@ -33,7 +33,6 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
   List<HelpdeskTicket> _rows = const [];
   Map<TicketStatus, int> _counts = const {};
   int _page = 1;
-  int _total = 0;
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
@@ -71,7 +70,6 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
         _rows = result.rows;
         _page = 1;
         _hasMore = result.hasMore;
-        _total = result.total;
         _counts = result.counts;
       });
     } on ApiException catch (e) {
@@ -168,7 +166,6 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
       ];
     }
     return [
-      ResultCountRow('Menampilkan ${_rows.length} dari $_total tiket'),
       for (final (index, ticket) in _rows.indexed) ...[
         if (index > 0) const SizedBox(height: 8),
         TicketCard(

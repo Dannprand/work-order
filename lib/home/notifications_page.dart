@@ -190,7 +190,18 @@ class _NotificationCard extends StatelessWidget {
                 child: Tag('Baru', color: Colors.white, tint: deepFill(blue)),
               )
             : null,
-        details: [Text(item.description, style: AppText.meta)],
+        details: [
+          HighlightText(
+            item.description,
+            // Keterangan tiket berbentuk "nomor · judul".
+            highlight:
+                item.kind == NotificationKind.loan ||
+                    !item.description.contains(' · ')
+                ? null
+                : item.description.split(' · ').first,
+            style: AppText.meta,
+          ),
+        ],
         footer: formatTicketDate(item.at),
         color: unread ? mist : fieldFill,
         stubColor: Color.alphaBlend(color.withValues(alpha: 0.14), pageSurface),

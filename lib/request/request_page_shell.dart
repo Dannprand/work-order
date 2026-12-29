@@ -2,14 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../shared/branding.dart';
-import '../shared/ui.dart' show glassCircle;
+import '../shared/ui.dart' show HighlightText, glassCircle;
 
 /// Kerangka halaman yang dibuka di atas tab utama: kepala menyatu dengan
 /// latar, sama dengan tab utama.
 class RequestPageShell extends StatelessWidget {
-  const RequestPageShell({super.key, required this.title, required this.body});
+  const RequestPageShell({
+    super.key,
+    required this.title,
+    this.highlight,
+    required this.body,
+  });
 
   final String title;
+
+  /// Nomor tiket atau work order yang ditandai di judul.
+  final String? highlight;
   final Widget body;
 
   @override
@@ -30,7 +38,7 @@ class RequestPageShell extends StatelessWidget {
                     pageInset,
                     0,
                   ),
-                  child: _RequestPageHeader(title: title),
+                  child: _RequestPageHeader(title: title, highlight: highlight),
                 ),
               ),
             ),
@@ -64,9 +72,10 @@ class RequestPageShell extends StatelessWidget {
 }
 
 class _RequestPageHeader extends StatelessWidget {
-  const _RequestPageHeader({required this.title});
+  const _RequestPageHeader({required this.title, this.highlight});
 
   final String title;
+  final String? highlight;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -76,7 +85,11 @@ class _RequestPageHeader extends StatelessWidget {
       Expanded(
         child: Semantics(
           header: true,
-          child: Text(title, style: AppText.pageTitle.copyWith(color: ink)),
+          child: HighlightText(
+            title,
+            highlight: highlight,
+            style: AppText.pageTitle.copyWith(color: ink),
+          ),
         ),
       ),
     ],

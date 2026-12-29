@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import '../admin/admin_pages.dart';
 import '../api/api_client.dart';
 import '../facility/facility_jobs_page.dart';
-import '../inventory/facility_inventory_pages.dart';
 import '../more/more_pages.dart';
 import '../request/request_model.dart';
-import '../request/all_tickets_page.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/notification_model.dart';
@@ -90,17 +88,6 @@ class ProfilePage extends StatelessWidget {
             unit: attributes[ProfileAttribute.unit],
             role: attributes[ProfileAttribute.role],
           ),
-          const SizedBox(height: 18),
-          _Stats(
-            onOpen: onNavigate,
-            tickets: controller.requests.where((t) => t.isRunning).length,
-            tasks: controller.isStaff
-                ? controller.assignedTickets.where((t) => t.isRunning).length
-                : null,
-            loans: controller.myLoans
-                .where((loan) => loan.status.isOpen)
-                .length,
-          ),
           const SectionTitle('Informasi pribadi'),
           Panel(
             children: [
@@ -124,31 +111,14 @@ class ProfilePage extends StatelessWidget {
           const SectionTitle('Lainnya'),
           Panel(
             children: [
-              if (controller.handlesTickets)
-                PanelRow(
-                  icon: Icons.confirmation_number_outlined,
-                  title: 'Semua tiket',
-                  onTap: () =>
-                      pushPage(context, AllTicketsPage(controller: controller)),
-                ),
               if (controller.isFacilityStaff)
                 PanelRow(
-                  icon: Icons.handyman_outlined,
-                  iconColor: success,
+                  icon: Icons.assignment_outlined,
+                  iconColor: navy,
                   title: 'Semua work order',
                   onTap: () => pushPage(
                     context,
                     FacilityJobsPage(controller: controller),
-                  ),
-                ),
-              if (controller.isFacilityStaff)
-                PanelRow(
-                  icon: Icons.domain_outlined,
-                  iconColor: success,
-                  title: 'Inventaris Building & Facility',
-                  onTap: () => pushPage(
-                    context,
-                    FacilityInventoryPage(controller: controller),
                   ),
                 ),
               if (controller.isSuperAdmin) ...[
@@ -427,86 +397,6 @@ class _Identity extends StatelessWidget {
           ),
         ],
       ),
-    ),
-  );
-}
-
-/// Angka aktivitas yang sedang berjalan, dari data controller. Tiap
-/// angka membuka tabnya.
-class _Stats extends StatelessWidget {
-  const _Stats({
-    required this.tickets,
-    required this.tasks,
-    required this.loans,
-    required this.onOpen,
-  });
-
-  final int tickets;
-
-  /// Null untuk pemohon, yang tidak punya tab tugas.
-  final int? tasks;
-  final int loans;
-  final void Function(int) onOpen;
-
-  @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        for (final (label, value, icon, color, tint, tab) in [
-          ('Tiket berjalan', tickets, Icons.outbox_rounded, blue, softBlue, 1),
-          if (tasks case final tasks?)
-            (
-              'Tugas aktif',
-              tasks,
-              Icons.assignment_rounded,
-              apricotInk,
-              apricotTint,
-              2,
-            ),
-          (
-            'Dipinjam',
-            loans,
-            Icons.inventory_2_rounded,
-            success,
-            successTint,
-            4,
-          ),
-        ])
-          Expanded(
-            child: MergeSemantics(
-              child: Semantics(
-                button: true,
-                child: Material(
-                  color: tint,
-                  elevation: cardElevation,
-                  shadowColor: cardShadow,
-                  shape: raisedShape(AppRadius.card),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => onOpen(tab),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ExcludeSemantics(
-                            child: Icon(icon, size: 18, color: color),
-                          ),
-                          const SizedBox(height: 10),
-                          CountUp(value, style: AppText.figure),
-                          const SizedBox(height: 4),
-                          Text(label, style: AppText.meta.copyWith(color: ink)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     ),
   );
 }
