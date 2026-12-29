@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'branding.dart';
-import 'design_system.dart';
 
 class AnimatedSplashScreen extends StatefulWidget {
   const AnimatedSplashScreen({super.key, required this.nextPage});
@@ -120,8 +119,8 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
           RepaintBoundary(
             child: ImageFiltered(
               imageFilter: ImageFilter.blur(
-                sigmaX: 6,
-                sigmaY: 6,
+                sigmaX: 1.5,
+                sigmaY: 1.5,
                 tileMode: TileMode.clamp,
               ),
               // Gambar utuh di bawah layar; ruang di atasnya disambung
@@ -130,11 +129,15 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(colors: heroSky),
                 ),
-                child: Image.asset(
-                  'assets/images/login_hero.jpg',
-                  fit: BoxFit.contain,
+                child: Transform.scale(
+                  scale: heroZoom,
                   alignment: Alignment.bottomCenter,
-                  excludeFromSemantics: true,
+                  child: Image.asset(
+                    'assets/images/login_hero.jpg',
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomCenter,
+                    excludeFromSemantics: true,
+                  ),
                 ),
               ),
             ),
