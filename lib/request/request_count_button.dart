@@ -126,7 +126,7 @@ class _CountCard extends StatelessWidget {
                       painter: _DonutPainter(
                         slices: [
                           for (final status in shown)
-                            (count(status), status.color),
+                            (count(status), vivid(status.color)),
                         ],
                         track: ruleStrong,
                       ),
@@ -149,7 +149,7 @@ class _CountCard extends StatelessWidget {
               _CountRow(
                 label: status.label,
                 icon: status.icon,
-                color: status.color,
+                color: vivid(status.color),
                 count: count(status),
                 share: total == 0 ? 0 : count(status) / total,
               ),

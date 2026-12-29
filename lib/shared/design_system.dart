@@ -5,9 +5,8 @@ import 'package:flutter/services.dart';
 
 /// Satu sumber token visual Ciputra Hospital Helpdesk.
 ///
-/// Gaya soft UI modern (terang mengikuti
-/// `docs/design/references/modern functional soft UI.jpg`, gelap mengikuti
-/// tema HP). Ketentuannya di `DESIGN.md`.
+/// Gaya soft UI modern dengan warna dari
+/// `docs/design/color_pallete/` (gelap diturunkan dari warna yang sama). Ketentuannya di `DESIGN.md`.
 /// File lain cukup memakai konstanta di sini, jangan menulis ulang warna atau
 /// ukuran mentah.
 
@@ -98,49 +97,49 @@ class AppPalette {
 
   static const light = AppPalette._(
     brightness: Brightness.light,
-    ink: Color(0xff2f353c),
-    muted: Color(0xff45505c),
-    blue: Color(0xff1a527e),
-    navy: Color(0xff143e5e),
-    mist: Color(0xffe9eff7),
+    ink: Color(0xff0b3b59),
+    muted: Color(0xff4a6478),
+    blue: Color(0xff0d6eb5),
+    navy: Color(0xff0b3b59),
+    mist: Color(0xffeaf4fc),
     pageSurface: Color(0xffffffff),
-    paperRaised: Color(0xffe1e8f2),
-    ticketLine: Color(0xffdae2ee),
-    fieldFill: Color(0xe6ffffff),
-    glassRim: Color(0xffffffff),
-    softShadow: Color(0x1f27456b),
-    softBlue: Color(0xffdbe9f8),
-    paperSunken: Color(0xffd9e0ea),
-    ruleStrong: Color(0xffb9c4d4),
+    paperRaised: Color(0xffe3f0fa),
+    ticketLine: Color(0xffdce8f3),
+    fieldFill: Color(0xffffffff),
+    glassRim: Color(0xffe4eef7),
+    softShadow: Color(0x1f0b3b59),
+    softBlue: Color(0xffe0effb),
+    paperSunken: Color(0xffdde6ee),
+    ruleStrong: Color(0xffb7cbdd),
     stone: Color(0xffe2d3b8),
-    apricotInk: Color(0xff684711),
-    apricotTint: Color(0xfff8ecd9),
-    danger: Color(0xff952626),
+    apricotInk: Color(0xff7a5700),
+    apricotTint: Color(0xfffff4d1),
+    danger: Color(0xffb01e1e),
     dangerTint: Color(0xfffde7e7),
-    success: Color(0xff39552a),
-    successTint: Color(0xffe4efdc),
+    success: Color(0xff1b6e30),
+    successTint: Color(0xffe3f4e7),
     violet: Color(0xff5a3f99),
     violetTint: Color(0xfff0eafb),
     taupe: Color(0xff6b5b4a),
     taupeTint: Color(0xfff2ede7),
-    teal: Color(0xff0f6377),
-    tealTint: Color(0xffdff3f8),
+    teal: Color(0xff006d6d),
+    tealTint: Color(0xffdcf2f2),
     neutral: Color(0xff545f6e),
     neutralTint: Color(0xffedf0f4),
     info: Color(0xff1654b4),
     infoTint: Color(0xffe8f2ff),
     amber: Color(0xff885517),
     amberTint: Color(0xfffff2da),
-    skyTop: Color(0xffa9d8ef),
-    skyMiddle: Color(0xffd8e2ef),
-    skyBottom: Color(0xffb9c9e6),
+    skyTop: Color(0xffeaf4fc),
+    skyMiddle: Color(0xffffffff),
+    skyBottom: Color(0xffffffff),
   );
 
   static const dark = AppPalette._(
     brightness: Brightness.dark,
     ink: Color(0xffeef3f9),
     muted: Color(0xffb4c2d4),
-    blue: Color(0xff8cc8f5),
+    blue: Color(0xff6cb8f0),
     navy: Color(0xffa3c4ec),
     mist: Color(0xff24344d),
     pageSurface: Color(0xff17243a),
@@ -153,17 +152,17 @@ class AppPalette {
     paperSunken: Color(0xff2a3952),
     ruleStrong: Color(0xff516482),
     stone: Color(0xff5a4e39),
-    apricotInk: Color(0xffedc487),
+    apricotInk: Color(0xffffd04d),
     apricotTint: Color(0xff3f3122),
-    danger: Color(0xffffa49e),
+    danger: Color(0xffff8f8f),
     dangerTint: Color(0xff46232b),
-    success: Color(0xffa9d68e),
+    success: Color(0xff6fd68a),
     successTint: Color(0xff233820),
     violet: Color(0xffc6b2ff),
     violetTint: Color(0xff302850),
     taupe: Color(0xffd8c5b0),
     taupeTint: Color(0xff39312a),
-    teal: Color(0xff84d6e6),
+    teal: Color(0xff4fd0d0),
     tealTint: Color(0xff153a45),
     neutral: Color(0xffc1cbd8),
     neutralTint: Color(0xff2b3546),
@@ -262,6 +261,18 @@ Color get infoTint => palette.infoTint;
 Color get amber => palette.amber;
 Color get amberTint => palette.amberTint;
 
+/// Warna contoh yang cerah untuk grafik; teks tetap memakai versi gelapnya
+/// ([success], [danger], [teal], [apricotInk]) agar lolos kontras. Di tema
+/// gelap warnanya sudah terang, jadi dipakai apa adanya.
+Color vivid(Color color) {
+  if (palette.brightness == Brightness.dark) return color;
+  if (color == success) return const Color(0xff28a745);
+  if (color == danger) return const Color(0xffd92525);
+  if (color == teal) return const Color(0xff008b8b);
+  if (color == apricotInk) return apricot;
+  return color;
+}
+
 /// Latar halaman, atas ke bawah.
 Color get skyTop => palette.skyTop;
 Color get skyMiddle => palette.skyMiddle;
@@ -294,18 +305,18 @@ Color deepFill(Color color) {
       .toColor();
 }
 
-/// Daun terang: status selesai di atas bidang biru.
-const slateSuccess = Color(0xffb5d39b);
+/// Hijau muda: status selesai di atas bidang biru.
+const slateSuccess = Color(0xffa8ecb8);
 
-/// Sinyal kedua: apricot, untuk yang terbuka atau menunggu di atas bidang
+/// Sinyal kedua: emas, untuk yang terbuka atau menunggu di atas bidang
 /// gelap. Teks di permukaan terang memakai [apricotInk].
-const apricot = Color(0xffd2a25d);
+const apricot = Color(0xffffc107);
 
 /// Titik notifikasi belum dibaca.
-const unreadDot = Color(0xffe5484d);
+const unreadDot = Color(0xffd92525);
 
 /// Bintang penilaian.
-const ratingStar = Color(0xffb57c0f);
+const ratingStar = Color(0xffffc107);
 
 /// Warna baris paling atas dan paling bawah ilustrasi gedung, kiri ke kanan.
 /// Menyambung gambar yang ditampilkan utuh di splash tanpa garis batas.
@@ -337,11 +348,11 @@ const slateInk = Color(0xfff4f1ed);
 /// Teks pendukung di atas slate (kontras 6.8:1).
 const slateMuted = Color(0xffb4babf);
 
-/// Biru langit terang: sinyal biru di atas slate (9.3:1).
-const slateSignal = Color(0xff7ba8d1);
+/// Biru langit terang: sinyal biru di atas slate dan bidang biru.
+const slateSignal = Color(0xffb5dcfa);
 
 /// Merah muda: barang dalam perawatan di atas bidang biru.
-const slateAlert = Color(0xfff2b3ad);
+const slateAlert = Color(0xffffc7c2);
 
 /// Lapisan penghalang layar saat memproses: slate tembus pandang, agar kartu
 /// putih di tengahnya menonjol dan halaman di belakang tetap terlihat.

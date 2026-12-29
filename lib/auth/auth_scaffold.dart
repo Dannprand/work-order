@@ -122,12 +122,14 @@ class _Header extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [blue, navy],
+                // Di tema gelap warna aksen terang; dipekatkan agar header
+                // tidak menyilaukan dan merek putih tetap terbaca.
+                colors: [deepFill(blue), deepFill(navy)],
               ),
             ),
           ),
           Opacity(
-            opacity: 0.6,
+            opacity: palette.brightness == Brightness.dark ? 0.45 : 0.6,
             child: Image.asset(
               _heroAsset,
               fit: BoxFit.cover,

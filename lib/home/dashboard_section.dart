@@ -486,7 +486,7 @@ class _Breakdown extends StatelessWidget {
   final String title;
   final List<DashboardFigure> figures;
 
-  static List<Color> get _colors => [blue, success, apricot, slateSignal];
+  static List<Color> get _colors => [blue, vivid(success), apricot, vivid(teal)];
 
   @override
   Widget build(BuildContext context) {

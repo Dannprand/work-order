@@ -1312,7 +1312,7 @@ class CountBars extends StatelessWidget {
 
   final Map<String, int> counts;
 
-  static List<Color> get _palette => [blue, apricot, success, navy];
+  static List<Color> get _palette => [blue, apricot, vivid(success), navy];
 
   @override
   Widget build(BuildContext context) {

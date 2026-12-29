@@ -147,7 +147,7 @@ class _LoadingDots extends StatelessWidget {
 
   final Animation<double> pulse;
 
-  static List<Color> get _colors => [blue, apricot, success];
+  static List<Color> get _colors => [blue, apricot, vivid(success)];
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(

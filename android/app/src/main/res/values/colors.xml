@@ -3,5 +3,5 @@
     <!-- Putih, sama dengan dasar splash Flutter. Gelap: values-night. -->
     <color name="splash_background">#FFFFFF</color>
     <!-- Sama dengan AppPalette.light.blue. -->
-    <color name="notification">#1A527E</color>
+    <color name="notification">#0D6EB5</color>
 </resources>
