@@ -1,17 +1,31 @@
-# helpdesk
+# Ciputra Hospital Helpdesk
 
-A new Flutter project.
+Internal helpdesk and work order app (Flutter) for hospital staff: ICT tickets,
+Building & Facility work orders, chat, and ICT equipment loans.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```
+flutter pub get
+flutter run
+```
 
-A few resources to get you started if this is your first Flutter project:
+The app talks to the development server by default. Use another server or turn
+on real-time updates with `--dart-define`:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```
+flutter run --dart-define=API_BASE_URL=https://example.com/helpdesk --dart-define=REVERB_APP_KEY=...
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Try it without a server, on fake data (`ict`, `building`, `admin` or `pemohon`):
+
+```
+flutter run -t test/demo_main.dart --dart-define=DEMO=ict
+```
+
+## Check
+
+```
+flutter analyze
+flutter test
+```
