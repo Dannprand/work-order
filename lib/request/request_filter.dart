@@ -10,7 +10,7 @@ class RequestFilter {
   RequestFilter({this.status});
 
   /// Hanya daftar tugas: true = yang saya ambil, false = antrean yang belum
-  /// diambil.
+  /// ada petugasnya. Tugas rekan hanya tampil di "Semua".
   bool? mine;
 
   /// Hanya daftar tugas: nama unit tujuan, bila menangani lebih dari satu.
@@ -43,7 +43,11 @@ class RequestFilter {
 
   bool matches(HelpdeskTicket ticket, HelpdeskController controller) {
     final day = DateUtils.dateOnly(ticket.createdAt.toLocal());
-    return (mine == null || controller.isMyTask(ticket) == mine) &&
+    return switch (mine) {
+          null => true,
+          true => controller.isMyTask(ticket),
+          false => controller.isQueued(ticket),
+        } &&
         (unit == null || controller.taskUnitName(ticket) == unit) &&
         (status == null || ticket.status == status) &&
         (category == null || ticketCategory(ticket) == category) &&

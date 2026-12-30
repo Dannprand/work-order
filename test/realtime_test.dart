@@ -141,8 +141,9 @@ void main() {
     final ticket = controller.findTicket('ticket-3')!;
     expect(ticket.status.label, 'Selesai');
     final items = controller.notifications.value;
-    expect(items.first.title, 'Tiket selesai');
-    expect(items.first.description, 'WO-0003 · Printer administrasi offline');
+    expect(items.first.title, 'Tiket Anda sudah selesai');
+    expect(items.first.description, startsWith('Printer administrasi offline'));
+    expect(items.first.description, isNot(contains('WO-')));
     expect(items.first.read, isFalse);
     expect(changes, ['ticket-3', 'ticket-3']);
     // Dua event untuk tiket yang sama digabung menjadi satu notifikasi.
@@ -152,6 +153,52 @@ void main() {
     socket.changed(_userChannel, {'type': 'config.changed'});
     await _settleChange(tester);
     expect(controller.notifications.value, hasLength(items.length));
+  });
+
+  // Server belum tentu mengirim event ".created" untuk tiket baru.
+  _realtimeTest('tiket baru di antrean dikenali tanpa event created', (
+    tester,
+    backend,
+    controller,
+    socket,
+  ) async {
+    backend.tickets[60] = {
+      'id': 60,
+      'number': 'WO-0060',
+      'kind': 'support',
+      'title': 'Monitor mati',
+      'status': 'open',
+      'priority': 'normal',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      'requester': {'id': 99, 'name': 'Rina'},
+      'unit': {'id': 1, 'name': 'ICT'},
+      'category': {'id': 11, 'name': 'Printer'},
+      'assignees': <Object>[],
+    };
+    socket.changed('private-helpdesk.unit.1', {
+      'ticket_id': 60,
+      'type': 'ticket.status',
+    });
+    await _settleChange(tester);
+    final item = controller.notifications.value.single;
+    expect(item.title, 'Tiket baru dari Rina');
+    expect(item.description, startsWith('Monitor mati'));
+
+    // Ditunjuk untuk tiket itu.
+    backend.tickets[60]!
+      ..['status'] = 'in_progress'
+      ..['assignees'] = [
+        {'id': 1, 'name': 'Saya'},
+      ];
+    socket.changed('private-helpdesk.unit.1', {
+      'ticket_id': 60,
+      'type': 'ticket.assigned',
+    });
+    await _settleChange(tester);
+    expect(
+      controller.notifications.value.first.title,
+      'Anda mendapat tugas baru',
+    );
   });
 
   _realtimeTest('aksi sendiri tidak jadi notifikasi', (
@@ -208,7 +255,9 @@ void main() {
     socket.changed(_userChannel, {'ticket_id': 3, 'type': 'message.created'});
     await _settleChange(tester);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    expect(controller.notifications.value.single.title, 'Pesan baru');
+    final item = controller.notifications.value.single;
+    expect(item.title, 'Budi Santoso');
+    expect(item.description, 'Printer sudah saya cek.');
 
     // Setelah chat ditutup, pesan kembali memberi notifikasi.
     await tester.pumpWidget(const SizedBox());

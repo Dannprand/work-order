@@ -17,6 +17,7 @@ import '../profile/profile_attribute.dart';
 import '../request/request_model.dart';
 import '../services/service_model.dart';
 import 'notification_model.dart';
+import 'notification_text.dart';
 
 enum LoadState { loading, ready, failed }
 
@@ -103,8 +104,12 @@ class HelpdeskController extends ChangeNotifier {
     _ => 'Tugas',
   };
 
-  /// Tugas yang sudah saya ambil; sisanya antrean unit yang belum diambil.
+  /// Tugas yang sudah saya ambil, sendiri atau bersama rekan.
   bool isMyTask(HelpdeskTicket ticket) => ticket.assigneeIds.contains(userId);
+
+  /// Antrean: belum ada petugasnya. Yang bukan keduanya ditangani rekan.
+  bool isQueued(HelpdeskTicket ticket) =>
+      ticket.status == TicketStatus.open && ticket.assignee == unassigned;
 
   /// Unit tujuan tugas. Di daftar tugas, [HelpdeskTicket.department] berisi
   /// departemen asal pengirim.
@@ -222,30 +227,30 @@ class HelpdeskController extends ChangeNotifier {
 
   Future<List<HelpdeskTicket>> _loadAssigned() async {
     if (!isStaff) return const [];
-    // Tiket: antrean terbuka unit saya (belum diambil siapa pun) ditambah
-    // yang sedang saya kerjakan. `mine=1` hanya berisi yang kedua, jadi
-    // tiket baru ke unit saya baru terlihat lewat `status=open`.
-    final [working, queue] = await Future.wait([
+    // Semua yang masih berjalan di unit saya: antrean dan yang ditangani
+    // siapa pun, ditambah riwayat tiket saya sendiri (`mine=1`). Tiket rekan
+    // yang sudah selesai hanya di "Riwayat tiket", karena terus bertambah.
+    final [working, queue, running] = await Future.wait([
       _allPages((page) => api.tickets(page: page, mine: true)),
       _allPages((page) => api.tickets(page: page, status: 'open')),
+      _allPages((page) => api.tickets(page: page, status: 'in_progress')),
     ]);
     final ids = <Object?>{};
     final tickets = [
       for (final json in working)
         if (ids.add(json['id'])) json,
-      // Antrean server ikut memuat permintaan saya sendiri; itu sudah ada
+      // Daftar server ikut memuat permintaan saya sendiri; itu sudah ada
       // di "Tiket saya".
-      for (final json in queue)
+      for (final json in [...queue, ...running])
         if (ticketRequesterId(json) != userId && ids.add(json['id'])) json,
     ];
-    // Seperti tiket: yang masih terbuka untuk diambil, ditambah yang sedang
-    // saya kerjakan. Work order selesai ada di halaman "Semua work order".
-    final (open, running) = isFacilityStaff || _facilityAccess
+    // Seperti tiket. Work order selesai ada di halaman "Semua work order".
+    final (openJobs, runningJobs) = isFacilityStaff || _facilityAccess
         ? await (_facilityJobs('open'), _facilityJobs('in_progress')).wait
         : (const <Json>[], const <Json>[]);
     return [
       for (final json in tickets) ticketFromJson(json, api, assignedView: true),
-      for (final json in [...open, ...running])
+      for (final json in [...openJobs, ...runningJobs])
         if (facilityJobFromJson(
               json,
               api,
@@ -254,9 +259,7 @@ class HelpdeskController extends ChangeNotifier {
             )
             case final job
             // Laporan saya sendiri dikerjakan rekan, seperti tiket.
-            when (job.status == TicketStatus.open &&
-                    job.requesterId != userId) ||
-                job.assigneeIds.contains(userId))
+            when job.requesterId != userId || job.assigneeIds.contains(userId))
           job,
     ];
   }
@@ -945,6 +948,7 @@ class HelpdeskController extends ChangeNotifier {
             title: item.title,
             ticketKey: item.ticketKey,
             description: item.description,
+            status: item.status,
             at: item.at,
             read: true,
           )
@@ -1056,12 +1060,16 @@ class HelpdeskController extends ChangeNotifier {
   /// misalnya tiket peminjaman. Melempar [ApiException].
   Future<HelpdeskTicket?> fetchTicket(String key) async {
     if (findTicket(key) case final known?) return known;
+    return _opened[key] = await _loadTicketByKey(key);
+  }
+
+  Future<HelpdeskTicket> _loadTicketByKey(String key) async {
     final [source, rawId] = key.split('-');
     final id = int.parse(rawId);
     final isFacility = source == TicketSource.facility.name;
     final json = await (isFacility ? api.facilityJob(id) : api.ticket(id));
     final data = (json['data'] ?? json) as Json;
-    final ticket = isFacility
+    return isFacility
         ? facilityJobFromJson(
             data,
             api,
@@ -1069,8 +1077,6 @@ class HelpdeskController extends ChangeNotifier {
             unitName: _facilityName,
           )
         : ticketFromJson(data, api, assignedView: true);
-    _opened[key] = ticket;
-    return ticket;
   }
 
   // ------------------------------------------------------------ Real-time
@@ -1173,6 +1179,7 @@ class HelpdeskController extends ChangeNotifier {
   Future<void> _applyRealtime() async {
     final batch = [..._pendingChanges];
     _pendingChanges.clear();
+    final before = _listSnapshot();
     await refresh();
     if (_disposed) return;
     // Beberapa event untuk tiket yang sama menjadi satu notifikasi.
@@ -1186,7 +1193,9 @@ class HelpdeskController extends ChangeNotifier {
         }
       }
     }
-    perTicket.values.forEach(_notify);
+    for (final change in perTicket.values) {
+      _notify(change, before);
+    }
     batch.forEach(_changes.add);
     // Statistik ikut berubah; dimuat sekali per kumpulan event.
     if (dashboard != null) loadDashboard();
@@ -1258,11 +1267,48 @@ class HelpdeskController extends ChangeNotifier {
       },
       ticketId: id,
       jobId: null,
-    ));
+    ), _listSnapshot());
     return true;
   }
 
-  void _notify(RealtimeChange change) {
+  bool _isListed(String key) =>
+      requests.followedBy(assignedTickets).any((ticket) => ticket.key == key);
+
+  /// Isi daftar sebelum dimuat ulang, untuk mengenali tiket dan tugas baru.
+  ({Set<String> listed, Set<String> tasks}) _listSnapshot() => (
+    listed: {for (final t in requests.followedBy(assignedTickets)) t.key},
+    tasks: {
+      for (final t in assignedTickets)
+        if (isMyTask(t)) t.key,
+    },
+  );
+
+  Future<HelpdeskTicket?> _tryLoadTicket(String key) async {
+    try {
+      return await _loadTicketByKey(key);
+    } on ApiException {
+      return null;
+    }
+  }
+
+  /// Event chat tidak membawa isinya; null bila gagal dimuat.
+  Future<ChatMessage?> _latestMessage(int? ticketId) async {
+    if (ticketId == null) return null;
+    try {
+      final page = messagePageFromJson(
+        await api.messages(ticketId),
+        myId: userId,
+      );
+      return page.messages.where((message) => !message.isMine).lastOrNull;
+    } on ApiException {
+      return null;
+    }
+  }
+
+  Future<void> _notify(
+    RealtimeChange change,
+    ({Set<String> listed, Set<String> tasks}) before,
+  ) async {
     final key = changeKey(change);
     if (key == null || _isOwn(key)) return;
     final kind = switch (change.type) {
@@ -1272,38 +1318,50 @@ class HelpdeskController extends ChangeNotifier {
     };
     // Pesannya sudah terlihat di layar.
     if (kind == NotificationKind.message && _isReading(key)) return;
-    final ticket = findTicket(key);
-    final loan = loans.where((loan) => 'ticket-${loan.ticketId}' == key);
-    final isFacility = key.startsWith('facility');
-    final title = switch (change.type) {
-      'message.created' => 'Pesan baru',
-      'loan.changed' => switch (loan.firstOrNull?.status) {
-        final status? => 'Peminjaman: ${status.label.toLowerCase()}',
-        null => 'Peminjaman diperbarui',
-      },
-      final type when type.endsWith('.created') =>
-        isFacility ? 'Laporan kerusakan baru' : 'Tiket baru masuk',
-      'ticket.assigned' => 'Petugas tiket diperbarui',
-      _ => switch (ticket?.status) {
-        TicketStatus.done =>
-          isFacility ? 'Work order selesai' : 'Tiket selesai',
-        TicketStatus.active =>
-          isFacility ? 'Work order diproses' : 'Tiket diproses',
-        TicketStatus.open => isFacility ? 'Work order dibuka' : 'Tiket dibuka',
-        _ => isFacility ? 'Work order diperbarui' : 'Tiket diperbarui',
-      },
-    };
-    final description = switch (ticket) {
-      final ticket? => '${ticket.number} · ${ticket.title}',
-      null when loan.isNotEmpty => loan.first.title,
-      null => isFacility ? 'Work order Building & Facility' : 'Tiket',
-    };
+    final loan = loans
+        .where((loan) => 'ticket-${loan.ticketId}' == key)
+        .firstOrNull;
+    var ticket = findTicket(key);
+    final NotificationText text;
+    if (kind == NotificationKind.message) {
+      text = chatNotificationText(
+        await _latestMessage(change.ticketId),
+        about: ticket?.title ?? loan?.title,
+      );
+    } else if (loan != null &&
+        (kind == NotificationKind.loan || ticket == null)) {
+      text = loanNotificationText(loan, mine: loan.borrowerId == userId);
+    } else {
+      // Tiket yang ditangani rekan tidak ada di daftar saya.
+      if (!_isListed(key)) ticket = await _tryLoadTicket(key) ?? ticket;
+      text = ticket == null
+          ? (
+              title: kind == NotificationKind.loan
+                  ? 'Peminjaman diperbarui'
+                  : 'Tiket diperbarui',
+              body: 'Ketuk untuk melihat rinciannya',
+            )
+          : ticketNotificationText(
+              ticket,
+              mine: isMyRequest(ticket),
+              isNew:
+                  change.type.endsWith('.created') ||
+                  // Server belum tentu mengirim event ".created".
+                  (!before.listed.contains(key) &&
+                      ticket.status == TicketStatus.open &&
+                      DateTime.now().difference(ticket.createdAt).abs() <
+                          const Duration(minutes: 10)),
+              newlyAssigned: isMyTask(ticket) && !before.tasks.contains(key),
+            );
+    }
+    if (_disposed) return;
     final now = DateTime.now();
     final item = (
       id: _nextNotificationId++,
       kind: kind,
-      title: title,
-      description: description,
+      title: text.title,
+      description: text.body,
+      status: kind == NotificationKind.ticket ? ticket?.status : null,
       ticketKey: key,
       at: now,
       read: false,

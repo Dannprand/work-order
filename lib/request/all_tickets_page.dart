@@ -9,9 +9,9 @@ import 'request_model.dart';
 import 'request_page_shell.dart';
 import 'request_widgets.dart';
 
-/// Semua tiket unit untuk staf, termasuk yang ditangani rekan dan yang sudah
-/// selesai. "Tugas saya" tidak memuat keduanya, padahal server mengizinkan
-/// staf unit ikut menangani dan membuka kembali tiketnya.
+/// Riwayat tiket: semua tiket unit untuk staf, termasuk yang sudah diselesaikan
+/// rekan. Daftar tugas tidak memuatnya, padahal server mengizinkan staf unit
+/// membukanya kembali.
 class AllTicketsPage extends StatefulWidget {
   const AllTicketsPage({super.key, required this.controller});
 
@@ -165,6 +165,7 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
         TicketCard(
           ticket: ticket,
           assignedView: !_controller.isMyRequest(ticket),
+          showHandler: true,
           onTap: () => _open(ticket),
         ),
       ],
@@ -181,7 +182,7 @@ class _AllTicketsPageState extends State<AllTicketsPage> {
 
   @override
   Widget build(BuildContext context) => RequestPageShell(
-    title: 'Semua tiket',
+    title: 'Riwayat tiket',
     body: RefreshIndicator(
       onRefresh: _load,
       child: ListView(

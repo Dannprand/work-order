@@ -169,6 +169,22 @@ class StatusTag extends StatelessWidget {
         department: 'Departemen tujuan: ${ticket.department}',
       );
 
+/// Baris "Petugas: …" dengan nama petugas ditebalkan.
+Widget _handlerLine(String assignee, TextStyle style) => Text.rich(
+  TextSpan(
+    text: 'Petugas: ',
+    children: [
+      TextSpan(
+        text: assignee,
+        style: assignee == unassigned
+            ? null
+            : const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    ],
+  ),
+  style: style,
+);
+
 /// Kartu tiket dan tugas yang dipakai di Beranda dan halaman daftar.
 class TicketCard extends StatelessWidget {
   const TicketCard({
@@ -176,6 +192,7 @@ class TicketCard extends StatelessWidget {
     required this.ticket,
     required this.assignedView,
     this.useCategoryTitle = false,
+    this.showHandler = false,
     this.onTap,
   });
 
@@ -184,6 +201,9 @@ class TicketCard extends StatelessWidget {
 
   /// Ringkasan Beranda menonjolkan kategori komplain, bukan judul.
   final bool useCategoryTitle;
+
+  /// Di daftar tugas: sebut juga petugasnya, di bawah pengirim.
+  final bool showHandler;
   final VoidCallback? onTap;
 
   @override
@@ -262,14 +282,26 @@ class TicketCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          parties.person,
-                          style: AppText.bodySmall.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: accentBlue,
+                        if (assignedView)
+                          Text(
+                            parties.person,
+                            style: AppText.bodySmall.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: accentBlue,
+                            ),
+                          )
+                        else
+                          // Nama ditebalkan, jadi labelnya lebih ringan.
+                          _handlerLine(
+                            ticket.assignee,
+                            AppText.bodySmall.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: accentBlue,
+                            ),
                           ),
-                        ),
                         Text(parties.department, style: AppText.meta),
+                        if (assignedView && showHandler)
+                          _handlerLine(ticket.assignee, AppText.meta),
                       ],
                     ),
                   ),

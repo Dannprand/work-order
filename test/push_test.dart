@@ -152,7 +152,7 @@ void main() {
       ticketKey: 'ticket-3',
     ), 'ticket.created');
     await _settle(tester);
-    expect(notifier.shown.single.title, 'Tiket baru masuk');
+    expect(notifier.shown.single.title, 'Tiket Anda sudah masuk');
     expect(notifier.shown.single.ticketKey, 'ticket-3');
   });
 

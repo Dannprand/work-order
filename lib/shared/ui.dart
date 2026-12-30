@@ -409,9 +409,12 @@ class Tag extends StatelessWidget {
 /// Kartu dengan potongan bawah setinggi [stub]: squircle bertepi terang dan
 /// garis pemisah halus.
 class SlipShape extends ShapeBorder {
-  const SlipShape({required this.stub});
+  const SlipShape({required this.stub, this.outline});
 
   final double stub;
+
+  /// Tepi berwarna pengganti tepi terang kartu biasa.
+  final BorderSide? outline;
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
@@ -426,7 +429,10 @@ class SlipShape extends ShapeBorder {
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    raisedShape(AppRadius.card).paint(canvas, rect);
+    panelShape(
+      cut: AppRadius.card,
+      side: outline ?? rimSide,
+    ).paint(canvas, rect);
     final y = rect.bottom - stub;
     canvas.drawLine(
       Offset(rect.left + 16, y),
@@ -438,7 +444,8 @@ class SlipShape extends ShapeBorder {
   }
 
   @override
-  ShapeBorder scale(double t) => SlipShape(stub: stub * t);
+  ShapeBorder scale(double t) =>
+      SlipShape(stub: stub * t, outline: outline?.scale(t));
 }
 
 /// Kartu daftar yang dapat diketuk: tiket, tugas, peminjaman, barang.
@@ -458,6 +465,7 @@ class RecordCard extends StatelessWidget {
     this.subtitleStyle,
     this.stubColor,
     this.color,
+    this.outline,
     this.onTap,
   });
 
@@ -473,10 +481,14 @@ class RecordCard extends StatelessWidget {
   final String? footer;
   final Color? stubColor;
   final Color? color;
+
+  /// Menonjolkan kartu (mis. belum dibaca): tepi tegas dan lebih timbul.
+  final Color? outline;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final side = outline == null ? null : BorderSide(color: outline!, width: 2);
     final stub = math.max(36.0, MediaQuery.textScalerOf(context).scale(36));
     final content = Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -542,8 +554,12 @@ class RecordCard extends StatelessWidget {
     return Material(
       key: cardKey,
       color: color ?? fieldFill,
-      shape: footer == null ? cardShape : SlipShape(stub: stub),
-      elevation: cardElevation,
+      shape: footer != null
+          ? SlipShape(stub: stub, outline: side)
+          : side == null
+          ? cardShape
+          : panelShape(cut: AppRadius.card, side: side),
+      elevation: side == null ? cardElevation : 8,
       shadowColor: cardShadow,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

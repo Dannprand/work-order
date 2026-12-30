@@ -89,6 +89,10 @@ class ApiClient {
       'password': password,
       'device_name': ApiConfig.deviceName,
     });
+    // Balasan 200 tanpa token berarti yang menjawab bukan API yang benar.
+    if (json['token'] is! String || json['user'] is! Json) {
+      throw const ApiException(200, _unreadable);
+    }
     await _startSession(json);
     return json;
   }
@@ -683,7 +687,13 @@ class ApiClient {
 
   Json _json(http.Response response) {
     if (response.bodyBytes.isEmpty) return const {};
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      // Mis. halaman login Wi-Fi atau proxy yang membalas HTML dengan 200.
+      throw ApiException(response.statusCode, _unreadable);
+    }
     // Beberapa endpoint (mis. daftar form) bisa membalas array polos.
     return decoded is Json ? decoded : {'data': decoded};
   }
@@ -725,6 +735,9 @@ class ApiClient {
       errors: errors,
     );
   }
+
+  static const _unreadable =
+      'Balasan server tidak bisa dibaca. Coba lagi nanti.';
 
   static String _defaultMessage(int status) => switch (status) {
     401 => 'Sesi berakhir. Silakan masuk kembali.',

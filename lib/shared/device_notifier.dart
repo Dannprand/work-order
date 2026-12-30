@@ -152,6 +152,8 @@ class SystemNotifier implements DeviceNotifier {
             priority: Priority.high,
             sound: const RawResourceAndroidNotificationSound(_sound),
             silent: silent,
+            // Dibuka lebar: seluruh isi terbaca, misalnya pesan chat panjang.
+            styleInformation: BigTextStyleInformation(item.description),
             color: AppPalette.light.blue,
             category: item.kind == NotificationKind.message
                 ? AndroidNotificationCategory.message

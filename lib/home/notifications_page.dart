@@ -153,15 +153,6 @@ class NotificationsPage extends StatelessWidget {
   );
 }
 
-// Status tiket ditentukan dari judul notifikasinya.
-// Ikon dan warnanya mengikuti status tiket agar maknanya sama di semua halaman.
-TicketStatus _statusOf(String title) {
-  final lower = title.toLowerCase();
-  if (lower.contains('selesai')) return TicketStatus.done;
-  if (lower.contains('diproses')) return TicketStatus.active;
-  return TicketStatus.open;
-}
-
 class _NotificationCard extends StatelessWidget {
   const _NotificationCard({super.key, required this.item, this.onTap});
 
@@ -171,17 +162,16 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = !item.read;
+    final status = item.status ?? TicketStatus.open;
     final (icon, color) = switch (item.kind) {
       NotificationKind.message => (Icons.chat_bubble_outline_rounded, blue),
       NotificationKind.loan => (Icons.inventory_2_outlined, blue),
-      NotificationKind.ticket => (
-        _statusOf(item.title).icon,
-        _statusOf(item.title).color,
-      ),
+      // Mengikuti status tiket agar maknanya sama di semua halaman.
+      NotificationKind.ticket => (status.icon, status.color),
     };
     return Semantics(
       label: unread ? 'Belum dibaca' : null,
-      // Karcis seperti kartu tiket. Belum dibaca: isi biru muda dan tag.
+      // Karcis seperti kartu tiket. Belum dibaca: bertepi biru, timbul, dan tag.
       child: RecordCard(
         title: item.title,
         leading: LeadingIcon(icon, color: color),
@@ -191,19 +181,17 @@ class _NotificationCard extends StatelessWidget {
               )
             : null,
         details: [
-          HighlightText(
+          Text(
             item.description,
-            // Keterangan tiket berbentuk "nomor · judul".
-            highlight:
-                item.kind == NotificationKind.loan ||
-                    !item.description.contains(' · ')
-                ? null
-                : item.description.split(' · ').first,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: AppText.meta,
           ),
         ],
         footer: formatTicketDate(item.at),
-        color: unread ? mist : fieldFill,
+        // Isian pekat: isian kaca mode gelap tembus ke latar dan tampak buram.
+        color: Color.alphaBlend(fieldFill, pageSurface),
+        outline: unread ? accentBlue : null,
         stubColor: Color.alphaBlend(color.withValues(alpha: 0.14), pageSurface),
         onTap: onTap,
       ),

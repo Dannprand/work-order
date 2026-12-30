@@ -1,3 +1,5 @@
+import '../request/request_model.dart' show TicketStatus;
+
 /// Jenis notifikasi. Di Android menjadi kategori yang suaranya bisa diatur
 /// pengguna satu per satu di pengaturan HP.
 enum NotificationKind {
@@ -16,6 +18,9 @@ typedef HelpdeskNotification = ({
   NotificationKind kind,
   String title,
   String description,
+
+  /// Status tiketnya saat kabar datang, untuk ikon; null bila tidak diketahui.
+  TicketStatus? status,
   bool read,
   String ticketKey,
   DateTime at,

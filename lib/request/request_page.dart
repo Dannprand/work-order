@@ -232,7 +232,7 @@ class _RequestListPageState extends State<_RequestListPage> {
                     else if (visibleTickets.isEmpty && _isAssigned)
                       const EmptyCard(
                         icon: Icons.task_alt_rounded,
-                        title: 'Belum ada tugas untuk Anda',
+                        title: 'Belum ada tugas',
                         message:
                             'Tugas baru untuk unit Anda akan muncul di sini.',
                       )
@@ -248,6 +248,7 @@ class _RequestListPageState extends State<_RequestListPage> {
                       TicketCard(
                         ticket: ticket,
                         assignedView: _isAssigned,
+                        showHandler: true,
                         onTap: () => _openTicket(ticket),
                       ),
                     ],
@@ -262,8 +263,8 @@ class _RequestListPageState extends State<_RequestListPage> {
   );
 }
 
-/// Jalan ke daftar lengkap unit (juga yang selesai atau ditangani rekan).
-/// Daftar tugas di bawahnya hanya berisi antrean dan tugas saya.
+/// Jalan ke daftar lengkap unit, termasuk yang sudah diselesaikan rekan.
+/// Daftar tugas di bawahnya tidak memuat yang itu.
 class _AllTicketsLink extends StatelessWidget {
   const _AllTicketsLink({required this.controller});
 
@@ -289,7 +290,7 @@ class _AllTicketsLink extends StatelessWidget {
         ),
         iconAlignment: IconAlignment.end,
         icon: const Icon(Icons.chevron_right_rounded, size: 18),
-        label: const Text('Semua tiket'),
+        label: const Text('Riwayat tiket'),
       ),
     ),
   );

@@ -35,6 +35,7 @@ HelpdeskNotification _item(String key, NotificationKind kind) => (
   kind: kind,
   title: 'Judul',
   description: 'Isi',
+  status: null,
   read: false,
   ticketKey: key,
   at: DateTime(2026),

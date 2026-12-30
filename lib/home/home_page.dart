@@ -184,7 +184,7 @@ class _HomePageState extends State<HomePage> {
                           _inset(
                             const EmptyCard(
                               icon: Icons.task_alt_rounded,
-                              title: 'Belum ada tugas untuk Anda',
+                              title: 'Belum ada tugas',
                               message: 'Tugas baru untuk unit Anda akan muncul di sini.',
                             ),
                           )
@@ -201,6 +201,7 @@ class _HomePageState extends State<HomePage> {
                                       ticket: ticket,
                                       assignedView: true,
                                       useCategoryTitle: true,
+                                      showHandler: true,
                                       onTap: () =>
                                           _openTicket(context, ticket, true),
                                     ),

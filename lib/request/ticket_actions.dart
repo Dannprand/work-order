@@ -228,8 +228,8 @@ class TicketActions extends StatelessWidget {
     );
   }
 
-  /// Menyerahkan tiket Terbuka langsung kepada rekan. Tiketnya keluar dari
-  /// antrean saya, jadi halaman detail ditutup.
+  /// Menyerahkan tiket Terbuka langsung kepada rekan. Tiketnya bukan
+  /// antrean lagi, jadi halaman detail ditutup.
   Future<void> _appoint(BuildContext context) async {
     final name = await showSheet<String>(
       context,
@@ -558,8 +558,8 @@ class TicketActions extends StatelessWidget {
   }
 }
 
-/// Riwayat tiket sebagai linimasa: terbaru di atas. Awalnya hanya aktivitas
-/// terbaru yang tampil; judulnya diketuk untuk membuka sisanya.
+/// Riwayat aktivitas tiket sebagai linimasa: paling lama di atas. Awalnya hanya
+/// aktivitas terbaru yang tampil; judulnya diketuk untuk membuka sisanya.
 class TicketHistory extends StatefulWidget {
   const TicketHistory({super.key, required this.events});
 
@@ -599,7 +599,7 @@ class _TicketHistoryState extends State<TicketHistory> {
   Widget _header(Duration duration) {
     final title = Semantics(
       header: true,
-      child: Text('Riwayat tiket', style: AppText.section),
+      child: Text('Riwayat aktivitas', style: AppText.section),
     );
     // Satu aktivitas saja: tidak ada yang bisa dibuka.
     if (widget.events.length < 2) {

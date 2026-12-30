@@ -23,7 +23,7 @@ class _LoginPageState extends State<LoginPage> {
   final _nik = TextEditingController();
   final _password = TextEditingController();
   bool _hidePassword = true;
-  String? _credentialsError;
+  _LoginError? _error;
 
   @override
   void dispose() {
@@ -36,20 +36,16 @@ class _LoginPageState extends State<LoginPage> {
     if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-    String? error;
+    _LoginError? error;
     await ProcessingActions.run(context, () async {
       try {
         final json = await widget.api.login(_nik.text.trim(), _password.text);
         await widget.onSignIn(json['user'] as Json);
       } on ApiException catch (e) {
-        // Server membalas 422 berbahasa Inggris untuk NIK/sandi salah atau
-        // akun nonaktif; kesalahan lain (jaringan, 429) sudah berbahasa Indonesia.
-        error = e.isValidation
-            ? 'NIK atau kata sandi salah, atau akun tidak aktif.'
-            : e.message;
+        error = _LoginError.from(e);
       }
     });
-    if (error != null && mounted) setState(() => _credentialsError = error);
+    if (error != null && mounted) setState(() => _error = error);
   }
 
   @override
@@ -59,9 +55,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget _buildForm(BuildContext context) => Form(
     key: _formKey,
     onChanged: () {
-      if (_credentialsError != null) {
-        setState(() => _credentialsError = null);
-      }
+      if (_error != null) setState(() => _error = null);
     },
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,12 +98,9 @@ class _LoginPageState extends State<LoginPage> {
           validator: (value) =>
               (value?.isEmpty ?? true) ? 'Isi kata sandi.' : null,
         ),
-        if (_credentialsError case final error?) ...[
-          const SizedBox(height: 8),
-          Semantics(
-            liveRegion: true,
-            child: Text(error, style: AppText.meta.copyWith(color: danger)),
-          ),
+        if (_error case final error?) ...[
+          const SizedBox(height: 10),
+          _LoginErrorNotice(error),
         ],
         const SizedBox(height: 16),
         FilledButton(
@@ -130,6 +121,76 @@ class _LoginPageState extends State<LoginPage> {
               context,
               RegisterPage(api: widget.api, onSignIn: widget.onSignIn),
             ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Penyebab gagal masuk, supaya pengguna tahu apakah isiannya yang perlu
+/// diperbaiki, jaringannya, atau servernya.
+class _LoginError {
+  const _LoginError(this.icon, this.title, this.message);
+
+  /// Server sengaja membalas 422 yang sama untuk NIK tidak terdaftar, sandi
+  /// salah, dan akun nonaktif, jadi ketiganya tidak bisa dibedakan di sini.
+  factory _LoginError.from(ApiException e) => switch (e.statusCode) {
+    422 || 401 => const _LoginError(
+      Icons.lock_outline,
+      'NIK atau kata sandi salah',
+      'Periksa kembali isian Anda. Pesan ini juga muncul bila akun belum '
+          'terdaftar atau tidak aktif.',
+    ),
+    429 => _LoginError(
+      Icons.timer_outlined,
+      'Terlalu banyak percobaan',
+      e.message,
+    ),
+    null => _LoginError(
+      Icons.wifi_off_rounded,
+      'Tidak terhubung ke server',
+      e.message,
+    ),
+    final status => _LoginError(
+      Icons.cloud_off_outlined,
+      'Kesalahan server',
+      'Bukan karena NIK atau kata sandi Anda. Coba lagi nanti atau hubungi '
+          'ICT (kode $status).',
+    ),
+  };
+
+  final IconData icon;
+  final String title;
+  final String message;
+}
+
+class _LoginErrorNotice extends StatelessWidget {
+  const _LoginErrorNotice(this.error);
+
+  final _LoginError error;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(error.icon, size: 18, color: danger),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                error.title,
+                style: AppText.meta.copyWith(
+                  color: danger,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(error.message, style: AppText.meta.copyWith(color: danger)),
+            ],
           ),
         ),
       ],

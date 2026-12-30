@@ -1,14 +1,58 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:helpdesk/api/api_client.dart';
 import 'package:helpdesk/api/api_mapping.dart';
+import 'package:helpdesk/api/token_store.dart';
+import 'package:helpdesk/auth/login_page.dart';
 import 'package:helpdesk/loan/loan_model.dart';
 import 'package:helpdesk/request/request_model.dart';
 import 'package:helpdesk/request/request_widgets.dart' show formatTicketDate;
 import 'package:helpdesk/shared/helpdesk_controller.dart';
+import 'package:helpdesk/shared/processing_loading.dart';
 
 import 'fake_backend.dart';
 
 void main() {
+  for (final (status, body, title) in [
+    (422, '{"message":"x"}', 'NIK atau kata sandi salah'),
+    (429, '{"message":"x"}', 'Terlalu banyak percobaan'),
+    (500, '{"message":"Server Error"}', 'Kesalahan server'),
+    (404, '<html></html>', 'Kesalahan server'),
+    // Halaman login Wi-Fi: 200 tetapi bukan jawaban API.
+    (200, '<html></html>', 'Kesalahan server'),
+    (200, '{}', 'Kesalahan server'),
+    (null, '', 'Tidak terhubung ke server'),
+  ]) {
+    testWidgets('Login: balasan $status "$body" → $title', (tester) async {
+      final api = ApiClient(
+        tokenStore: MemoryTokenStore(),
+        httpClient: MockClient((_) async {
+          if (status == null) throw http.ClientException('offline');
+          return http.Response(body, status);
+        }),
+      );
+      await tester.pumpWidget(
+        ProcessingActions(
+          runWithLoading: (operation) async => operation(),
+          child: MaterialApp(
+            home: LoginPage(api: api, onSignIn: (_) async {}),
+          ),
+        ),
+      );
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, '2026000');
+      await tester.enterText(fields.last, '1');
+      await tester.ensureVisible(find.text('Masuk'));
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(title), findsOneWidget);
+      expect(api.isSignedIn, isFalse);
+    });
+  }
+
   test('Log API hanya mencetak bentuk JSON, tanpa nilai', () {
     final shape = ApiClient.jsonShape({
       'token': 'rahasia-123',
