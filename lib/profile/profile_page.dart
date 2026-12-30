@@ -26,6 +26,19 @@ class ProfilePage extends StatelessWidget {
   final void Function(int, {TicketStatus? filter}) onNavigate;
   final VoidCallback onSignOut;
 
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final confirmed = await confirmDialog(
+      context,
+      icon: Icons.logout_rounded,
+      title: 'Keluar dari akun?',
+      message: 'Untuk masuk lagi, Anda perlu NIK dan kata sandi.',
+      action: 'Ya, keluar',
+    );
+    if (confirmed && context.mounted) {
+      ProcessingActions.run(context, onSignOut);
+    }
+  }
+
   Map<ProfileAttribute, String> get attributes => controller.profile;
 
   Future<void> _editEmail(BuildContext context) async {
@@ -164,7 +177,7 @@ class ProfilePage extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           OutlinedButton.icon(
-            onPressed: () => ProcessingActions.run(context, onSignOut),
+            onPressed: () => _confirmSignOut(context),
             icon: const Icon(Icons.logout_rounded, size: 18),
             label: const Text('Keluar'),
             style: secondaryButton(danger),

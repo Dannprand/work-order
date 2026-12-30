@@ -31,8 +31,7 @@ BoxDecoration get plainBackground => BoxDecoration(
 /// dasar layar, langitnya menyambung ke atas, semua dilapisi warna halaman.
 /// Lapisannya tebal, agar fotonya samar: terang tetap dominan putih, gelap
 /// tetap pekat.
-Decoration get helpdeskBackground =>
-    _Backdrop(pageSurface.withValues(alpha: 0.85));
+Decoration get helpdeskBackground => _Backdrop(backdropWash);
 
 class _Backdrop extends Decoration {
   const _Backdrop(this.wash);

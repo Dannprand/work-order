@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../shared/ui.dart';
@@ -8,12 +6,6 @@ import 'request_model.dart';
 /// Warna pembeda perspektif: tugas untuk saya vs tiket saya.
 Color perspectiveColor(bool isAssignedTask) =>
     isAssignedTask ? navy : accentBlue;
-
-/// Warna avatar departemen pada "Tiket saya".
-/// Building & Facility memakai hijau, sedangkan ICT tetap memakai biru.
-Color departmentAvatarColor(String department) {
-  return departmentInitials(department) == 'BF' ? success : accentBlue;
-}
 
 /// Inisial departemen untuk avatar: unit ICT disingkat "IT" (hanya di ikon;
 /// teksnya tetap nama dari server), singkatan satu kata lain tampil utuh, nama
@@ -152,67 +144,46 @@ class StatusTag extends StatelessWidget {
   );
 }
 
-/// Label orang dan departemen pada kartu, sama di Beranda dan daftar.
-///
-/// Tugas untuk saya: pengirim dan departemen asalnya.
-/// Tiket saya: petugas dan departemen tujuannya.
-({String person, String department}) ticketParties(
-  HelpdeskTicket ticket, {
-  required bool assignedView,
-}) => assignedView
-    ? (
-        person: 'Pengirim: ${ticket.requestedBy}',
-        department: 'Departemen asal: ${ticket.department}',
-      )
-    : (
-        person: 'Petugas: ${ticket.assignee}',
-        department: 'Departemen tujuan: ${ticket.department}',
-      );
-
-/// Baris "Petugas: …" dengan nama petugas ditebalkan.
-Widget _handlerLine(String assignee, TextStyle style) => Text.rich(
-  TextSpan(
-    text: 'Petugas: ',
-    children: [
-      TextSpan(
-        text: assignee,
-        style: assignee == unassigned
-            ? null
-            : const TextStyle(fontWeight: FontWeight.w700),
-      ),
-    ],
-  ),
-  style: style,
-);
-
 /// Kartu tiket dan tugas yang dipakai di Beranda dan halaman daftar.
+///
+/// Dibaca dari atas: nomor dan status, masalahnya dan kapan, lalu siapa.
+/// Tugas untuk saya: pengirim (dengan departemen asalnya) dan petugas.
+/// Tiket saya: petugas dan departemen tujuan.
 class TicketCard extends StatelessWidget {
   const TicketCard({
     super.key,
     required this.ticket,
     required this.assignedView,
-    this.useCategoryTitle = false,
-    this.showHandler = false,
     this.onTap,
   });
 
   final HelpdeskTicket ticket;
   final bool assignedView;
-
-  /// Ringkasan Beranda menonjolkan kategori komplain, bukan judul.
-  final bool useCategoryTitle;
-
-  /// Di daftar tugas: sebut juga petugasnya, di bawah pengirim.
-  final bool showHandler;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final parties = ticketParties(ticket, assignedView: assignedView);
-    final avatarInitials = assignedView
-        ? null
-        : departmentInitials(ticket.department);
-    final stub = math.max(38.0, MediaQuery.textScalerOf(context).scale(38));
+    final handler = _CardFact(
+      label: 'Petugas',
+      value: ticket.assignee,
+      pending: ticket.assignee == unassigned,
+    );
+    final facts = assignedView
+        ? [
+            _CardFact(
+              label: 'Pengirim',
+              value: ticket.requestedBy,
+              note: ticket.department,
+              noteLabel: 'Departemen asal: ${ticket.department}',
+            ),
+            handler,
+          ]
+        : [
+            handler,
+            _CardFact(label: 'Departemen tujuan', value: ticket.department),
+          ];
+    // Huruf HP yang besar tidak muat dua kolom.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Material(
       // Tiket memakai kunci lama `request-card-{id}`; work order diberi
       // awalan karena id-nya bisa sama dengan id tiket.
@@ -222,105 +193,111 @@ class TicketCard extends StatelessWidget {
             : 'request-card-${ticket.id}',
       ),
       color: fieldFill,
-      shape: SlipShape(stub: stub),
+      shape: cardShape,
       elevation: cardElevation,
       shadowColor: cardShadow,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Status yang panjang turun baris, tidak terpotong.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
-                  PersonAvatar(
-                    name: assignedView ? ticket.requestedBy : ticket.department,
-                    initials: avatarInitials,
-                    color: assignedView
-                        ? accentBlue
-                        : departmentAvatarColor(ticket.department),
-                    radius: 20,
+                  Text(
+                    ticket.number,
+                    style: AppText.code.copyWith(color: muted),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          useCategoryTitle
-                              ? ticketCategory(ticket)
-                              : ticket.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.cardTitle.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(ticket.number, style: AppText.code),
-                            DecoratedBox(
-                              decoration: ShapeDecoration(
-                                color: ticket.status.tint,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                child: StatusTag(ticket.status),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (assignedView)
-                          Text(
-                            parties.person,
-                            style: AppText.bodySmall.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: accentBlue,
-                            ),
-                          )
-                        else
-                          // Nama ditebalkan, jadi labelnya lebih ringan.
-                          _handlerLine(
-                            ticket.assignee,
-                            AppText.bodySmall.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: accentBlue,
-                            ),
-                          ),
-                        Text(parties.department, style: AppText.meta),
-                        if (assignedView && showHandler)
-                          _handlerLine(ticket.assignee, AppText.meta),
-                      ],
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: ticket.status.tint,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      child: StatusTag(ticket.status),
                     ),
                   ),
                 ],
               ),
-            ),
-            Container(
-              height: stub,
-              color: ticket.status.tint.withValues(alpha: 0.45),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.centerLeft,
-              child: Text(
-                formatTicketDate(ticket.createdAt),
-                style: AppText.caption,
+              const SizedBox(height: 8),
+              Text(
+                ticket.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.cardTitle.copyWith(fontWeight: FontWeight.w600),
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              Text(formatTicketDate(ticket.createdAt), style: AppText.meta),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 12, 4, 12),
+                child: Divider(height: 1, thickness: 1, color: ticketLine),
+              ),
+              if (stacked)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: facts,
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 14,
+                  children: [for (final fact in facts) Expanded(child: fact)],
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Satu keterangan di kaki kartu tiket: label kecil di atas nilainya.
+class _CardFact extends StatelessWidget {
+  const _CardFact({
+    required this.label,
+    required this.value,
+    this.note,
+    this.noteLabel,
+    this.pending = false,
+  });
+
+  final String label;
+  final String value;
+
+  /// Baris kecil di bawah nilai; [noteLabel] dibacakan pembaca layar.
+  final String? note;
+  final String? noteLabel;
+
+  /// Belum ada nilainya (petugas belum ditunjuk): tidak ditebalkan.
+  final bool pending;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: AppText.caption),
+      const SizedBox(height: 1),
+      Text(
+        value,
+        style: AppText.bodySmall.copyWith(
+          color: pending ? muted : accentBlue,
+          fontWeight: pending ? FontWeight.w400 : FontWeight.w600,
+        ),
+      ),
+      if (note case final note?)
+        Text(note, semanticsLabel: noteLabel, style: AppText.meta),
+    ],
+  );
 }

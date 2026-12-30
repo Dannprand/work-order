@@ -429,7 +429,7 @@ class _PartyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: raisedBox(statusFill(color, tint.withValues(alpha: 0.55))),
+    decoration: raisedBox(statusFill(color, tint)),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

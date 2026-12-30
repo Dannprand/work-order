@@ -142,7 +142,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
               ),
             ),
           ),
-          ColoredBox(color: pageSurface.withValues(alpha: 0.85)),
+          ColoredBox(color: backdropWash),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) => _buildContent(constraints),

@@ -5,7 +5,6 @@ import '../shared/branding.dart';
 import '../shared/helpdesk_controller.dart';
 import '../shared/helpdesk_page_frame.dart';
 import '../shared/ui.dart';
-import 'all_tickets_page.dart';
 import 'request_count_button.dart';
 import 'request_detail_page.dart';
 import 'request_filter.dart';
@@ -207,8 +206,6 @@ class _RequestListPageState extends State<_RequestListPage> {
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    if (_isAssigned && widget.controller.handlesTickets)
-                      _AllTicketsLink(controller: widget.controller),
                     if (_filter.labels.isNotEmpty && visibleTickets.isNotEmpty)
                       _activeFilters(),
                     if (widget.controller.state == LoadState.failed)
@@ -248,7 +245,6 @@ class _RequestListPageState extends State<_RequestListPage> {
                       TicketCard(
                         ticket: ticket,
                         assignedView: _isAssigned,
-                        showHandler: true,
                         onTap: () => _openTicket(ticket),
                       ),
                     ],
@@ -260,39 +256,6 @@ class _RequestListPageState extends State<_RequestListPage> {
         ),
       );
     },
-  );
-}
-
-/// Jalan ke daftar lengkap unit, termasuk yang sudah diselesaikan rekan.
-/// Daftar tugas di bawahnya tidak memuat yang itu.
-class _AllTicketsLink extends StatelessWidget {
-  const _AllTicketsLink({required this.controller});
-
-  final HelpdeskController controller;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      // Pil kecil; area sentuhnya tetap 48 lewat tapTargetSize.
-      child: TextButton.icon(
-        onPressed: () =>
-            pushPage(context, AllTicketsPage(controller: controller)),
-        style: TextButton.styleFrom(
-          foregroundColor: perspectiveColor(true),
-          backgroundColor: fieldFill,
-          minimumSize: const Size(0, 32),
-          padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          shape: const StadiumBorder(),
-          textStyle: AppText.caption.copyWith(fontWeight: FontWeight.w600),
-        ),
-        iconAlignment: IconAlignment.end,
-        icon: const Icon(Icons.chevron_right_rounded, size: 18),
-        label: const Text('Riwayat tiket'),
-      ),
-    ),
   );
 }
 

@@ -84,18 +84,6 @@ class HelpdeskController extends ChangeNotifier {
 
   bool get isSuperAdmin => _user['role'] == 'super_admin';
 
-  /// Staf dari unit yang menerima tiket (dan Super Admin). `my_units` null
-  /// berarti semua unit.
-  bool get handlesTickets =>
-      isSuperAdmin ||
-      (isStaff &&
-          switch (_metadata['my_units']) {
-            final List<dynamic> mine => serviceUnits.any(
-              (unit) => !unit.isFacility && mine.contains(unit.id),
-            ),
-            _ => true,
-          });
-
   /// Nama daftar tugas (tab, judul halaman, Beranda) menurut unit staf.
   /// Super Admin dan staf yang memegang keduanya memakai nama umum.
   String get taskLabel => switch ((isItStaff, isFacilityStaff)) {
@@ -229,7 +217,7 @@ class HelpdeskController extends ChangeNotifier {
     if (!isStaff) return const [];
     // Semua yang masih berjalan di unit saya: antrean dan yang ditangani
     // siapa pun, ditambah riwayat tiket saya sendiri (`mine=1`). Tiket rekan
-    // yang sudah selesai hanya di "Riwayat tiket", karena terus bertambah.
+    // yang sudah selesai tidak dimuat, karena terus bertambah.
     final [working, queue, running] = await Future.wait([
       _allPages((page) => api.tickets(page: page, mine: true)),
       _allPages((page) => api.tickets(page: page, status: 'open')),
@@ -889,22 +877,6 @@ class HelpdeskController extends ChangeNotifier {
     );
     facilityOptions = result.options;
     return result;
-  }
-
-  /// Satu halaman tiket unit saya dengan status apa pun.
-  /// Melempar [ApiException].
-  Future<TicketPage> loadTickets({
-    int page = 1,
-    String? query,
-    TicketStatus? status,
-  }) async {
-    final json = await api.tickets(
-      page: page,
-      query: query,
-      status: status == null ? null : ticketStatusToApi(status),
-      sort: 'newest',
-    );
-    return ticketPageFromJson(json, api, myId: userId);
   }
 
   /// CSV dengan filter yang sama seperti daftar. Melempar [ApiException].

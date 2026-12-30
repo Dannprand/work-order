@@ -928,17 +928,24 @@ class FakeBackend {
         return _json(
           _page(
             [
-              for (final job in jobs.values)
-                if (job['requester']['id'] == 1)
-                  {'type': 'facility', 'item': job},
-              for (final ticket in tickets.values)
-                if (ticket['requester']['id'] == 1)
-                  {'type': 'ticket', 'item': ticket},
-            ]..sort(
-              (a, b) => (b['item'] as Map)['created_at'].compareTo(
-                (a['item'] as Map)['created_at'],
+                for (final job in jobs.values)
+                  if (job['requester']['id'] == 1)
+                    {'type': 'facility', 'item': job},
+                for (final ticket in tickets.values)
+                  if (ticket['requester']['id'] == 1)
+                    {'type': 'ticket', 'item': ticket},
+              ].where((row) {
+                // Seperti server: `done` work order dihitung `complete`.
+                final status = (row['item'] as Map)['status'];
+                final wanted = request.url.queryParameters['status'];
+                return wanted == null ||
+                    wanted == (status == 'done' ? 'complete' : status);
+              }).toList()
+              ..sort(
+                (a, b) => (b['item'] as Map)['created_at'].compareTo(
+                  (a['item'] as Map)['created_at'],
+                ),
               ),
-            ),
           ),
         );
       case ('GET', 'tickets', 1):

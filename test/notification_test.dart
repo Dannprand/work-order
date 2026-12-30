@@ -152,6 +152,8 @@ void main() {
     await _settle(tester);
     await tester.tap(find.text('Keluar'));
     await _settle(tester);
+    await tester.tap(find.text('Ya, keluar'));
+    await _settle(tester);
     expect(notifier.cleared, 1);
   });
 }

@@ -2005,6 +2005,152 @@ ButtonStyle iconKeyButton([Color? color]) =>
     glassCircle(size: 46, color: color);
 
 // ---------------------------------------------------------------------------
+// Dialog konfirmasi
+// ---------------------------------------------------------------------------
+
+/// Kartu konfirmasi di tengah layar untuk aksi yang tidak boleh terjadi karena
+/// salah pencet. True hanya bila tombol [action] ditekan.
+Future<bool> confirmDialog(
+  BuildContext context, {
+  required IconData icon,
+  required String title,
+  required String message,
+  required String action,
+}) async {
+  final still = MediaQuery.disableAnimationsOf(context);
+  final confirmed = await showGeneralDialog<bool>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Batal',
+    // Di tema gelap, lapisan slate justru membuat halaman tampak abu-abu.
+    barrierColor: palette.brightness == Brightness.dark
+        ? softShadow
+        : processingScrim,
+    transitionDuration: still
+        ? Duration.zero
+        : const Duration(milliseconds: 200),
+    pageBuilder: (context, _, _) => _ConfirmCard(
+      icon: icon,
+      title: title,
+      message: message,
+      action: action,
+    ),
+    transitionBuilder: (context, animation, _, child) {
+      final eased = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return FadeTransition(
+        opacity: eased,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.94, end: 1.0).animate(eased),
+          child: child,
+        ),
+      );
+    },
+  );
+  return confirmed ?? false;
+}
+
+class _ConfirmCard extends StatelessWidget {
+  const _ConfirmCard({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String action;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(pageInset),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: title,
+            child: Material(
+              key: const ValueKey('confirm-dialog'),
+              color: Color.alphaBlend(fieldFill, pageSurface),
+              shape: panelShape().copyWith(side: BorderSide(color: glassRim)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: dangerTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, size: 28, color: vivid(danger)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: AppText.intro,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: AppText.meta,
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            style: secondaryButton().copyWith(
+                              padding: const WidgetStatePropertyAll(
+                                EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                            ),
+                            child: const Text('Batal'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            style: primaryButton(danger).copyWith(
+                              // Berjejer di layar sempit: teksnya tetap satu baris.
+                              padding: const WidgetStatePropertyAll(
+                                EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                            ),
+                            child: Text(action, textAlign: TextAlign.center),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Lembar bawah
 // ---------------------------------------------------------------------------
 

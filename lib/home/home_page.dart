@@ -200,8 +200,6 @@ class _HomePageState extends State<HomePage> {
                                     child: TicketCard(
                                       ticket: ticket,
                                       assignedView: true,
-                                      useCategoryTitle: true,
-                                      showHandler: true,
                                       onTap: () =>
                                           _openTicket(context, ticket, true),
                                     ),

@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 /// Satu sumber token visual Ciputra Hospital Helpdesk.
 ///
 /// Gaya soft UI modern dengan warna dari
-/// `docs/design/color_pallete/` (gelap diturunkan dari warna yang sama). Ketentuannya di `DESIGN.md`.
+/// `docs/design/color_pallete/`; tema gelap netral hampir hitam dengan aksen yang
+/// sama. Ketentuannya di `DESIGN.md`.
 /// File lain cukup memakai konstanta di sini, jangan menulis ulang warna atau
 /// ukuran mentah.
 
@@ -122,37 +123,37 @@ class AppPalette {
 
   static const dark = AppPalette._(
     brightness: Brightness.dark,
-    ink: Color(0xffeef3f9),
-    muted: Color(0xffb4c2d4),
+    ink: Color(0xffe8eaed),
+    muted: Color(0xffa8b0ba),
     blue: Color(0xff6cb8f0),
     navy: Color(0xffa3c4ec),
-    mist: Color(0xff24344d),
-    pageSurface: Color(0xff17243a),
-    paperRaised: Color(0xff1e2c44),
-    ticketLine: Color(0xff31435f),
-    fieldFill: Color(0xe61b2940),
-    glassRim: Color(0x24ffffff),
-    softShadow: Color(0x66000000),
-    softBlue: Color(0xff1f3d60),
-    paperSunken: Color(0xff2a3952),
-    ruleStrong: Color(0xff516482),
+    mist: Color(0xff25282e),
+    pageSurface: Color(0xff121316),
+    paperRaised: Color(0xff1a1c20),
+    ticketLine: Color(0xff2c2f36),
+    fieldFill: Color(0xe61e2025),
+    glassRim: Color(0x1fffffff),
+    softShadow: Color(0x99000000),
+    softBlue: Color(0xff172c44),
+    paperSunken: Color(0xff282b31),
+    ruleStrong: Color(0xff4b515b),
     apricotInk: Color(0xffffd04d),
-    apricotTint: Color(0xff3f3122),
+    apricotTint: Color(0xff2f2713),
     danger: Color(0xffff8f8f),
-    dangerTint: Color(0xff46232b),
+    dangerTint: Color(0xff361b1f),
     success: Color(0xff6fd68a),
-    successTint: Color(0xff233820),
+    successTint: Color(0xff172a1b),
     violet: Color(0xff4fd0d0),
-    violetTint: Color(0xff153a45),
+    violetTint: Color(0xff10292d),
     taupe: Color(0xffd8c5b0),
-    taupeTint: Color(0xff39312a),
+    taupeTint: Color(0xff2a251f),
     teal: Color(0xff4fd0d0),
-    tealTint: Color(0xff153a45),
+    tealTint: Color(0xff10292d),
     neutral: Color(0xffc1cbd8),
-    neutralTint: Color(0xff2b3546),
-    skyTop: Color(0xff12304d),
-    skyMiddle: Color(0xff0f1a2a),
-    skyBottom: Color(0xff172542),
+    neutralTint: Color(0xff25282e),
+    skyTop: Color(0xff0a0b0d),
+    skyMiddle: Color(0xff0b0c0e),
+    skyBottom: Color(0xff121316),
   );
 }
 
@@ -264,6 +265,13 @@ Color get skyTop => palette.skyTop;
 Color get skyMiddle => palette.skyMiddle;
 Color get skyBottom => palette.skyBottom;
 
+/// Lapisan di atas foto latar halaman dan splash. Di tema terang putih tipis;
+/// di tema gelap hampir hitam dan lebih pekat, agar langit fotonya tidak
+/// memberi semburat biru keabu-abuan.
+Color get backdropWash => palette.brightness == Brightness.dark
+    ? skyMiddle.withValues(alpha: 0.92)
+    : pageSurface.withValues(alpha: 0.85);
+
 /// Aksi tiket memakai sinyal yang sama.
 Color get accentBlue => blue;
 
@@ -279,7 +287,7 @@ Color? get logoTint => palette.brightness == Brightness.dark ? ink : null;
 /// pemilik produk), di tema gelap menjadi gelap bila isiannya terang.
 Color onColor(Color fill) =>
     palette.brightness == Brightness.dark && fill.computeLuminance() > 0.3
-    ? const Color(0xff0c1a2a)
+    ? const Color(0xff0b0c0e)
     : Colors.white;
 
 /// Versi pekat [color] untuk bidang besar bertulisan putih, agar aksen terang

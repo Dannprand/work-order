@@ -24,7 +24,6 @@ import 'package:helpdesk/profile/profile_page.dart';
 import 'package:helpdesk/shared/theme_setting.dart';
 import 'package:helpdesk/more/more_pages.dart';
 import 'package:helpdesk/request/request_chat_page.dart';
-import 'package:helpdesk/request/all_tickets_page.dart';
 import 'package:helpdesk/request/request_detail_page.dart';
 import 'package:helpdesk/request/request_model.dart';
 import 'package:helpdesk/request/request_page.dart';
@@ -46,8 +45,6 @@ import 'package:helpdesk/shared/ui.dart'
         AppMultiDropdownField,
         CountBadge,
         HighlightText,
-        FilterChoiceChip,
-        SlipShape,
         pushPage;
 import 'package:helpdesk/home/home_page.dart';
 
@@ -317,6 +314,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Keluar'));
+      await tester.pumpAndSettle();
+      // Batal menutup dialog tanpa keluar.
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
+      expect((await store.read())?.token, FakeBackend.token);
+
+      await tester.tap(find.text('Keluar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya, keluar'));
       await _pumpProcessing(tester);
       expect(find.text('Masuk'), findsOneWidget);
       expect(await store.read(), isNull);
@@ -519,8 +526,6 @@ void main() {
     expect(find.text(_shown('2026-12-02T02:15:00Z')), findsOneWidget);
     final requestCard = find.byKey(const ValueKey('request-card-3'));
     expectOnlyStatusIcons(requestCard);
-    // Kartu tiket berbentuk karcis (coakan dan garis putus).
-    expect(tester.widget<Material>(requestCard).shape, isA<SlipShape>());
     expect(
       find.byKey(const ValueKey('request-card-facility-2')),
       findsOneWidget,
@@ -621,11 +626,20 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('request-card-200')),
-        matching: find.text('Petugas: Belum ditunjuk'),
+        matching: find.text('Belum ditunjuk'),
       ),
       findsOneWidget,
     );
-    expect(find.text('Departemen tujuan: ICT'), findsAtLeastNWidgets(1));
+    for (final text in ['Petugas', 'Departemen tujuan', 'ICT']) {
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('request-card-200')),
+          matching: find.text(text),
+        ),
+        findsOneWidget,
+        reason: text,
+      );
+    }
 
     // Header tersemat bisa menutupi kartu; geser kartu ke tengah dulu.
     await tester.ensureVisible(find.text('Lampu ruang tunggu'));
@@ -679,8 +693,23 @@ void main() {
     await _openTab(tester, 'Tugas ICT');
     expect(find.text('Total tugas'), findsNothing);
     expect(find.text(_shown('2026-12-02T01:05:00Z')), findsOneWidget);
-    expect(find.text('Pengirim: Kartika Putri'), findsOneWidget);
-    expect(find.text('Departemen asal: Sumber Daya Manusia'), findsOneWidget);
+    for (final text in [
+      'WO-0104',
+      'Pengirim',
+      'Kartika Putri',
+      'Sumber Daya Manusia',
+      'Petugas',
+      'Staf Helpdesk',
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('request-card-104')),
+          matching: find.text(text),
+        ),
+        findsOneWidget,
+        reason: text,
+      );
+    }
     expectOnlyStatusIcons(find.byKey(const ValueKey('request-card-104')));
     expect(find.text('Lampu ruang tunggu'), findsNothing);
     final taskSearch = find.byKey(const ValueKey('request-search-field'));
@@ -842,19 +871,29 @@ void main() {
       }
 
       expect(await showHome(FakeBackend()), -1);
-      expect(find.text('Aplikasi'), findsOneWidget);
-      expect(find.text('Jaringan'), findsOneWidget);
+      for (final title in [
+        'Siapkan akses aplikasi untuk staf baru',
+        'Periksa koneksi komputer ruang rapat',
+      ]) {
+        expect(find.text(title), findsOneWidget, reason: title);
+      }
       expect(
         tester
             .getTopLeft(find.byKey(const ValueKey('latest-assignment-list')))
             .dy,
         greaterThan(tester.getBottomLeft(find.text('Tugas ICT').first).dy),
       );
-      expect(find.text('Pengirim: Andi Wijaya'), findsOneWidget);
-      expect(find.text('Departemen asal: Administrasi'), findsOneWidget);
-      // Tiket saya: avatar berisi inisial departemen tujuan.
-      expect(find.widgetWithText(CircleAvatar, 'IT'), findsOneWidget);
-      expect(find.widgetWithText(CircleAvatar, 'BF'), findsOneWidget);
+      expect(find.text('Andi Wijaya'), findsOneWidget);
+      expect(find.text('Administrasi'), findsOneWidget);
+      // Tiket saya: departemen tujuannya tertulis di kartu.
+      expect(find.text('Departemen tujuan'), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.byType(TicketCard),
+          matching: find.text('Building & Facility'),
+        ),
+        findsOneWidget,
+      );
       expectOnlyStatusIcons(
         find.byKey(const ValueKey('latest-assignment-list')),
       );
@@ -1093,6 +1132,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya, keluar'));
     await _pumpProcessing(tester);
     expect(find.text('NIK'), findsOneWidget);
   });
@@ -1953,7 +1994,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(tasks(it));
     await tester.pumpAndSettle();
-    expect(find.text('Riwayat tiket'), findsOneWidget);
+    expect(find.text('Semua work order'), findsNothing);
     await tester.pumpWidget(profile(it));
     await tester.pumpAndSettle();
     expect(find.text('Lainnya'), findsOneWidget);
@@ -2803,7 +2844,7 @@ void main() {
     });
   }
 
-  testWidgets('Riwayat tiket: ikut menangani tiket rekan, lalu penuh', (
+  testWidgets('Ikut menangani tiket rekan, lalu penuh', (
     tester,
   ) async {
     _tallView(tester);
@@ -2816,7 +2857,6 @@ void main() {
       ];
     final controller = await _signedIn(backend);
     addTearDown(controller.dispose);
-    expect(controller.handlesTickets, isTrue);
     final colleagues = controller.findTicket('ticket-103')!;
     expect(controller.assignedTickets, contains(colleagues));
     expect(controller.isMyTask(colleagues), isFalse);
@@ -2824,14 +2864,14 @@ void main() {
     expect(colleagues.assignee, 'Rina Lestari');
 
     await tester.pumpWidget(
-      _withProcessing(AllTicketsPage(controller: controller)),
+      _withProcessing(
+        RequestDetailPage(
+          controller: controller,
+          ticket: colleagues,
+          isAssignedTask: true,
+        ),
+      ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Filter status tiket'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChoiceChip, 'Diproses'));
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.textContaining('WO-0103'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Ikut menangani'));
@@ -2844,23 +2884,28 @@ void main() {
     expect(find.text('Tambah rekan'), findsNothing);
   });
 
-  testWidgets('Riwayat tiket: staf membuka kembali tiket yang selesai', (
+  testWidgets('Staf membuka kembali tiket yang diselesaikan rekan', (
     tester,
   ) async {
     _tallView(tester);
     final backend = FakeBackend();
+    final controller = await _signedIn(backend);
+    addTearDown(controller.dispose);
+    final ticket = controller.findTicket('ticket-103')!;
     backend.tickets[103]!
       ..['status'] = 'complete'
       ..['assignees'] = [
         {'id': 2, 'name': 'Rina Lestari'},
       ];
-    final controller = await _signedIn(backend);
-    addTearDown(controller.dispose);
     await tester.pumpWidget(
-      _withProcessing(AllTicketsPage(controller: controller)),
+      _withProcessing(
+        RequestDetailPage(
+          controller: controller,
+          ticket: ticket,
+          isAssignedTask: true,
+        ),
+      ),
     );
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.textContaining('WO-0103'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Buka kembali'));
     await tester.pumpAndSettle();
@@ -3073,14 +3118,14 @@ void main() {
     final controller = await _signedIn(backend);
     addTearDown(controller.dispose);
     await tester.pumpWidget(
-      _withProcessing(AllTicketsPage(controller: controller)),
+      _withProcessing(
+        RequestDetailPage(
+          controller: controller,
+          ticket: controller.findTicket('ticket-104')!,
+          isAssignedTask: true,
+        ),
+      ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Filter status tiket'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChoiceChip, 'Diproses'));
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.textContaining('WO-0104'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Kelola tiket'));
     await tester.pumpAndSettle();
